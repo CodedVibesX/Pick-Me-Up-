@@ -23,5 +23,5 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 
 ## Done
 
-- 2026-12-05: Setup built. 40 tests pass, and 7 of 7 deliberate breaks were caught by them.
+- 2026-12-05: Setup built. 48 tests pass, and 12 of 12 deliberate breaks were caught by them.
 - 2026-12-05: First test world built and pushed. Four villagers fetch timber, raise a hut and a store shed in stages, and chat in speech bubbles.
