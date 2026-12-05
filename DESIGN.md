@@ -39,7 +39,7 @@ These eight come from the owner's brief and outrank everything else.
 
 ## Not decided yet
 
-- The premise and the title. The current name is a working title.
+- The premise and the title. Three premises are with the owner. The current name is a working title.
 - The cast and the story bible.
 - The art.
 - Several rule gaps found in review. Each needs the owner's choice before the build.
