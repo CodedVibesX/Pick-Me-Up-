@@ -1,0 +1,9 @@
+# Lessons
+
+Dated, specific and reusable. A lesson is added only after the owner says yes.
+
+- 2026-12-05: Do not name a TypeScript type after a built in. An interface named Record once shadowed the built in type.
+- 2026-12-05: Never pipe grok output through head or tail. It cuts the JSON. Save the full output to a file, then parse the file.
+- 2026-12-05: A test counts only if it reaches the code it targets. Break the code on purpose once and watch the test fail.
+- 2026-12-05: "Tests are green" from a subagent or another tool means nothing until you rerun them here.
+- 2026-12-05: Change large data files with a script, then validate. Never by hand.

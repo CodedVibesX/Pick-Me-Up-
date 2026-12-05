@@ -2,7 +2,7 @@
 
 A small living world, seen from a high diagonal camera, where villagers walk around, build things, and talk to each other.
 
-This is the first test world. All of the art in it is stand-in art drawn by code, so the look can be swapped for real artwork later without changing how the world works.
+This is the first test world. All of the art in it is placeholder art drawn by code, so the look can be swapped for real artwork later without changing how the world works.
 
 ## What is in the test world
 
@@ -23,14 +23,24 @@ npm run dev
 
 Then open the address it prints, usually http://localhost:5173.
 
+## Check it
+
+```
+npm run check
+```
+
+This runs the type check, the tests and a production build.
+
 ## Where things live
 
 | Folder | What it holds |
 | --- | --- |
-| `src/art` | Code that draws the stand-in art: villagers, trees, buildings, the ground. |
+| `src/art` | Code that draws the placeholder art: villagers, trees, buildings, the ground. |
 | `src/world` | The map, the diagonal grid, and route finding. |
 | `src/sim` | The village itself: who goes where, who builds what, who says what. |
 | `src/scenes` | The game screen that puts the art and the village together. |
 | `src/ui` | The status panel and speech bubbles. |
+| `tests` | Tests for the village and for the publish guard. |
+| `scripts` | The publish guard, which runs before every push. |
 
 Built with [Phaser](https://phaser.io) 4, TypeScript, and Vite.

@@ -8,3 +8,11 @@ Thumbs.db
 *.zip
 kael-*.jpg
 reference/
+
+# Private and local files
+.env
+.env.*
+CLAUDE.local.md
+private-strings.local.txt
+.claude/settings.local.json
+scratch/
