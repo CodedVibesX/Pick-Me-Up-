@@ -2,54 +2,47 @@
 
 One page. If it does not fit here, it is not decided yet.
 
+## Status
+
+The design is being replaced. The owner has written a new brief, and it supersedes the village design this page used to hold. This page lists only what the brief already settles. The rest is decided step by step, and each step waits for the owner.
+
 ## The idea
 
-A small living world seen from a high diagonal camera. People walk around it, build it up piece by piece, and talk to each other while they do. The pleasure is in watching a place grow and its people react to it.
+A single player game about a cruel summoning app. The player stays outside the world. They summon heroes, house them on one island, send them up a tower, watch each climb as it happens, and talk to the ones who come back. Heroes are people, not cards. When one dies, they are gone for good.
 
-## Core loop
+## Required play experience
 
-1. People gather what a building needs.
-2. They carry it to a plot and work on it.
-3. The building rises through stages that you can see.
-4. The finished building changes what the place can do next.
-5. People talk about what just happened, and the next plot begins.
+These eight come from the owner's brief and outrank everything else.
 
-Today the loop runs by itself. The player only watches, moves the camera and sets the speed.
+1. You watch every climb. Sending a party opens a window where the fight plays out as a log. Nothing resolves while you are not looking.
+2. Information comes home with a survivor. Enemy details stay hidden until someone returns alive from that floor.
+3. The first floors may kill the people you started with.
+4. The island has ranks. New arrivals are trainees, and you choose who becomes a climber.
+5. Heroes can refuse a climb together after a death.
+6. The app and the people use different words. The app is bright and vague. The people say the name and say that they are dead.
+7. The guide gives bad advice, and one daily rumor may contradict it.
+8. The result card names the best of those who came back, or says that there is no one to name.
 
-## Must haves
+## Settled
 
-These three come from the owner and outrank everything else.
+- One player. No other players and no ranking.
+- Pretend currency only. The game never takes real money.
+- Death is permanent. Nothing brings a hero back.
+- Each named hero exists once. There are no duplicates.
+- Heroes speak in their own voices, each from their own file.
+- Romance with adult heroes is allowed. Nothing explicit.
+- The base is one island seen from above. The player looks down on it and does not walk it.
+- The story, the names and the cast are original.
 
-1. Characters move. You see them walk, carry and work.
-2. Characters build. Structures go up in stages that you can watch.
-3. Characters talk. They speak to each other where you can read it.
+## Not decided yet
 
-## Cut for now
+- The platform. A recommendation is with the owner.
+- The premise and the title. The current name is a working title.
+- The cast and the story bible.
+- The art.
+- Whether small figures move on the island, or it stays a still picture with places to tap.
+- Several rule gaps found in review. Each needs the owner's choice before the build.
 
-- Combat, health and enemies.
-- Inventory screens and item management.
-- Saving and loading.
-- Sound and music.
-- Dialogue written live by an AI. Lines are written by hand for now.
-- Touch controls tuned for phones.
+## Retired
 
-## Next playable slice
-
-Proposed, and the owner sets the order: the player chooses what gets built next. Tap an empty plot, pick one of three buildings, and the villagers do the rest. This is the smallest step that turns watching into playing.
-
-## Art direction
-
-- A lush pixel art world under late afternoon light. Warm greens and earth tones, with long soft shadows that fall toward the lower right.
-- The camera is high and angled. Buildings show a roof and two walls. The ground runs on diagonals.
-- People in the world are small, about twenty pixels tall, with large heads, one strong accent colour each and a silhouette you can read at a glance.
-- Portraits are a second, richer style: sharp inked illustration with hard shading and strong contrast. They appear when someone speaks and on character cards.
-- The world is assembled from a painted ground with separate cut out pieces on top, such as trees and buildings, so people can walk in front of and behind things.
-- Everything on screen today is placeholder art drawn by code. Real art replaces it piece by piece without changing how the world works.
-
-## Open decisions
-
-- The title. The current name is a working title.
-- The lead character. It is the owner's own design and is coming.
-- The player's role: one person inside the world, or a guiding hand above it.
-- Whether talk stays hand written or later becomes generated.
-- Where the real art comes from and in what order it replaces the placeholders.
+The village test world: villagers who walk, build and talk on a diagonal grid. Its code stays in the repo until the new build starts. Its three must haves came before the brief.

@@ -4,6 +4,8 @@ A small living world, seen from a high diagonal camera, where villagers walk aro
 
 This is the first test world. All of the art in it is placeholder art drawn by code, so the look can be swapped for real artwork later without changing how the world works.
 
+The design is changing. DESIGN.md describes the game that comes next. The code here is still the test world until that build starts.
+
 ## What is in the test world
 
 - A forest clearing with a pond, a path, a campfire, and a log pile.
