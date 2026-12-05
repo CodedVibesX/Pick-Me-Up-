@@ -1,0 +1,150 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1f3326;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+}
+
+#game canvas {
+  display: block;
+  image-rendering: pixelated;
+  cursor: grab;
+}
+
+#game canvas:active {
+  cursor: grabbing;
+}
+
+#bubbles {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 220px;
+  padding: 4px 9px 5px;
+  border: 2px solid #2b2230;
+  border-radius: 10px;
+  background: #fffdf6;
+  color: #2b2230;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 10px;
+  height: 10px;
+  margin-left: -6px;
+  border-right: 2px solid #2b2230;
+  border-bottom: 2px solid #2b2230;
+  background: #fffdf6;
+  transform: rotate(45deg);
+}
+
+#hud {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  width: 232px;
+  padding: 10px 12px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(22, 28, 26, 0.86);
+  color: #f1ede2;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+#hud h1 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#hud .site {
+  margin: 0 0 7px;
+}
+
+#hud .site .name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#hud .site .what {
+  color: #c4cbb8;
+}
+
+#hud .bar {
+  height: 5px;
+  margin-top: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+#hud .bar i {
+  display: block;
+  height: 100%;
+  background: #e6b85c;
+}
+
+#hud .row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+#hud .row span {
+  margin-right: 2px;
+  color: #c4cbb8;
+}
+
+#hud button {
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#hud button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+#hud button.on {
+  border-color: #e6b85c;
+  background: rgba(230, 184, 92, 0.2);
+}
+
+#hud #restart {
+  margin-left: auto;
+}
+
+#hud .hint {
+  margin: 8px 0 0;
+  color: #a9b19e;
+  font-size: 12px;
+}
