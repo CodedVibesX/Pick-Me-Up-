@@ -31,16 +31,17 @@ These eight come from the owner's brief and outrank everything else.
 - Each named hero exists once. There are no duplicates.
 - Heroes speak in their own voices, each from their own file.
 - Romance with adult heroes is allowed. Nothing explicit.
-- The base is one island seen from above. The player looks down on it and does not walk it.
+- The base is one island seen from above. The player looks down on it and does not walk it. In the first build it is a still picture with places to tap.
 - The story, the names and the cast are original.
+- The platform is a web page app built with Vite, TypeScript and Preact. The rules live apart from the screens, and the dice state is stored inside the save.
+- A local version comes first, with mock voices read from the hero files and saves in the browser that can be exported to a file.
+- A private hosted page may follow, for real voices and play on a phone. It needs the owner's word.
 
 ## Not decided yet
 
-- The platform. A recommendation is with the owner.
 - The premise and the title. The current name is a working title.
 - The cast and the story bible.
 - The art.
-- Whether small figures move on the island, or it stays a still picture with places to tap.
 - Several rule gaps found in review. Each needs the owner's choice before the build.
 
 ## Retired
