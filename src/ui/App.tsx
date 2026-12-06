@@ -1,0 +1,632 @@
+// The screens. All rules live in the engine. This file only shows the state and sends actions.
+
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { CAST, castById } from '../data/cast';
+import { DORM_CAP, WARDEN_SAID, beds, climberBunks, dormUpgrade, isDead, loadGame, newGame, saveGame, step } from '../engine/game';
+import { LEVEL_CAP, xpToNext } from '../engine/leveling';
+import { COST, PITY_AT, RATES, canPull, poolLeft } from '../engine/summon';
+import type { Action, Banner, GameState, HeroState, SummonResult } from '../engine/types';
+import { hasVoice, speak, type Moment } from '../ports/voice';
+import { Climb } from './Climb';
+import { COMING_SOON, ROLE_WORD, TITLE, WARDEN, backgroundUrl, cardUrl, type Place } from './content';
+import { Hall, Portrait, Stars } from './Hall';
+
+const storeName = 'everyone-holds.autosave';
+
+function readSaved(): GameState | null {
+  try {
+    const text = localStorage.getItem(storeName);
+    return text ? loadGame(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSaved(state: GameState): void {
+  try {
+    localStorage.setItem(storeName, saveGame(state));
+  } catch {
+    // Storage can be missing or full. The game still runs for this visit.
+  }
+}
+
+const freshSeed = () => (Date.now() % 2147483647) | 0;
+const today = () => new Date().toLocaleDateString('en-CA');
+
+type View =
+  | { name: 'hall' }
+  | { name: 'summon' }
+  | { name: 'roster' }
+  | { name: 'hero'; id: string }
+  | { name: 'chat'; id: string }
+  | { name: 'wall' }
+  | { name: 'warden' }
+  | { name: 'climb' }
+  | { name: 'note'; title: string; text: string };
+
+export function App() {
+  const [game, setGame] = useState<GameState>(() => readSaved() ?? newGame(freshSeed()));
+  const [view, setView] = useState<View>({ name: 'hall' });
+  const [reveal, setReveal] = useState<{ results: SummonResult[]; index: number } | null>(null);
+  const [toast, setToast] = useState('');
+  const [confirmNew, setConfirmNew] = useState(false);
+  // Every action steps from the newest state, never from the one this render happened to see.
+  const latest = useRef(game);
+
+  const commit = (next: GameState) => {
+    latest.current = next;
+    writeSaved(next);
+    setGame(next);
+  };
+
+  const dispatch = (action: Action): GameState => {
+    const next = step(latest.current, action);
+    if (next !== latest.current) commit(next);
+    return next;
+  };
+
+  const startOver = () => {
+    commit(newGame(freshSeed()));
+    setConfirmNew(false);
+    setReveal(null);
+    setView({ name: 'hall' });
+  };
+
+  const say = (text: string) => {
+    setToast(text);
+    window.setTimeout(() => setToast((t) => (t === text ? '' : t)), 3200);
+  };
+
+  const doPull = (banner: Banner, count: 1 | 10) => {
+    const refusal = canPull(game, banner, count);
+    if (refusal) {
+      say(refusal === 'no beds' ? WARDEN.noBeds : refusal === 'not enough grit' ? WARDEN.noGrit : WARDEN.noKeystones);
+      return;
+    }
+    const next = dispatch({ type: 'pull', banner, count });
+    if (next.lastSummon.length) setReveal({ results: next.lastSummon, index: 0 });
+  };
+
+  const doDaily = () => {
+    const before = latest.current;
+    const next = dispatch({ type: 'dailyPull', today: today() });
+    if (next !== before && next.lastSummon.length) setReveal({ results: next.lastSummon, index: 0 });
+    else say(WARDEN.noBeds);
+  };
+
+  const openPlace = (place: Place) => {
+    if (place.opens === 'summon') setView({ name: 'summon' });
+    else if (place.opens === 'roster') setView({ name: 'roster' });
+    else if (place.opens === 'wall') setView({ name: 'wall' });
+    else if (place.opens === 'warden') setView({ name: 'warden' });
+    else if (place.opens === 'climb') setView({ name: 'climb' });
+    else if (place.opens === 'tempering') setView({ name: 'note', title: place.label, text: 'A lit door that stays shut. It opens when a hero qualifies.' });
+    else {
+      // A place opens after its floor, or, for the measurers' hall, with the first measurer.
+      const open = place.opensAfter !== undefined ? game.highestFloor >= place.opensAfter : place.id === 'magic' && game.roster.some((h) => h.named && h.role === 'caster');
+      setView({ name: 'note', title: place.label, text: open ? COMING_SOON : (place.note ?? 'Locked.') });
+    }
+  };
+
+  let screen;
+  if (reveal) {
+    screen = <Reveal reveal={reveal} onNext={() => setReveal(reveal.index + 1 < reveal.results.length ? { ...reveal, index: reveal.index + 1 } : null)} />;
+  } else if (game.phase === 'title') {
+    screen = <Title onStart={() => dispatch({ type: 'begin' })} />;
+  } else if (game.phase === 'pickTutorial') {
+    screen = <PickTutorial onPick={(id) => dispatch({ type: 'pickTutorial', id })} />;
+  } else if (game.phase === 'offer') {
+    screen = (
+      <Offer
+        game={game}
+        onAnswer={(accept, offered) => {
+          // After a real offer the warden says one bright line either way and goes straight on.
+          const next = dispatch({ type: 'answerOffer', accept });
+          if (offered) say(next.flags.includes('session1.acceptedBinding') ? WARDEN.offerAccepted : WARDEN.offerRefused);
+        }}
+      />
+    );
+  } else if (game.phase === 'hall' && (game.climb || game.lastResult || view.name === 'climb')) {
+    // A climb under way, or a result not yet read, holds the screen until it is finished.
+    screen = <Climb game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
+  } else if (game.phase === 'firstTen' || view.name === 'summon') {
+    screen = <Summon game={game} first={game.phase === 'firstTen'} onPull={doPull} onBack={() => setView({ name: 'hall' })} />;
+  } else if (view.name === 'roster') {
+    screen = <Roster game={game} dispatch={dispatch} onHero={(id) => setView({ name: 'hero', id })} onBack={() => setView({ name: 'hall' })} />;
+  } else if (view.name === 'hero' && game.roster.some((h) => h.id === view.id)) {
+    screen = <HeroPage game={game} id={view.id} dispatch={dispatch} onTalk={() => setView({ name: 'chat', id: view.id })} onBack={() => setView({ name: 'roster' })} />;
+  } else if (view.name === 'chat' && game.roster.some((h) => h.id === view.id)) {
+    screen = <Chat game={game} id={view.id} dispatch={dispatch} onBack={() => setView({ name: 'hero', id: view.id })} />;
+  } else if (view.name === 'wall') {
+    screen = <Wall game={game} onBack={() => setView({ name: 'hall' })} />;
+  } else if (view.name === 'warden') {
+    screen = <Warden game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
+  } else if (view.name === 'note') {
+    screen = (
+      <Panel title={view.title} onBack={() => setView({ name: 'hall' })}>
+        <p class="system">{view.text}</p>
+      </Panel>
+    );
+  } else {
+    const b = beds(game);
+    screen = (
+      <div class="hall-screen">
+        <header class="bar">
+          <h1>{TITLE}</h1>
+          <span class="purse" title="Grit">
+            <i class="coin grit" /> {game.grit}
+          </span>
+          <span class="purse" title="Keystones">
+            <i class="coin keystone" /> {game.keystones}
+          </span>
+          <span class="purse" title="Beds">
+            Beds {b.used} of {b.total}
+          </span>
+          <span class="spacer" />
+          <button onClick={() => setView({ name: 'roster' })}>Roster</button>
+          <button onClick={() => setView({ name: 'summon' })}>Summon</button>
+          <button onClick={() => setView({ name: 'wall' })}>Hall of Rest</button>
+          <button onClick={() => setView({ name: 'warden' })}>Warden</button>
+          {game.lastDailyPull !== today() && (
+            <button class="primary" onClick={doDaily}>
+              Free daily summon
+            </button>
+          )}
+        </header>
+        <Hall game={game} onPlace={openPlace} onHero={(id) => setView({ name: 'hero', id })} onTalk={(id) => setView({ name: 'chat', id })} />
+        <footer class="doors">
+          <button class="door open" onClick={() => setView({ name: 'climb' })}>
+            Rift Gate <em>floor {game.highestFloor + 1}</em>
+          </button>
+          <span class="door">Daily Expedition {game.highestFloor >= 5 ? <em>ready in the next build</em> : <em>locked until floor 5</em>}</span>
+          <span class="door">Exploration <em>locked until floor 10</em></span>
+          <span class="spacer" />
+          {confirmNew ? (
+            <span class="row confirm-new">
+              <span class="plain">Erase this save? Everyone on the island is gone for good.</span>
+              <button class="danger" onClick={startOver}>
+                Erase and start over
+              </button>
+              <button onClick={() => setConfirmNew(false)}>Keep playing</button>
+            </span>
+          ) : (
+            <button class="quiet" onClick={() => setConfirmNew(true)}>
+              Start a new game
+            </button>
+          )}
+        </footer>
+      </div>
+    );
+  }
+
+  return (
+    <div class="app">
+      {screen}
+      {toast && <div class="toast system">{toast}</div>}
+    </div>
+  );
+}
+
+function Panel(props: { title: string; onBack?: () => void; children: preact.ComponentChildren; backdrop?: string; wide?: boolean }) {
+  return (
+    <div class="panel-screen" style={props.backdrop ? { backgroundImage: `linear-gradient(rgba(8,20,26,.72), rgba(8,20,26,.9)), url(${backgroundUrl(props.backdrop)})` } : undefined}>
+      <div class={'panel' + (props.wide ? ' wide' : '')}>
+        <header class="panel-head">
+          {props.onBack && (
+            <button class="quiet" onClick={props.onBack}>
+              Back
+            </button>
+          )}
+          <h2>{props.title}</h2>
+        </header>
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+function WardenSays({ text }: { text: string }) {
+  return (
+    <div class="warden-says">
+      <img src={cardUrl('warden')} alt="Warden Sorrel" />
+      <p class="system">{text}</p>
+    </div>
+  );
+}
+
+function Title({ onStart }: { onStart: () => void }) {
+  return (
+    <button class="title-screen" style={{ backgroundImage: `linear-gradient(rgba(8,20,26,.35), rgba(8,20,26,.8)), url(${backgroundUrl('hall-island')})` }} onClick={onStart}>
+      <span class="title-name">{TITLE}</span>
+      <span class="system title-line">{WARDEN.titleLine}</span>
+      <span class="title-start">Touch to start</span>
+    </button>
+  );
+}
+
+function PickTutorial({ onPick }: { onPick: (id: string) => void }) {
+  const picks = CAST.filter((h) => h.tutorialPick);
+  return (
+    <Panel title="Choose your first hero" backdrop="hoist-ring" wide>
+      <WardenSays text={WARDEN.welcome} />
+      <div class="pick-row">
+        {picks.map((h) => (
+          <button key={h.id} class="pick" onClick={() => onPick(h.id)}>
+            <Portrait hero={{ id: h.id, name: h.name, star: h.star, named: true }} />
+            <strong>{h.name}</strong>
+            <Stars star={h.star} />
+            <span class="muted">
+              {h.trade}, {h.town}
+            </span>
+            <q>{h.sampleLine}</q>
+          </button>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+function Summon(props: { game: GameState; first: boolean; onPull: (banner: Banner, count: 1 | 10) => void; onBack: () => void }) {
+  const { game } = props;
+  const fiveLeft = poolLeft(game, 5).length > 0;
+  const banner = (b: Banner, name: string) => (
+    <section class={'banner ' + b}>
+      <h3>{name}</h3>
+      <ul class="rates">
+        {RATES[b].map((r) => (
+          <li key={r.star}>
+            <Stars star={r.star} /> <span>{r.percent}%</span> <span class="muted">{poolLeft(game, r.star).length} left</span>
+          </li>
+        ))}
+      </ul>
+      {b === 'premium' && <p class="muted">{fiveLeft ? `Guarantee: ${game.pity} of ${PITY_AT}. Pull ${PITY_AT} is always five stars.` : 'No five star hero is left in the pool. The guarantee is paused.'}</p>}
+      <div class="row">
+        <button onClick={() => props.onPull(b, 1)} disabled={props.first}>
+          Summon 1 <em>{COST[b].one}</em>
+        </button>
+        <button class={props.first && b === 'standard' ? 'primary pulse' : 'primary'} onClick={() => props.onPull(b, 10)} disabled={props.first && b !== 'standard'}>
+          Summon 10 <em>{COST[b].ten}</em>
+        </button>
+      </div>
+    </section>
+  );
+  const b = beds(game);
+  return (
+    <Panel title="Summoning Hall" onBack={props.first ? undefined : props.onBack} backdrop="hoist-ring" wide>
+      {props.first && <WardenSays text={WARDEN.gift + ' ' + WARDEN.firstTen} />}
+      <p class="purse-line">
+        <span class="purse">
+          <i class="coin grit" /> {game.grit} Grit
+        </span>
+        <span class="purse">
+          <i class="coin keystone" /> {game.keystones} Keystones
+        </span>
+        <span class="purse">
+          Beds {b.used} of {b.total}
+        </span>
+      </p>
+      <div class="banners">
+        {banner('premium', 'Premium Summon')}
+        {banner('standard', 'Standard Summon')}
+      </div>
+      <p class="muted small-print">Every hero exists once. A hero you own, or one who has died, never returns to a banner. If nobody is left at a rarity, the pull falls to the next lower one, and after that to a spare hand with no name on the wall of heroes.</p>
+      <details class="pool">
+        <summary>Who is still in the pool</summary>
+        <ul>
+          {CAST.map((h) => (
+            <li key={h.id} class={isDead(game, h.id) ? 'dead' : game.everOwned.includes(h.id) ? 'owned' : ''}>
+              <Stars star={h.star} /> {h.name} <span class="muted">{isDead(game, h.id) ? 'dead' : game.everOwned.includes(h.id) ? 'with you' : 'in the pool'}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </Panel>
+  );
+}
+
+function Reveal(props: { reveal: { results: SummonResult[]; index: number }; onNext: () => void }) {
+  const r = props.reveal.results[props.reveal.index];
+  const def = castById(r.heroId);
+  const line = r.named ? (WARDEN.rarity[r.star] ?? 'Common.') : WARDEN.spare;
+  return (
+    <button class={'reveal star-' + r.star + (r.star >= 3 ? ' fanfare' : '')} onClick={props.onNext} key={props.reveal.index}>
+      <span class="reveal-count">
+        {props.reveal.index + 1} of {props.reveal.results.length}
+      </span>
+      <span class="reveal-card">
+        <Portrait hero={{ id: r.heroId, name: r.name, star: r.star, named: r.named }} />
+      </span>
+      <strong class="reveal-name">{r.name}</strong>
+      <Stars star={r.star} />
+      {def && (
+        <span class="muted">
+          {def.trade}, {def.town}
+        </span>
+      )}
+      {def && hasVoice(r.heroId) && <q>{speak({ heroId: r.heroId, moment: 'why here', turn: 0 }, def.sampleLine)}</q>}
+      <span class="system">{line}</span>
+      {r.pityFired && <span class="system">Guarantee reached!</span>}
+      {r.fellThrough && r.named && <span class="muted">Nobody was left at {r.rolledStar} stars, so the pull fell lower.</span>}
+      <span class="title-start">Tap for the next</span>
+    </button>
+  );
+}
+
+function Offer({ game, onAnswer }: { game: GameState; onAnswer: (accept: boolean, offered: boolean) => void }) {
+  const host = game.roster.find((h) => h.id === game.tutorialHero);
+  const arrivals = game.lastSummon.filter((r) => r.named && r.heroId !== game.tutorialHero && game.roster.some((h) => h.id === r.heroId));
+  const best = [...arrivals].sort((a, b) => b.star - a.star)[0];
+  if (!host || !best) {
+    return (
+      <Panel title="Warden" backdrop="plaza">
+        <WardenSays text={WARDEN.noOffer} />
+        <button class="primary" onClick={() => onAnswer(false, false)}>
+          Go to the Hall
+        </button>
+      </Panel>
+    );
+  }
+  return (
+    <Panel title="An efficient tip" backdrop="plaza">
+      <WardenSays text={WARDEN.offer(host.name, best.name)} />
+      <div class="offer-pair">
+        <figure>
+          <Portrait hero={host} />
+          <figcaption>{host.name}</figcaption>
+        </figure>
+        <span class="offer-arrow">takes in</span>
+        <figure>
+          <Portrait hero={{ id: best.heroId, name: best.name, star: best.star, named: true }} />
+          <figcaption>{best.name}</figcaption>
+        </figure>
+      </div>
+      <div class="row">
+        <button onClick={() => onAnswer(true, true)}>Enhance</button>
+        <button class="primary" onClick={() => onAnswer(false, true)}>
+          No
+        </button>
+      </div>
+    </Panel>
+  );
+}
+
+function Roster(props: { game: GameState; dispatch: (a: Action) => GameState; onHero: (id: string) => void; onBack: () => void }) {
+  const b = beds(props.game);
+  const bunks = climberBunks(props.game);
+  const next = dormUpgrade(props.game);
+  return (
+    <Panel title={`Dormitory: ${b.used} of ${b.total} beds`} onBack={props.onBack} backdrop="plaza" wide>
+      <p class="system upgrade-line">
+        Level {props.game.dormLevel} of {DORM_CAP}. Climber bunks taken: {bunks.used} of {bunks.total}.{' '}
+        {next ? (
+          <>
+            Next level: {next.beds} beds.{' '}
+            <button class="small" disabled={props.game[next.currency] < next.cost} onClick={() => props.dispatch({ type: 'upgradeDormitory' })}>
+              Upgrade <em>{next.cost + (next.currency === 'grit' ? ' Grit' : ' Keystones')}</em>
+            </button>
+          </>
+        ) : (
+          'This is the top level.'
+        )}
+      </p>
+      <div class="roster">
+        {props.game.roster.map((h) => (
+          <button key={h.id} class={'tile' + (h.named ? '' : ' spare')} onClick={() => h.named && props.onHero(h.id)}>
+            <Portrait hero={h} />
+            <strong>{h.name}</strong>
+            <Stars star={h.star} birth={h.birthStar} />
+            <span class="muted">
+              {h.named ? (h.climber ? 'Climber' : 'Trainee') : 'Spare hand'} · Lv {h.level}
+            </span>
+          </button>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+function Meter({ label, value, max, tone }: { label: string; value: number; max: number; tone?: string }) {
+  return (
+    <div class="meter">
+      <span>{label}</span>
+      <span class="track">
+        <span class={'fill ' + (tone ?? '')} style={{ width: Math.round((value / max) * 100) + '%' }} />
+      </span>
+      <span class="num">
+        {value} of {max}
+      </span>
+    </div>
+  );
+}
+
+function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) => GameState; onTalk: () => void; onBack: () => void }) {
+  const hero = props.game.roster.find((h) => h.id === props.id) as HeroState;
+  const def = castById(hero.id);
+  const atCap = hero.level >= LEVEL_CAP[hero.star];
+  const bunks = climberBunks(props.game);
+  return (
+    <Panel title={hero.name} onBack={props.onBack} backdrop="plaza" wide>
+      <div class="hero-page">
+        <Portrait hero={hero} cls="portrait big" />
+        <div class="hero-facts">
+          <p>
+            <Stars star={hero.star} birth={hero.birthStar} /> <span class="muted">born {hero.birthStar} star</span>
+          </p>
+          <p>
+            <strong>{hero.star >= 3 ? ROLE_WORD[hero.role] : 'Novice'}</strong> · Level {hero.level} of {LEVEL_CAP[hero.star]}
+          </p>
+          {def && (
+            <p class="muted">
+              {def.trade}, {def.town}. Age {def.age}.
+            </p>
+          )}
+          <Meter label="Experience" value={atCap ? 0 : hero.xp} max={atCap ? 1 : xpToNext(hero.level, hero.birthStar)} />
+          <dl class="numbers">
+            <div>
+              <dt>Strength</dt>
+              <dd>{hero.stats.strength}</dd>
+            </div>
+            <div>
+              <dt>Intelligence</dt>
+              <dd>{hero.stats.intelligence}</dd>
+            </div>
+            <div>
+              <dt>Stamina</dt>
+              <dd>{hero.stats.stamina}</dd>
+            </div>
+            <div>
+              <dt>Agility</dt>
+              <dd>{hero.stats.agility}</dd>
+            </div>
+          </dl>
+          <Meter label="Mood" value={hero.morale} max={100} tone={hero.morale < 20 ? 'bad' : ''} />
+          <Meter label="Bond" value={hero.bond} max={5} />
+          <Meter label="Stress" value={hero.fracture} max={5} tone="bad" />
+          <h3>Skills</h3>
+          {def && def.skills.length > 0 ? (
+            <ul class="skills">
+              {def.skills.map((s) => (
+                <li key={s.id}>
+                  <strong>{s.name}</strong> <span class="muted">{hero.skillRanks[s.id] ? 'rank ' + hero.skillRanks[s.id] : s.kind === 'passive' ? 'passive' : 'not yet shown'}</span>
+                  <br />
+                  <span class="muted">{s.what}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="muted">Nothing shown yet.</p>
+          )}
+          <p class="muted">
+            Floors cleared and survived: {hero.survivedClimbs}. Scars: {hero.scars}.
+          </p>
+          <p class="muted">
+            {hero.climber ? 'Climber. Has a bunk and may be sent through the Leak.' : 'Trainee. Stays on the Plinth until given a climber bunk.'} Climber bunks taken: {bunks.used} of {bunks.total}.
+          </p>
+          <div class="row">
+            <button class="primary" onClick={props.onTalk}>
+              Talk
+            </button>
+            <button disabled={!hero.climber && bunks.used >= bunks.total} onClick={() => props.dispatch({ type: 'setClimber', id: hero.id, climber: !hero.climber })}>
+              {hero.climber ? 'Move to trainees' : 'Make a climber'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+const PROMPTS: { label: string; moment: Moment }[] = [
+  { label: 'How are you holding up?', moment: 'to the Master' },
+  { label: 'Tell me about home.', moment: 'old life' },
+  { label: 'Why do you think you are here?', moment: 'why here' },
+  { label: 'Anything on your mind?', moment: 'any' },
+];
+
+function Chat(props: { game: GameState; id: string; dispatch: (a: Action) => GameState; onBack: () => void }) {
+  const hero = props.game.roster.find((h) => h.id === props.id) as HeroState;
+  const def = castById(hero.id);
+  const turn = useRef(0);
+  const [lines, setLines] = useState<{ who: string; text: string }[]>([]);
+  const [draft, setDraft] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    box.current?.scrollTo(0, box.current.scrollHeight);
+  }, [lines.length]);
+
+  const ask = (text: string, moment: Moment) => {
+    const reply = speak({ heroId: hero.id, moment, turn: turn.current++ }, def?.sampleLine ?? '...');
+    setLines((l) => [...l, { who: 'Master', text }, { who: hero.name, text: reply }].slice(-24));
+    // The first real talk with someone is worth one step of bond. The engine gives it once.
+    props.dispatch({ type: 'firstTalk', id: hero.id });
+  };
+
+  const last = [...lines].reverse().find((l) => l.who === hero.name);
+  return (
+    <div class="chat-screen" style={{ backgroundImage: `linear-gradient(rgba(8,20,26,.2), rgba(8,20,26,.85)), url(${backgroundUrl('plaza')})` }}>
+      <button class="quiet chat-back" onClick={props.onBack}>
+        Back
+      </button>
+      <Portrait hero={hero} cls="portrait chat-portrait" />
+      <div class="vn-box">
+        <span class="name-tag">{hero.name}</span>
+        <p class="vn-line">{last ? last.text : 'The bell by the bunk hums. They are listening.'}</p>
+        <div class="backlog" ref={box}>
+          {lines.slice(0, -1).map((l, i) => (
+            <p key={i} class={l.who === 'Master' ? 'me' : ''}>
+              <b>{l.who}:</b> {l.text}
+            </p>
+          ))}
+        </div>
+        <div class="chips">
+          {PROMPTS.map((p) => (
+            <button key={p.label} class="small" onClick={() => ask(p.label, p.moment)}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <form
+          class="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (draft.trim()) {
+              ask(draft.trim(), turn.current % 2 ? 'any' : 'to the Master');
+              setDraft('');
+            }
+          }}
+        >
+          <input id="chat-input" value={draft} onInput={(e) => setDraft((e.currentTarget as HTMLInputElement).value)} placeholder="Say something through the bell" />
+          <button class="primary" type="submit">
+            Send
+          </button>
+        </form>
+        <p class="muted small-print">Stand in voice: for now each reply is one of the lines written in this hero's own file. Live voices come later.</p>
+      </div>
+    </div>
+  );
+}
+
+function Wall({ game, onBack }: { game: GameState; onBack: () => void }) {
+  return (
+    <Panel title="The Plumb Wall" onBack={onBack} backdrop="plumb-wall">
+      {game.ossuary.length === 0 ? (
+        <p class="plain">No names yet.</p>
+      ) : (
+        <ol class="wall">
+          {game.ossuary.map((d) => (
+            <li key={d.id}>
+              <strong>{d.name}</strong>
+              <Stars star={d.star} />
+              <span class="plain">
+                Dead.{' '}
+                {d.cause === 'synthesis' ? `Bound into ${d.party[0] ?? 'another'}.` : d.cause === 'floor' ? `Killed on floor ${d.floor}${d.party.length > 1 ? ', climbing with ' + d.party.filter((n) => n !== d.name).join(', ') : ', alone'}.` : 'Lost.'}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p class="muted small-print">The app calls this the Hall of Rest. The people who live here call it the Plumb Wall, and they cut the names themselves.</p>
+    </Panel>
+  );
+}
+
+function Warden({ game, dispatch, onBack }: { game: GameState; dispatch: (a: Action) => GameState; onBack: () => void }) {
+  const day = Math.floor(Date.now() / 86400000);
+  // He says the sentence that sounds wrong once: on a result card, or here if a death came some other way first.
+  const [aside] = useState(() => game.ossuary.length > 0 && !game.flags.includes(WARDEN_SAID));
+  useEffect(() => {
+    if (aside) dispatch({ type: 'setFlag', flag: WARDEN_SAID });
+  }, []);
+  return (
+    <Panel title="Warden Sorrel" onBack={onBack} backdrop="plaza">
+      <WardenSays text={aside ? WARDEN.rest + ' ' + WARDEN.wrongOne : 'Good day, Master! Remember the board.'} />
+      <ol class="tips system">
+        {WARDEN.tips.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ol>
+      <p class="rumor">Rumor: {WARDEN.rumors[day % WARDEN.rumors.length]}</p>
+    </Panel>
+  );
+}

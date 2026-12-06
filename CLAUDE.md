@@ -17,16 +17,17 @@ The test runner is Vitest. Tests live in `tests/`.
 
 ## Folder map
 
-- `src/art`: code that draws the placeholder art.
-- `src/world`: the map, the diagonal grid and route finding.
-- `src/sim`: the village simulation. It imports no Phaser code and all of its randomness is seeded, so tests can run it. Keep it that way.
-- `src/scenes`: the game screen that joins the art and the simulation.
-- `src/ui`: the status panel and speech bubbles.
-- `tests`: tests for the simulation and for the guard.
+- `src/engine`: the rules of the game. It imports no screen code, reads no clock, and all of its randomness is seeded and stored in the save, so tests can run it. Keep it that way.
+- `src/data`: the cast as data.
+- `src/ports`: the edges of the game: who speaks for a hero, and what one voice call may see.
+- `src/ui`: the screens.
+- `heroes`: one voice file per named hero. A voice call sees only that hero's file.
+- `docs`: the story bible with its decision log, the cast sheet and the art prompts.
+- `public/art`: portraits, pixel figures and backgrounds.
+- `tests`: tests for the engine, the screens, the voice rules and the guard.
 - `scripts/guard.mjs`: the publish guard.
 - `.claude`: the launch entry, the reviewer agent and the skills.
 - `scratch/`: throwaway files. Git ignores it.
-
 ## Rules
 
 1. **Publishing.** Work is published to one place only:

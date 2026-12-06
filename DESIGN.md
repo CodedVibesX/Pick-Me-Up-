@@ -1,14 +1,12 @@
 # Design
 
-One page. If it does not fit here, it is not decided yet.
-
-## Status
-
-The design is being replaced. The owner has written a new brief, and it supersedes the village design this page used to hold. This page lists only what the brief already settles. The rest is decided step by step, and each step waits for the owner.
+One page. If it does not fit here, it is not decided yet. The story is in `docs/story-bible.md`. The cast is in `docs/cast.md` and in `heroes/`. The art prompts are in `docs/art-prompts.md`.
 
 ## The idea
 
 A single player game about a cruel summoning app. The player stays outside the world. They summon heroes, house them on one island, send them up a tower, watch each climb as it happens, and talk to the ones who come back. Heroes are people, not cards. When one dies, they are gone for good.
+
+The world: a sea hangs where the sky should be, and it is coming down. One tower, the Prop, still holds it up. The heroes are ordinary people drafted from the towns below, each stamped with a load rating that the app shows as stars. The island they live on is the Plinth, the carved top of an old broken pillar.
 
 ## Required play experience
 
@@ -29,21 +27,43 @@ These eight come from the owner's brief and outrank everything else.
 - Pretend currency only. The game never takes real money.
 - Death is permanent. Nothing brings a hero back.
 - Each named hero exists once. There are no duplicates.
-- Heroes speak in their own voices, each from their own file.
+- Heroes speak in their own voices, each from their own file. One voice call speaks as one hero and sees only that hero's file.
 - Romance with adult heroes is allowed. Nothing explicit.
-- The base is one island seen from above. The player looks down on it and does not walk it. In the first build it is a still picture with places to tap.
+- The base is one island seen from above. The player looks down on it and does not walk it.
+- The island shows a small pixel figure for everyone who lives there. Hovering over a figure, or tapping it on a phone, shows that hero's full art.
 - The story, the names and the cast are original.
 - The platform is a web page app built with Vite, TypeScript and Preact. The rules live apart from the screens, and the dice state is stored inside the save.
-- A local version comes first, with mock voices read from the hero files and saves in the browser that can be exported to a file.
+- A local version comes first, with a stand in voice read from the hero files and saves in the browser.
 - A private hosted page may follow, for real voices and play on a phone. It needs the owner's word.
+
+## Built so far
+
+- The first session: title card, a first hero picked from three, the first ten pull shown one card at a time, and the warden's offer.
+- The island, with places to tap and a figure for everyone on the roster.
+- Summoning: two banners with the real rates on screen, the guarantee counter, a finite cast, spare hands when the cast runs out, and beds.
+- The roster, the hero page, and talk with a stand in voice.
+- Climbs on floors 1 to 6: who goes, front and back rows, a leader, a tactic, three orders, death checks and the result card. A climb in progress is part of the save, so closing the page cannot undo it.
+- Ranks: only climbers and spare hands can be sent up, and climber bunks are limited to one for every two beds.
+- The dormitory can be upgraded for more beds.
+- The Plumb Wall, where the dead are named.
+- One save in the browser, written after every action, each round of a climb included.
+
+## Not built yet
+
+- The chapter beats as scenes, and overheard talk between heroes.
+- Jobs on the island: training and cooking. Upgrades for every building except the dormitory.
+- The Binding House beyond the warden's first offer. Tempering and the stone run.
+- Requests, gifts, refusals shown on the party screen, and the scout rule beyond a first draft.
+- Rest, the dining hall buff, and a salve for the Item order.
+- Three save slots with export. Live voices. The hosted page.
 
 ## Not decided yet
 
-- The premise and the title. Three premises are with the owner. The current name is a working title.
-- The cast and the story bible.
-- The art.
-- Several rule gaps found in review. Each needs the owner's choice before the build.
+- The title. The current one came with the premise and waits for the owner's word.
+- The cast. It is written and waits for the owner's sign off.
+- The beats for chapter 2.
+- Several rule gaps, listed as provisional in the decision log of the story bible.
 
 ## Retired
 
-The village test world: villagers who walk, build and talk on a diagonal grid. Its code stays in the repo until the new build starts. Its three must haves came before the brief.
+The village test world. It was removed on 2026-12-05 with the owner's approval.

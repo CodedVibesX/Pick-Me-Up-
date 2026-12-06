@@ -1,0 +1,137 @@
+// Words and places that the screens need. The warden's lines are fixed here: he never improvises.
+
+export const TITLE = 'Everyone Holds';
+
+const base = import.meta.env.BASE_URL;
+export const cardUrl = (id: string) => `${base}art/characters/${id}/card.webp`;
+export const spriteUrl = (id: string) => `${base}art/characters/${id}/sprite.png`;
+export const backgroundUrl = (id: string) => `${base}art/backgrounds/${id}.webp`;
+
+/** A flat stand in picture, for any art file that is missing. */
+export function placeholder(name: string, star: number): string {
+  const initials = name
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2);
+  const pips = Array.from({ length: star }, (_, i) => `<circle cx="${24 + i * 14}" cy="278" r="4" fill="#c9a25e"/>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#16323c"/><text x="100" y="170" font-family="serif" font-size="72" fill="#8fb8b8" text-anchor="middle">${initials}</text>${pips}</svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+export const WARDEN = {
+  titleLine: 'Hold up the sky. Summon your heroes today!',
+  welcome: 'Welcome, Master! I am Warden Sorrel, and this is your Hall. First, a hero to get you started. Choose one!',
+  gift: 'A gift from the Guild, Master! Your dormitory now sleeps twelve.',
+  firstTen: 'You have 10000 Grit. That is one Standard Summon of ten, with change. Shall we meet your heroes?',
+  rarity: { 1: 'Common.', 2: 'Uncommon.', 3: 'Rare!', 4: 'Super rare!', 5: 'Legendary!' } as Record<number, string>,
+  spare: 'Common. A spare hand.',
+  offer: (host: string, donor: string) => `Efficient tip, Master! Enhance ${host} with ${donor}. One strong hero is worth two weak ones. Shall I?`,
+  offerAccepted: 'Enhancement complete!',
+  offerRefused: 'Of course, Master! Maybe later!',
+  /** Said in place of the offer when the first ten brought nobody the tutorial hero could take in. */
+  noOffer: 'Good day, Master! Your Hall is ready.',
+  rest: 'They are at rest now!',
+  /** What the app says about any scout run, whoever came back. The words are fixed in the story bible. */
+  scout: 'Recon bonus! Thank you for scouting, Master!',
+  /** Said once, after the first death the player causes. Fixed in the story bible. */
+  wrongOne: 'I knew a man who held a whole floor alone, Master. Nobody wrote down who was holding him.',
+  noBeds: 'No free beds, Master! Upgrade the dormitory to summon more.',
+  noGrit: 'Not enough Grit, Master!',
+  noKeystones: 'Not enough Keystones, Master!',
+  tips: ['Enhance your extras for fast growth!', 'Do not get attached to one star heroes.', 'Scout with heroes you can spare.', 'Spend Keystones for better summons!'],
+  rumors: [
+    'They say the Dripstone crews climbed in threes and never lost a three.',
+    'A cook in the old days kept a whole floor standing. Nobody wrote down how.',
+    'The sea was a hand higher last feast day. Someone measured.',
+    'Trainees who eat with climbers last longer. Nobody knows why.',
+  ],
+};
+
+export const ROLE_WORD: Record<string, string> = { front: 'Front', back: 'Back', medic: 'Medic', scout: 'Scout', caster: 'Measurer' };
+
+/** Places on the island picture, in the picture's own 1280 by 720 pixels. */
+export interface Place {
+  id: string;
+  /** What the app calls it. */
+  label: string;
+  /** What the people call it, when that differs. */
+  plain?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  opens?: 'summon' | 'roster' | 'wall' | 'warden' | 'climb' | 'binding' | 'tempering' | 'locked';
+  /** What the sign says while the place is shut. */
+  note?: string;
+  /** The floor that has to be cleared before the place opens. */
+  opensAfter?: number;
+}
+
+/** The sign on a place that has opened but has nothing inside it in this build. */
+export const COMING_SOON = 'Unlocked! Coming soon, Master!';
+
+export const PLACES: Place[] = [
+  { id: 'gate', label: 'Rift Gate', plain: 'the Leak', x: 588, y: 12, w: 100, h: 128, opens: 'climb' },
+  { id: 'ring', label: 'Summoning Hall', plain: 'the hoist ring', x: 392, y: 96, w: 128, h: 108, opens: 'summon' },
+  { id: 'magic', label: 'Magic Hall', plain: 'the measurers', x: 742, y: 78, w: 240, h: 112, opens: 'locked', note: 'Opens with your first measurer.' },
+  { id: 'binding', label: 'Enhancement', plain: 'the Binding House', x: 712, y: 176, w: 80, h: 80, opens: 'binding', note: 'A dark sealed door. It opens after floor 3.', opensAfter: 3 },
+  { id: 'tempering', label: 'Promotion', plain: 'the Tempering House', x: 804, y: 178, w: 88, h: 86, opens: 'tempering' },
+  { id: 'pavilion', label: 'Warden', x: 502, y: 212, w: 60, h: 80, opens: 'warden' },
+  { id: 'dormitory', label: 'Dormitory', x: 244, y: 214, w: 150, h: 96, opens: 'roster' },
+  { id: 'dining', label: 'Dining Hall', x: 396, y: 244, w: 92, h: 84, opens: 'locked', note: 'Opens after floor 4.', opensAfter: 4 },
+  { id: 'wall', label: 'Hall of Rest', plain: 'the Plumb Wall', x: 902, y: 226, w: 160, h: 34, opens: 'wall' },
+  { id: 'craft', label: 'Craft Row', x: 742, y: 262, w: 340, h: 118, opens: 'locked', note: 'Opens after floor 6.', opensAfter: 6 },
+  { id: 'recovery', label: 'Recovery House', x: 288, y: 344, w: 156, h: 100, opens: 'locked', note: 'Opens after floor 8.', opensAfter: 8 },
+  { id: 'training', label: 'Training Ground', x: 512, y: 366, w: 246, h: 108, opens: 'locked', note: 'Opens after floor 2.', opensAfter: 2 },
+  { id: 'scaffold', label: 'Second Ring', x: 918, y: 372, w: 110, h: 100, opens: 'locked', note: 'Tier 2. Opens after floor 10, for a price.', opensAfter: 10 },
+];
+
+/** Where the little figures stand on the island picture, by what they do. */
+export const SPOTS: Record<string, [number, number][]> = {
+  medic: [
+    [372, 432],
+    [334, 418],
+    [452, 318],
+  ],
+  caster: [
+    [806, 182],
+    [900, 196],
+    [760, 168],
+  ],
+  front: [
+    [588, 430],
+    [676, 418],
+    [632, 452],
+  ],
+  scout: [
+    [636, 168],
+    [590, 196],
+    [690, 190],
+  ],
+  back: [
+    [578, 300],
+    [694, 302],
+    [636, 326],
+  ],
+  trainee: [
+    [300, 326],
+    [352, 338],
+    [410, 346],
+    [258, 338],
+    [470, 304],
+    [318, 372],
+    [452, 366],
+    [556, 318],
+    [704, 322],
+    [636, 344],
+  ],
+  spare: [
+    [900, 362],
+    [960, 350],
+    [1010, 368],
+    [860, 372],
+    [800, 352],
+    [1050, 340],
+  ],
+};

@@ -1,18 +1,18 @@
-# Pick Me Up
+# Everyone Holds
 
-A small living world, seen from a high diagonal camera, where villagers walk around, build things, and talk to each other.
+A single player game about a cruel summoning app, and the people inside it.
 
-This is the first test world. All of the art in it is placeholder art drawn by code, so the look can be swapped for real artwork later without changing how the world works.
+A sea hangs where the sky should be, and it is coming down. One tower still holds it up. You stay outside that world. You call ordinary people up from the towns below, house them on one island, send them up the tower, watch each climb as it happens, and talk to the ones who come back. When someone dies, they are gone for good.
 
-The design is changing. DESIGN.md describes the game that comes next. The code here is still the test world until that build starts.
+The title is a working title.
 
-## What is in the test world
+## What you can do today
 
-- A forest clearing with a pond, a path, a campfire, and a log pile.
-- Four villagers who fetch timber, carry it to a building plot, and hammer.
-- Two buildings that go up in stages: plot, foundation, frame, walls, finished.
-- Short conversations in speech bubbles.
-- A camera you can drag around and zoom, and a speed control.
+- Start a new game, pick a first hero from three, and make the first ten pull.
+- Look down on the island. Everyone on your roster stands on it as a small pixel figure. Hover over one to see their full art.
+- Open the roster and a hero's page, and talk to them. For now a stand in voice answers with lines from that hero's own file.
+- Choose who is a climber, then send a party through the gate. Watch the climb as a log, give up to three orders, and read the result. A climb is saved round by round, so closing the page does not undo it.
+- Visit the wall where the dead are named.
 
 ## Run it
 
@@ -37,12 +37,14 @@ This runs the type check, the tests and a production build.
 
 | Folder | What it holds |
 | --- | --- |
-| `src/art` | Code that draws the placeholder art: villagers, trees, buildings, the ground. |
-| `src/world` | The map, the diagonal grid, and route finding. |
-| `src/sim` | The village itself: who goes where, who builds what, who says what. |
-| `src/scenes` | The game screen that puts the art and the village together. |
-| `src/ui` | The status panel and speech bubbles. |
-| `tests` | Tests for the village and for the publish guard. |
+| `src/engine` | The rules: summoning, the roster, climbs, saves. No screen code, and seeded dice that live in the save. |
+| `src/data` | The cast as data. |
+| `src/ports` | Who speaks for a hero, and what one voice call may see. |
+| `src/ui` | The screens. |
+| `heroes` | One voice file per named hero. |
+| `docs` | The story bible, the cast sheet and the art prompts. |
+| `public/art` | Portraits, pixel figures and backgrounds. |
+| `tests` | Tests for the rules, the screens, the voices and the publish guard. |
 | `scripts` | The publish guard, which runs before every push. |
 
-Built with [Phaser](https://phaser.io) 4, TypeScript, and Vite.
+Built with [Preact](https://preactjs.com), TypeScript and Vite. The story bible holds the full answer to the game's mystery under a heading that says so. Skip that heading if you want to find out by playing.

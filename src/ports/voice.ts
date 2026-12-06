@@ -1,0 +1,52 @@
+// Who speaks for a hero. For now a stand in that reads tagged lines out of that hero's own file.
+// One call speaks as one hero and is handed only that hero's file. A real model can replace this later
+// without the screens changing.
+
+const files = import.meta.glob('../../heroes/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+
+export type Moment = 'any' | 'old life' | 'why here' | 'after a death' | 'after a binding' | 'refusing' | 'glad' | 'to the Master';
+
+export interface VoiceRequest {
+  heroId: string;
+  moment: Moment;
+  /** The name to say where a line has the {dead} token. */
+  dead?: string;
+  /** Any number. The same number gives the same line. */
+  turn: number;
+}
+
+function fileFor(heroId: string): string | undefined {
+  const key = Object.keys(files).find((k) => k.endsWith('/' + heroId + '.md'));
+  return key ? files[key] : undefined;
+}
+
+/** Tagged sample lines from a hero file, such as "- [any] Sit down, lamb." */
+export function sampleLines(heroId: string): { moment: string; text: string }[] {
+  const text = fileFor(heroId);
+  if (!text) return [];
+  const start = text.indexOf('## Sample lines');
+  if (start < 0) return [];
+  const rest = text.slice(start + 15);
+  const end = rest.indexOf('\n## ');
+  const block = end < 0 ? rest : rest.slice(0, end);
+  const out: { moment: string; text: string }[] = [];
+  for (const raw of block.split(/\r?\n/)) {
+    const m = /^\s*[-*]\s*\[([^\]]+)\]\s*(.+)$/.exec(raw);
+    if (m) out.push({ moment: m[1].trim().toLowerCase(), text: m[2].trim().replace(/^"|"$/g, '') });
+  }
+  return out;
+}
+
+export function hasVoice(heroId: string): boolean {
+  return sampleLines(heroId).length > 0;
+}
+
+/** The stand in voice: one line, in character, from that hero's own file. */
+export function speak(request: VoiceRequest, fallback: string): string {
+  const all = sampleLines(request.heroId);
+  let pool = all.filter((l) => l.moment === request.moment);
+  if (pool.length === 0) pool = all.filter((l) => l.moment === 'any');
+  if (pool.length === 0) return fallback;
+  const line = pool[Math.abs(request.turn) % pool.length].text;
+  return line.split('{dead}').join(request.dead ?? 'They');
+}
