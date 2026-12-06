@@ -11,6 +11,7 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 - Only climbers and spare hands can be sent up. There is one climber bunk for every two beds. The dormitory can be upgraded for more of both.
 - The story bible, the cast of 12, their voice files and the art are in place. The cast waits for the owner's sign off.
 - Every choice made while the owner was out is in the decision log of `docs/story-bible.md`, marked provisional.
+- A private page holds the same build, for play on a phone. It was first published while the owner was out, and it stays or goes on their word.
 
 ## Next
 
@@ -27,6 +28,7 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 - A yes or a change for each provisional choice in the decision log.
 - Two rule changes are proposed and not applied. First: the reviewer file still grades against the old "three must haves", and should point at the play experience list in `DESIGN.md`. Second: `CLAUDE.md` should say to read the story bible and its decision log before writing story.
 - The package is named after the working title in `package.json`. The title is still the owner's call.
+- Keep or delete the private page that holds the game.
 - About 10 minutes on a phone with the private test page. It is still waiting.
 - Optional: yes or no on the settings proposal from the setup report, an allow list and a push hook.
 
