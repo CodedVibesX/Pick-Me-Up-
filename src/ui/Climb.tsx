@@ -407,7 +407,7 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
         <div class="roster compact pickable-roster">
           {fit.map((h) => (
             <button key={h.id} class={'tile' + (rows[h.id] ? ' chosen ' + rows[h.id] : '')} onClick={() => cycle(h)}>
-              <Portrait hero={h} />
+              <Portrait hero={h} list />
               <strong>{h.name}</strong>
               <Stars star={h.star} birth={h.birthStar} />
               <span class="muted">{rows[h.id] ? rows[h.id] + ' row' : h.named ? 'Climber' : 'Spare hand'}</span>
@@ -445,7 +445,7 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
                 const chef = h.job !== 'cook' ? '' : when ? ' The Chef does not climb either: change the Chef in the Dining Hall.' : 'Change the Chef in the Dining Hall.';
                 return (
                   <li key={h.id}>
-                    <Portrait hero={h} cls="portrait thumb" />
+                    <Portrait hero={h} cls="portrait thumb" list />
                     <span>
                       <span class="plain">{plain}</span>
                       {said && (
@@ -470,7 +470,7 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
             <div class="roster compact">
               {trainees.map((h) => (
                 <button key={h.id} class="tile benched" disabled={bunks.used >= bunks.total} onClick={() => dispatch({ type: 'setClimber', id: h.id, climber: true })}>
-                  <Portrait hero={h} />
+                  <Portrait hero={h} list />
                   <strong>{h.name}</strong>
                   <Stars star={h.star} birth={h.birthStar} />
                   <span class="muted">Trainee</span>

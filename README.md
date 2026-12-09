@@ -17,6 +17,19 @@ The title is a working title.
 - Open the Binding House after floor 3. It shows the real numbers first.
 - Visit the wall where the dead are named.
 
+## Adding heroes
+
+The first 12 heroes are written by hand in `src/data/cast.ts`. Every other hero is one row in `src/data/roster.json`: an id, a name, a star, a race and a class. The class gives the hero a fight role and a shared set of skills, so a new hero needs no new code. The roster is empty for now.
+
+The importer turns a list of characters and their pictures into roster rows and web pictures. It needs [ffmpeg](https://ffmpeg.org).
+
+```
+node scripts/import-cast.mjs --dry
+node scripts/import-cast.mjs --write
+```
+
+The dry run checks every row, converts the pictures and makes a sheet of small pictures to look over. It changes nothing in the game, and it writes a plain fix line for every row it turns down. The write adds only what a dry run left waiting, and refuses if anything was changed by hand in between.
+
 ## Run it
 
 You need [Node.js](https://nodejs.org) installed.
@@ -41,13 +54,13 @@ This runs the type check, the tests and a production build.
 | Folder | What it holds |
 | --- | --- |
 | `src/engine` | The rules: summoning, the roster, climbs, saves. No screen code, and seeded dice that live in the save. |
-| `src/data` | The cast as data. |
+| `src/data` | The cast as data: the 12 written heroes, the roster file for every other hero, and the shared skills of each class. |
 | `src/ports` | Who speaks for a hero, and what one voice call may see. |
 | `src/ui` | The screens. |
 | `heroes` | One voice file per named hero. |
 | `docs` | The story bible, the cast sheet and the art prompts. |
 | `public/art` | Portraits, pixel figures and backgrounds. |
 | `tests` | Tests for the rules, the screens, the voices and the publish guard. |
-| `scripts` | The publish guard, which runs before every push. |
+| `scripts` | The publish guard, which runs before every push, and the cast importer. |
 
 Built with [Preact](https://preactjs.com), TypeScript and Vite. The story bible holds the full answer to the game's mystery under a heading that says so. Skip that heading if you want to find out by playing.

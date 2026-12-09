@@ -1,49 +1,61 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/data/cast';
+import { ORIGINAL_TAGS } from '../src/data/roster';
+import { MOMENTS, sampleLines } from '../src/ports/voice';
 import { buildVoiceInput, keepEntries, sections } from '../src/ports/voicePrompt';
+
+// A voice file is optional for a hero. These are rules every file that exists must keep, so they hold for
+// 12 files or 200. The checks that compare files with each other run on the 12 written heroes, who all have one.
 
 const files: Record<string, string> = {};
 for (const name of readdirSync('heroes')) {
   if (name.endsWith('.md')) files[name.replace(/\.md$/, '')] = readFileSync('heroes/' + name, 'utf8');
 }
 
+/** The 12 written heroes. Each of them has a full voice file. */
+const WRITTEN = Object.keys(ORIGINAL_TAGS);
+
 const section = (file: string, heading: string) => sections(file).find((s) => s.heading === heading)?.body ?? '';
+
+// Lines are read with the game's own reader, so the test sees exactly the lines and tags the game would say.
+const tagsIn = (heroId: string) => sampleLines(heroId).map((l) => l.moment);
+
+const frontId = (file: string) => /^---\r?\n[\s\S]*?^id:\s*(\S+)\s*$/m.exec(file)?.[1];
 
 const input = (heroId: string, room: string[], fracture = 0) =>
   buildVoiceInput({ heroId, file: files[heroId], room, memory: ['Someone is dead.'], star: 1, level: 1, fracture, morale: 60, bond: 0, lastLines: [] });
 
 describe('hero files', () => {
-  it('exist for the whole cast and for nobody else', () => {
-    expect(Object.keys(files).sort()).toEqual(CAST.map((h) => h.id).sort());
-  });
-
-  it('have every section the voice needs', () => {
+  it('each name a real hero id, and say the same id inside', () => {
+    const ids = new Set(CAST.map((h) => h.id));
     for (const id of Object.keys(files)) {
-      const headings = sections(files[id]).map((s) => s.heading);
-      for (const need of ['Persona', 'Voice', 'Sample lines', 'Why they think they are here', 'Private', 'Fracture', 'People']) {
-        expect(headings, id + ' is missing ' + need).toContain(need);
-      }
+      expect(ids.has(id), id + '.md is not a hero in the cast').toBe(true);
+      // Kill line: a file with no front matter id, or another id, fails here.
+      expect(frontId(files[id]), id + '.md does not say its own id').toBe(id);
     }
   });
 
-  it('have an entry for every other member of the cast', () => {
+  it('exist for each of the 12 written heroes', () => {
+    for (const id of WRITTEN) expect(Object.keys(files), id + ' has no voice file').toContain(id);
+  });
+
+  it('use only the tags the voice knows', () => {
+    const known = MOMENTS.map((m) => m.toLowerCase());
     for (const id of Object.keys(files)) {
-      const people = section(files[id], 'People');
-      for (const other of CAST.map((h) => h.id).filter((o) => o !== id)) {
-        expect(keepEntries(people, [other]).trim().length, id + ' has no entry for ' + other).toBeGreaterThan(0);
-      }
+      const tags = tagsIn(id);
+      expect(tags.length, id + ' has no tagged lines').toBeGreaterThan(0);
+      for (const tag of tags) expect(known, id + ' uses an unknown tag [' + tag + ']').toContain(tag);
     }
   });
 
-  it('have tagged lines for the stand in voice, with a death line that names the dead', () => {
+  it('have a death line that names the dead', () => {
     for (const id of Object.keys(files)) {
-      const lines = section(files[id], 'Sample lines');
-      for (const tag of ['[any]', '[old life]', '[why here]', '[after a death]', '[after a binding]', '[refusing]', '[glad]', '[to the Master]']) {
-        expect(lines, id + ' has no ' + tag + ' line').toContain(tag);
-      }
-      const death = lines.split(/\r?\n/).filter((l) => l.includes('[after a death]'));
-      expect(death.every((l) => l.includes('{dead}') && /\b(dead|died)\b/.test(l.replace('{dead}', ''))), id + ' softens a death').toBe(true);
+      // Kill line: sampleLines in src/ports/voice.ts lowercases a tag, so [After a death] is said after a
+      // death too. Reading through it means a line in any case has to name the dead.
+      const death = sampleLines(id).filter((l) => l.moment === 'after a death').map((l) => l.text);
+      expect(death.length, id + ' has no [after a death] line').toBeGreaterThan(0);
+      for (const l of death) expect(l.includes('{dead}') && /\b(dead|died)\b/.test(l.replace('{dead}', '')), id + ' softens a death: ' + l).toBe(true);
     }
   });
 
@@ -55,12 +67,34 @@ describe('hero files', () => {
       }
     }
   });
+
+  it('of the 12 written heroes have every section the voice needs, and the eight everyday tags', () => {
+    for (const id of WRITTEN) {
+      const headings = sections(files[id]).map((s) => s.heading);
+      for (const need of ['Persona', 'Voice', 'Sample lines', 'Why they think they are here', 'Private', 'Fracture', 'People']) {
+        expect(headings, id + ' is missing ' + need).toContain(need);
+      }
+      const lines = section(files[id], 'Sample lines');
+      for (const tag of ['[any]', '[old life]', '[why here]', '[after a death]', '[after a binding]', '[refusing]', '[glad]', '[to the Master]']) {
+        expect(lines, id + ' has no ' + tag + ' line').toContain(tag);
+      }
+    }
+  });
+
+  it('of the 12 written heroes have an entry for each of the other eleven', () => {
+    for (const id of WRITTEN) {
+      const people = section(files[id], 'People');
+      for (const other of WRITTEN.filter((o) => o !== id)) {
+        expect(keepEntries(people, [other]).trim().length, id + ' has no entry for ' + other).toBeGreaterThan(0);
+      }
+    }
+  });
 });
 
 describe('a voice call', () => {
-  it('holds none of another hero\'s private past', () => {
-    for (const a of Object.keys(files)) {
-      for (const b of Object.keys(files)) {
+  it('holds none of another hero\'s private past, among the 12 written heroes', () => {
+    for (const a of WRITTEN) {
+      for (const b of WRITTEN) {
         if (a === b) continue;
         const call = input(a, [b]);
         const secretLines = section(files[b], 'Private')

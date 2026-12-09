@@ -5,6 +5,8 @@
 // In a line: {name} is the user, {target} is the enemy or the ally, {n} is the number.
 
 import type { SkillEffect } from '../engine/types';
+import { KIT_PLAY, signaturePlays, type Signature } from './kits';
+import signatures from './signatures.json';
 
 export interface SkillPlay {
   effect: SkillEffect;
@@ -12,6 +14,8 @@ export interface SkillPlay {
   line: string;
   /** One more log line, the first time a hidden skill shows itself. */
   first?: string;
+  /** For a brace only: the log line when the brace holds someone up. {name} laid it, {target} is held up. */
+  held?: string;
 }
 
 export const SKILL_PLAY: Record<string, SkillPlay> = {
@@ -68,6 +72,9 @@ export const SKILL_PLAY: Record<string, SkillPlay> = {
   fergus_next_watch: { effect: { kind: 'watch' }, line: '{name} steps in front of {target}.' },
   wenna_salt_poultice: { effect: { kind: 'heal', power: 1.6 }, line: '{name} packs salt into {target}. {n} back.' },
   wenna_long_night: { effect: { kind: 'stagger', power: 0, turns: 2 }, line: '{name} holds {target} still with measure.' },
+  // ----- the shared class kits and the four and five stars' signatures, for heroes from the roster file -----
+  ...KIT_PLAY,
+  ...signaturePlays(signatures as Signature[]),
 };
 
 export function playOf(skillId: string): SkillPlay | undefined {

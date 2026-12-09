@@ -153,6 +153,15 @@ function ranked(skill: ClimbSkill): number {
   return 1 + 0.1 * (Math.max(1, skill.rank) - 1);
 }
 
+/**
+ * Can a once a climb skill still fire? Not if this hero has used it, and not if anyone in the party has used
+ * the same skill id. Two heroes who hold one shared skill get one use of it between them, so a party of
+ * kit heroes is about as safe as a party is today. Different ids never block each other.
+ */
+function onceLeft(c: ClimbState, own: Own): boolean {
+  return own.skill.used === 0 && !c.heroes.some((h) => (h.skills ?? []).some((s) => s.id === own.skill.id && s.used > 0));
+}
+
 /** Notes a use. The first use of a skill nobody has seen gets one more line in the log. */
 function noteUse(c: ClimbState, i: number, own: Own): void {
   own.skill.used += 1;
@@ -336,13 +345,25 @@ function knockDown(c: ClimbState, i: number): void {
 
   // Once a climb, someone standing can reach the fallen. It does not get them up. It helps them come home.
   for (const k of standing(c)) {
-    const reach = kitOf(c, k).find((own) => own.effect.kind === 'save' && own.skill.used === 0);
+    const reach = kitOf(c, k).find((own) => own.effect.kind === 'save' && onceLeft(c, own));
     if (!reach) continue;
     c.scratch[`h${i}_saved`] = 1;
     log(c, { kind: 'skill', actor: c.heroes[k].id, target: h.id, text: fillLine(reach.play.line, { name: c.heroes[k].name, target: h.name }) });
     noteUse(c, k, reach);
     break;
   }
+}
+
+/**
+ * The line when a brace holds someone up. It comes from the held line of the brace its maker used.
+ * A climb saved before braceBy existed, or a brace with no held line, prints the words the game has always printed.
+ */
+function heldText(c: ClimbState, who: string): string {
+  const by = num(c, 'braceBy');
+  const k = by > 0 ? c.heroes.findIndex((x) => x.slot === by - 1) : -1;
+  const brace = k >= 0 ? kitOf(c, k).find((o) => o.effect.kind === 'brace' && o.skill.used > 0 && o.play.held) : undefined;
+  if (!brace?.play.held) return `${who} should be down. The ruled line holds.`;
+  return fillLine(brace.play.held, { name: c.heroes[k].name, target: who });
 }
 
 function hurtHero(c: ClimbState, i: number, dmg: number, enemyIdx: number, text: string): void {
@@ -360,13 +381,13 @@ function hurtHero(c: ClimbState, i: number, dmg: number, enemyIdx: number, text:
     // A ruled line across the floor: while it holds, nobody falls.
     if (num(c, 'braceLeft') > 0) {
       h.hp = 1;
-      log(c, { kind: 'scene', actor: h.id, text: `${h.name} should be down. The ruled line holds.` });
+      log(c, { kind: 'scene', actor: h.id, text: heldText(c, h.name) });
       return;
     }
     // A knot tied before the climb: once, it keeps someone else on their feet.
     for (const k of standing(c)) {
       if (k === i) continue;
-      const knot = kitOf(c, k).find((own) => own.effect.kind === 'knot' && own.skill.used === 0);
+      const knot = kitOf(c, k).find((own) => own.effect.kind === 'knot' && onceLeft(c, own));
       if (!knot) continue;
       h.hp = 1;
       log(c, { kind: 'skill', actor: c.heroes[k].id, target: h.id, text: fillLine(knot.play.line, { name: c.heroes[k].name, target: h.name }) });
@@ -529,14 +550,17 @@ function heroAct(c: ClimbState, i: number, rng: RngState): RngState {
   // Once a climb, a skill can take the whole turn when the party needs it.
   if (own.length > 0) {
     const worst = Math.min(...standing(c).map((k) => c.heroes[k].hp / c.heroes[k].maxHp));
-    const brace = own.find((o) => o.effect.kind === 'brace' && o.skill.used === 0);
-    if (brace && worst < 0.35) {
+    const brace = own.find((o) => o.effect.kind === 'brace' && onceLeft(c, o));
+    // A brace already holding this round makes a second one pointless, so it waits for a later round.
+    if (brace && worst < 0.35 && num(c, 'braceLeft') <= 0) {
       c.scratch.braceLeft = 1;
+      // Who laid the brace, as party slot plus one, so the right words print when it holds someone up.
+      c.scratch.braceBy = h.slot + 1;
       log(c, { kind: 'skill', actor: h.id, text: fillLine(brace.play.line, { name: h.name }) });
       noteUse(c, i, brace);
       return r;
     }
-    const hold = own.find((o) => o.effect.kind === 'stagger' && o.effect.power === 0 && o.skill.used === 0);
+    const hold = own.find((o) => o.effect.kind === 'stagger' && o.effect.power === 0 && onceLeft(c, o));
     const live = liveKillable(c);
     if (hold && hold.effect.kind === 'stagger' && worst < 0.5 && live.length > 0) {
       let big = live[0];

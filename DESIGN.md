@@ -8,6 +8,8 @@ A single player game about a cruel summoning app. The player stays outside the w
 
 The world: a sea hangs where the sky should be, and it is coming down. One tower, the Prop, still holds it up. The heroes are ordinary people drafted from the towns below, each stamped with a load rating that the app shows as stars. The island they live on is the Plinth, the carved top of an old broken pillar.
 
+The owner has said the world will also hold many races and kinds of magic. The story bible has neither yet. This page and the bible follow when the owner rewrites it.
+
 ## Required play experience
 
 These eight come from the owner's brief and outrank everything else.
@@ -32,6 +34,9 @@ These eight come from the owner's brief and outrank everything else.
 - The base is one island seen from above. The player looks down on it and does not walk it.
 - The island shows a small pixel figure for everyone who lives there. Hovering over a figure, or tapping it on a phone, shows that hero's full art.
 - The story, the names and the cast are original.
+- The cast grows to about 212: the 12 written heroes, and about 200 more that the owner makes with Grok. The 12 stay exactly as written. Every other hero is one row of data: a name, a star, a race and a class.
+- A class gives a hero a fight role and a shared set of skills. Race is a label, and no rule reads it. Only a four or five star can carry a skill of its own.
+- Once a hero is in the game, the name, the star and the class are locked, because a save may already hold that hero.
 - The platform is a web page app built with Vite, TypeScript and Preact. The rules live apart from the screens, and the dice state is stored inside the save.
 - A local version comes first, with a stand in voice read from the hero files and saves in the browser.
 - A private hosted page may follow, for real voices and play on a phone. It needs the owner's word.
@@ -50,12 +55,19 @@ These eight come from the owner's brief and outrank everything else.
 - Refusals: a hero in grief or in low mood will not go up, and the party screen says who and why.
 - The Binding House, with real numbers before the choice and plain words after it.
 - Skills: 18 of the cast's skills work in the fight. A low star's skill stays hidden until it is used.
+- A cast that grows without new code. A hero is one row in `src/data/roster.json`. 13 classes each have a shared set of four skills, and there are two shared passives. Every one uses a number the game already had. The roster is empty until the first new characters come in, so today the game plays with the 12.
+- A skill that works once a climb is shared: two heroes who hold the same one get one use between them.
+- The cast importer, `scripts/import-cast.mjs`. It reads a list of new characters and their pictures, checks every row, makes web pictures and a sheet for the owner to approve, and writes nothing into the game until the owner has.
+- A hero with no voice file has no Talk button. Where a spoken line would stand, the screen shows one line built from the star, the race and the class.
+- Lists show small pictures that load only when they come near the screen.
 - The Plumb Wall, where the dead are named.
 - One save in the browser, written after every action, each round of a climb included.
 
 ## Not built yet
 
 - Floors past 6. Once floor 6 is cleared the gate has nothing to offer.
+- Screens for a big cast: counts in place of the full pool list, filters on the roster, and island markers for people with no pixel figure.
+- Star frames and a bigger reveal. Voices for the new heroes.
 - The chapter beats as scenes, and overheard talk between heroes.
 - Upgrades for every building except the dormitory.
 - Tempering and the stone run.
@@ -66,7 +78,9 @@ These eight come from the owner's brief and outrank everything else.
 ## Not decided yet
 
 - The title. The current one came with the premise and waits for the owner's word.
-- The cast. It is written and waits for the owner's sign off.
+- The cast. The 12 are written and wait for the owner's sign off. Their race and class are drafts.
+- The words on screen for the 13 classes and 11 races, and the names and lines of the shared skills. The builder wrote them plainly, and they are the owner's to change.
+- The skills of their own for the four and five stars. The owner writes them with Grok.
 - The beats for chapter 2.
 - Several rule gaps, listed as provisional in the decision log of the story bible.
 

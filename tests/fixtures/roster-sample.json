@@ -1,0 +1,150 @@
+[
+  {
+    "id": "orrin",
+    "name": "Orrin",
+    "star": 1,
+    "race": "human",
+    "class": "sword",
+    "accent": "#8a4b2d",
+    "talent": "a",
+    "artStar": 1,
+    "src": "3f9a1c0b77de",
+    "age": 24
+  },
+  {
+    "id": "tamsin",
+    "name": "Tamsin",
+    "star": 1,
+    "race": "elf",
+    "class": "archer",
+    "accent": "#3f7a4a",
+    "talent": "a",
+    "artStar": 1,
+    "src": "3f9a1c0b96cd"
+  },
+  {
+    "id": "brin",
+    "name": "Brin",
+    "star": 1,
+    "race": "beast",
+    "class": "healer",
+    "accent": "#c08a3e",
+    "talent": "b",
+    "artStar": 1,
+    "src": "3f9a1c0bb5bc",
+    "age": 31
+  },
+  {
+    "id": "corra",
+    "name": "Corra",
+    "star": 1,
+    "race": "dark_elf",
+    "class": "rogue",
+    "accent": "#5b3f7a",
+    "talent": "b",
+    "artStar": 1,
+    "src": "3f9a1c0bd4ab",
+    "retired": true
+  },
+  {
+    "id": "dalia",
+    "name": "Dalia",
+    "star": 2,
+    "race": "fae",
+    "class": "mage",
+    "accent": "#7fb0d8",
+    "talent": "b",
+    "artStar": 2,
+    "src": "3f9a1c0bf39a"
+  },
+  {
+    "id": "edda",
+    "name": "Edda",
+    "star": 2,
+    "race": "dwarf",
+    "class": "knight",
+    "accent": "#9a9a9a",
+    "talent": "a",
+    "artStar": 2,
+    "src": "3f9a1c0c1289",
+    "age": 45
+  },
+  {
+    "id": "hollis",
+    "name": "Hollis",
+    "star": 2,
+    "race": "sea_folk",
+    "class": "ranger",
+    "accent": "#2f6f8f",
+    "talent": "b",
+    "artStar": 2,
+    "src": "3f9a1c0c3178"
+  },
+  {
+    "id": "brannoc",
+    "name": "Brannoc",
+    "star": 3,
+    "race": "dwarf",
+    "class": "rune_smith",
+    "accent": "#b5651d",
+    "talent": "b",
+    "artStar": 3,
+    "src": "3f9a1c0c5067"
+  },
+  {
+    "id": "ivo",
+    "name": "Ivo",
+    "star": 3,
+    "race": "horned",
+    "class": "alchemist",
+    "accent": "#6b8e23",
+    "talent": "a",
+    "artStar": 3,
+    "src": "3f9a1c0c6f56",
+    "age": 38
+  },
+  {
+    "id": "maren",
+    "name": "Maren",
+    "star": 4,
+    "race": "half_giant",
+    "class": "berserker",
+    "accent": "#a33b2b",
+    "talent": "b",
+    "artStar": 4,
+    "src": "3f9a1c0c8e45"
+  },
+  {
+    "id": "quinn",
+    "name": "Quinn",
+    "star": 4,
+    "race": "dragon_kin",
+    "class": "crossbow",
+    "accent": "#c9a227",
+    "talent": "b",
+    "artStar": 4,
+    "src": "3f9a1c0cad34"
+  },
+  {
+    "id": "sorren",
+    "name": "Sorren",
+    "star": 5,
+    "race": "demigod",
+    "class": "summoner",
+    "accent": "#e0c060",
+    "talent": "b",
+    "artStar": 5,
+    "src": "3f9a1c0ccc23"
+  },
+  {
+    "id": "tavish",
+    "name": "Tavish",
+    "star": 5,
+    "race": "elf",
+    "class": "lancer",
+    "accent": "#4a6fa5",
+    "talent": "b",
+    "artStar": 5,
+    "src": "3f9a1c0ceb12"
+  }
+]

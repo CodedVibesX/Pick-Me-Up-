@@ -6,7 +6,7 @@ import { playOf } from '../data/skills';
 import { TRACK_PLACES, jobRefusal } from '../engine/game';
 import { MAX_RANK, UNREAD_CAP, daysToNextRank, hiddenSkills, topRank, trainingTarget } from '../engine/island';
 import type { Action, DayReport, GameState, HeroState, ReportLine } from '../engine/types';
-import { WARDEN } from './content';
+import { WARDEN, kindWords } from './content';
 import { Portrait, Stars } from './Hall';
 import { Panel, WardenSays } from './parts';
 
@@ -173,7 +173,7 @@ export function Track(props: { game: GameState; dispatch: Send; onBack: () => vo
           const refusal = here ? null : jobRefusal(game, h.id, 'training');
           return (
             <li key={h.id} class={here ? 'on' : ''}>
-              <Portrait hero={h} cls="portrait thumb" />
+              <Portrait hero={h} cls="portrait thumb" list />
               <span class="job-who">
                 <strong>{h.name}</strong> <Stars star={h.star} birth={h.birthStar} />
                 <span class="muted">{here ? trainingNote(h) : statusWord(h)}</span>
@@ -203,6 +203,13 @@ export function Track(props: { game: GameState; dispatch: Send; onBack: () => vo
 
 // ----- the dining hall -----------------------------------------------------------
 
+/** What a cook candidate did before: the trade, or race and class words for a hero without one. */
+function kitchenWords(id: string): string {
+  const def = castById(id);
+  const what = def ? (def.trade ?? kindWords(def)) : '';
+  return what ? ' · ' + what : '';
+}
+
 export function Dining(props: { game: GameState; dispatch: Send; onBack: () => void }) {
   const { game } = props;
   const named = game.roster.filter((h) => h.named);
@@ -218,12 +225,12 @@ export function Dining(props: { game: GameState; dispatch: Send; onBack: () => v
           const refusal = here ? null : jobRefusal(game, h.id, 'cook');
           return (
             <li key={h.id} class={here ? 'on' : ''}>
-              <Portrait hero={h} cls="portrait thumb" />
+              <Portrait hero={h} cls="portrait thumb" list />
               <span class="job-who">
                 <strong>{h.name}</strong> <Stars star={h.star} birth={h.birthStar} />
                 <span class="muted">
                   {statusWord(h)}
-                  {castById(h.id) ? ' · ' + castById(h.id)!.trade : ''}
+                  {kitchenWords(h.id)}
                 </span>
               </span>
               {here ? (

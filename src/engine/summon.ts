@@ -66,12 +66,16 @@ function housed(state: GameState, hero: HeroState): HeroState {
   return hero.climber && bunks.used >= bunks.total ? { ...hero, climber: false } : hero;
 }
 
-/** Named heroes who can still be called: never owned before, so never dead either. */
+/**
+ * Named heroes who can still be called: never owned before, so never dead either.
+ * A retired hero stays in the cast so old saves still load, but is never called again.
+ */
 export function poolLeft(state: GameState, star?: number): HeroDef[] {
-  return CAST.filter((h) => !state.everOwned.includes(h.id) && (star === undefined || h.star === star));
+  return CAST.filter((h) => !h.retired && !state.everOwned.includes(h.id) && (star === undefined || h.star === star));
 }
 
-const SPARE_GIVEN = ['Odo', 'Bryn', 'Calla', 'Dunn', 'Effie', 'Garrick', 'Hale', 'Ilsa', 'Jory', 'Kerr', 'Lowen', 'Maud', 'Nell', 'Perrin', 'Quill', 'Reeve', 'Sorley', 'Tam', 'Una', 'Wick', 'Yarrow', 'Zell'];
+/** Given names for spare hands. Exported so the roster checks can keep a named hero from sharing one. */
+export const SPARE_GIVEN = ['Odo', 'Bryn', 'Calla', 'Dunn', 'Effie', 'Garrick', 'Hale', 'Ilsa', 'Jory', 'Kerr', 'Lowen', 'Maud', 'Nell', 'Perrin', 'Quill', 'Reeve', 'Sorley', 'Tam', 'Una', 'Wick', 'Yarrow', 'Zell'];
 const SPARE_TRADE = ['carter', 'thatcher', 'reed cutter', 'washer', 'tinker', 'drover', 'net mender', 'potter', 'ditcher', 'stable hand', 'candle maker', 'gleaner'];
 
 function freshHero(def: HeroDef): HeroState {

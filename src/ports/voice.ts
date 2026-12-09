@@ -4,10 +4,14 @@
 
 const files = import.meta.glob('../../heroes/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
-export type Moment =
-  | 'any' | 'old life' | 'why here' | 'after a death' | 'after a binding' | 'refusing' | 'glad' | 'to the Master'
+/** Every tag a sample line may carry. A line with any other tag is never said. */
+export const MOMENTS = [
+  'any', 'old life', 'why here', 'after a death', 'after a binding', 'refusing', 'glad', 'to the Master',
   // A hero file may also hold lines for these three. Nothing else is ever said in their place.
-  | 'grieving' | 'worn down' | 'carrying';
+  'grieving', 'worn down', 'carrying',
+] as const;
+
+export type Moment = (typeof MOMENTS)[number];
 
 export interface VoiceRequest {
   heroId: string;

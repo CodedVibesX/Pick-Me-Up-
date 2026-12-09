@@ -12,20 +12,22 @@ This is the public contract for anyone, human or AI, who works on this repo. The
 - `npm test` runs the tests alone.
 - `npm run check` asks "does it work": type check, tests, then a production build.
 - `npm run guard` asks "is it safe to publish". See rule 5.
+- `node scripts/import-cast.mjs --dry` checks a list of new characters and their pictures and changes nothing in the game. `--write` adds what a dry run left waiting, after the owner has approved the picture sheet. It needs ffmpeg.
 
 The test runner is Vitest. Tests live in `tests/`.
 
 ## Folder map
 
 - `src/engine`: the rules of the game. It imports no screen code, reads no clock, and all of its randomness is seeded and stored in the save, so tests can run it. Keep it that way.
-- `src/data`: the cast as data.
+- `src/data`: the cast as data. The 12 written heroes are in `cast.ts`. Every other hero is one row in `roster.json`, which only the importer writes. `kits.ts` holds the shared skills of each class, `signatures.json` the skills of their own for four and five stars, and `codes.json` the class and race codes that the game and the importer share.
 - `src/ports`: the edges of the game: who speaks for a hero, and what one voice call may see.
 - `src/ui`: the screens.
-- `heroes`: one voice file per named hero. A voice call sees only that hero's file.
+- `heroes`: one voice file for each hero who has a voice. A voice call sees only that hero's file. A hero with no file has no Talk button.
 - `docs`: the story bible with its decision log, the cast sheet and the art prompts.
 - `public/art`: portraits, pixel figures and backgrounds.
-- `tests`: tests for the engine, the screens, the voice rules and the guard.
+- `tests`: tests for the engine, the screens, the voice rules, the importer and the guard.
 - `scripts/guard.mjs`: the publish guard.
+- `scripts/import-cast.mjs`: the cast importer. Its rules are in `scripts/import-cast/`.
 - `.claude`: the launch entry, the reviewer agent and the skills.
 - `scratch/`: throwaway files. Git ignores it.
 ## Rules

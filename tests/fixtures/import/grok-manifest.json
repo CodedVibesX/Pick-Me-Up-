@@ -1,0 +1,11 @@
+[
+  { "id": "hesper", "name": "Hesper Callow", "star": 3, "race": "human", "class": "healer", "role": "medic", "accent": "#8a6f4e", "look": "a woman with ink stained hands", "prompt": "paint her standing in a hall", "file": "scratch/grok-art/out200/cards/hesper.jpg", "status": "done", "redraw": true },
+  { "id": "kit", "name": "Kit Crane", "star": 1, "race": "human", "class": "rogue", "role": "scout", "accent": "#4f6d7a", "look": "a quick young man", "prompt": "paint him on a rooftop", "file": "cards/kit.jpg", "status": "done", "redraw": true },
+  { "id": "brannoc", "name": "Brannoc Ironhand", "star": 1, "race": "dwarf", "class": "knight", "role": "front", "accent": "#b5651d", "look": "a broad dwarf with a tower shield", "prompt": "paint him at a gate", "file": "scratch/grok-art/out200/cards/brannoc.jpg", "status": "done" },
+  { "id": "sable", "name": "Sable of the Reeds", "star": 2, "race": "elf", "class": "ranger", "role": "scout", "accent": "#5b7f3a", "look": "a lean elf in a reed cloak", "prompt": "paint her in a marsh", "file": "cards/sable.jpg", "status": "done" },
+  { "id": "odile", "name": "Odile Marrow", "star": 3, "race": "human", "class": "mage", "role": "caster", "accent": "#6a4c93", "look": "a tall woman with a lantern", "prompt": "paint her in a library", "file": "odile.jpg", "status": "done" },
+  { "id": "teodric", "name": "Teodric Vane", "star": 4, "race": "dark_elf", "class": "archer", "role": "back", "accent": "#2e4a62", "look": "a calm archer in grey", "prompt": "paint him on a cliff", "file": "cards/teodric.jpg", "status": "done" },
+  { "id": "ysolde", "name": "Ysolde Ashby", "star": 5, "race": "fae", "class": "healer", "role": "medic", "accent": "#d4a017", "look": "a small fae with a bright staff", "prompt": "paint her in a glade", "file": "scratch/grok-art/out200/cards/ysolde.jpg", "status": "done" },
+  { "id": "garrow", "name": "Garrow Flint", "star": 2, "race": "beast", "class": "berserker", "role": "front", "accent": "#8b2e16", "look": "a wolf folk fighter", "prompt": "paint him mid charge", "file": "cards/garrow.jpg", "status": "planned" },
+  { "id": "lisette", "name": "Lisette Dunmere", "star": 3, "race": "sea_folk", "class": "summoner", "role": "caster", "accent": "#1f7a8c", "look": "a sea folk woman with shells", "prompt": "paint her on a shore", "file": "cards/lisette.jpg", "status": "failed" }
+]

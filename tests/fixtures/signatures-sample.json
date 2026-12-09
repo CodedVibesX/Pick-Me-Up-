@@ -1,0 +1,14 @@
+[
+  {
+    "id": "maren",
+    "name": "Breaking Roar",
+    "line": "{name} roars at {target} until it stops moving.",
+    "effect": "hold"
+  },
+  {
+    "id": "sorren",
+    "name": "Spirit Wall",
+    "line": "{name} calls a spirit wall around the party. Nobody falls while it holds.",
+    "effect": "brace"
+  }
+]

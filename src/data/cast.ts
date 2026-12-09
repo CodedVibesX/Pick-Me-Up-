@@ -1,7 +1,11 @@
 // The cast, as data. Generated from the writers' roster. Edit the roster, not this file.
+// The 12 written heroes come first and stay exactly as written. Heroes from src/data/roster.json follow, in file order,
+// because the order of the cast is part of what a seeded pull gives.
 import type { HeroDef } from '../engine/types';
+import rosterFile from './roster.json';
+import { fromRoster, type RosterRow } from './roster';
 
-export const CAST: HeroDef[] = [
+const WRITTEN: HeroDef[] = [
   {
     "id": "hesper",
     "name": "Hesper Callow",
@@ -310,8 +314,13 @@ export const CAST: HeroDef[] = [
   }
 ];
 
+export const CAST: HeroDef[] = [...WRITTEN, ...(rosterFile as RosterRow[]).map((row) => fromRoster(row))];
+
+/** A lookup by id. The cast never changes during play, so the map is built once. */
+const BY_ID: Map<string, HeroDef> = new Map(CAST.map((h) => [h.id, h]));
+
 export function castById(id: string): HeroDef | undefined {
-  return CAST.find((h) => h.id === id);
+  return BY_ID.get(id);
 }
 
 /** Pairs whose two pieces of home knowledge, set side by side, hint at one hidden truth. */

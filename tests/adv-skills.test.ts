@@ -4,6 +4,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/data/cast';
+import { KITS, signatureId, type Signature } from '../src/data/kits';
+import signatureFile from '../src/data/signatures.json';
 import { SKILL_PLAY, fillLine } from '../src/data/skills';
 import { MOVES, applyClimb, concludeClimb, rollDeathCheck, saveChance, startClimb, stepClimb } from '../src/engine/combat';
 import { ENEMIES } from '../src/engine/floors';
@@ -958,7 +960,8 @@ describe('old, empty and saved climbs', () => {
     let midUse = 0;
     for (let seed = 1; seed <= 10; seed++) {
       const roster = [
-        makeHero('tobin', 'front'), makeHero('fergus', 'front', 4, { skillRanks: { fergus_gate_shove: 2, fergus_next_watch: 1 } }),
+        // A four star holds every one of its skills, as the game hands them out, so the load repair has nothing to add.
+        makeHero('tobin', 'front'), makeHero('fergus', 'front', 4, { skillRanks: { fergus_gate_shove: 2, fergus_next_watch: 1, fergus_hold_the_door: 1 } }),
         makeHero('joss', 'scout', 2), makeHero('hesper', 'medic'), makeHero('vida', 'scout'),
       ];
       const mid = play(hall(roster, seed), [
@@ -978,8 +981,10 @@ describe('old, empty and saved climbs', () => {
 // ----- the data --------------------------------------------------------------
 
 describe('the skills data', () => {
-  it('every id is a real skill in the cast, and every line names its user', () => {
-    const real = new Set(CAST.flatMap((h) => h.skills.map((s) => s.id)));
+  it('every id is a real skill in the cast, a class kit skill or a signature, and every line names its user', () => {
+    // The kits and the signatures have play before any roster hero holds them, so they count as real here.
+    const sigIds = (signatureFile as Signature[]).map((s) => signatureId(s.id));
+    const real = new Set([...CAST.flatMap((h) => h.skills.map((s) => s.id)), ...Object.keys(KITS), ...sigIds]);
     for (const [id, play] of Object.entries(SKILL_PLAY)) {
       expect(real.has(id)).toBe(true);
       expect(play.line).toContain('{name}');
@@ -1018,8 +1023,12 @@ describe('the skills data', () => {
     wenna_long_night: { kind: 'stagger', power: 0, turns: 2 },
   };
 
-  it('has exactly the skills the spec puts in play', () => {
-    expect(Object.keys(SKILL_PLAY).sort()).toEqual(Object.keys(SPEC).sort());
+  it('has exactly the skills the spec puts in play, besides the class kits and the signatures', () => {
+    // Kill line: the 18 written entries and the two spreads in SKILL_PLAY in src/data/skills.ts.
+    const sigIds = (signatureFile as Signature[]).map((s) => signatureId(s.id));
+    const written = Object.keys(SKILL_PLAY).filter((id) => !(id in KITS) && !sigIds.includes(id));
+    expect(written.sort()).toEqual(Object.keys(SPEC).sort());
+    expect(Object.keys(SKILL_PLAY)).toHaveLength(Object.keys(SPEC).length + Object.keys(KITS).length + sigIds.length);
   });
 
   for (const [id, effect] of Object.entries(SPEC)) {

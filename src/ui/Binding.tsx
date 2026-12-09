@@ -27,7 +27,7 @@ interface Done {
 function Tile(props: { hero: HeroState; chosen?: boolean; disabled?: boolean; note: string; onPick: () => void }) {
   return (
     <button class={'tile' + (props.chosen ? ' chosen front' : '')} disabled={props.disabled} onClick={props.onPick}>
-      <Portrait hero={props.hero} />
+      <Portrait hero={props.hero} list />
       <strong>{props.hero.name}</strong>
       <Stars star={props.hero.star} birth={props.hero.birthStar} />
       <span class="muted">{props.note}</span>
@@ -148,7 +148,7 @@ export function Binding(props: { game: GameState; dispatch: Send; onBack: () => 
         <div class="roster compact">
           {donors.map((d) => (
             <div key={d.id} class="tile">
-              <Portrait hero={d} />
+              <Portrait hero={d} list />
               <strong>{d.name}</strong>
               <Stars star={d.star} birth={d.birthStar} />
               <span class="muted">{d.named ? 'Named hero' : 'Spare hand'}</span>
@@ -185,7 +185,7 @@ export function Binding(props: { game: GameState; dispatch: Send; onBack: () => 
       {host && (
         <>
           <div class="row bind-host">
-            <Portrait hero={host} cls="portrait thumb" />
+            <Portrait hero={host} cls="portrait thumb" list />
             <span>
               <strong>{host.name}</strong> <Stars star={host.star} birth={host.birthStar} />
               <span class="muted"> Level {host.level}</span>

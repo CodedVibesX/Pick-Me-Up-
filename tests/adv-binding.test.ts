@@ -10,8 +10,8 @@ import { LOW_MOOD, nativePassives, pairKey, passivesOf } from '../src/engine/bon
 import { BINDING_FLOOR, PASS_ON_CHANCE, bindPreview, bindRefusal, climbRefusal, isDead, jobRefusal, loadGame, newGame, saveGame, step } from '../src/engine/game';
 import { LEVEL_CAP, gainXp, xpToNext } from '../src/engine/leveling';
 import { nextFloat, nextInt, seedRng } from '../src/engine/rng';
-import { poolLeft } from '../src/engine/summon';
 import type { Action, GameState, HeroState, Inherited, RngState, Role } from '../src/engine/types';
+import { poolDryRules } from './fixtures/castRules';
 import { giant, hall, makeHero, play, setupOf, wall } from './helpers';
 
 // ----- helpers ---------------------------------------------------------------
@@ -584,28 +584,9 @@ describe('the bound are dead', () => {
     expect(step(s1, { type: 'setClimber', id: 'a', climber: false })).toBe(s1);
   });
 
-  it('never come back through the Call, after the binding the warden offers in the first session', () => {
-    let checked = false;
-    for (let seed = 1; seed <= 30 && !checked; seed++) {
-      let s = play(newGame(seed), [{ type: 'begin' }, { type: 'pickTutorial', id: 'hesper' }, { type: 'pull', banner: 'standard', count: 10 }, { type: 'answerOffer', accept: true }]);
-      const bound = s.ossuary.filter((d) => d.cause === 'synthesis' && d.named);
-      if (bound.length === 0) continue;
-      checked = true;
-      const deadId = bound[0].id;
-      // Plenty of beds and money, then call until nobody named is left to call.
-      s = { ...s, dormLevel: 15, buildings: { ...s.buildings, dormitory: 15 }, grit: 1_000_000, keystones: 1_000_000 };
-      for (let i = 0; i < 20 && poolLeft(s).length > 0; i++) {
-        s = step(s, { type: 'pull', banner: i % 2 ? 'premium' : 'standard', count: 10 });
-        expect(s.lastSummon.some((r) => r.heroId === deadId)).toBe(false);
-      }
-      expect(poolLeft(s)).toEqual([]);
-      expect(s.roster.some((h) => h.id === deadId)).toBe(false);
-      expect(isDead(s, deadId)).toBe(true);
-      // Nobody is on the roster twice.
-      expect(new Set(s.roster.map((h) => h.id)).size).toBe(s.roster.length);
-    }
-    expect(checked).toBe(true);
-  });
+  // The cast is larger than the beds once the roster grows, so the pool is drained while binding frees beds.
+  // roster-pool.test.ts runs the same rule with roster heroes in the cast.
+  poolDryRules();
 });
 
 // ----- saves from before this pack ---------------------------------------------------

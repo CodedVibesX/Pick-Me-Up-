@@ -2,11 +2,12 @@
 // Nothing here reads the clock, the screen or the network.
 
 import { castById } from '../data/cast';
+import { kitId, signatureId } from '../data/kits';
 import { LOW_MOOD, PASSIVE_CAP, couldPassOn, isTiedTo, nativePassives, pairKey, withGrief, withLowMood } from './bonds';
 import { applyClimb, concludeClimb, skipClimb, startClimb, stepClimb } from './combat';
 import { floorByNumber } from './floors';
 import { withHeroDefaults } from './hero';
-import { MEAL_MOOD, UNREAD_CAP, passDay } from './island';
+import { MEAL_MOOD, UNREAD_CAP, passDay, topRank } from './island';
 import { gainXp, levelAfter } from './leveling';
 import { nextFloat, nextPick, seedRng } from './rng';
 import { DORM_CAP, bedsAt, climberBunks, dormUpgrade, grantNamed, pull } from './summon';
@@ -444,6 +445,26 @@ function fromBeforeSkills(hero: HeroState): HeroState {
   return { ...hero, skillRanks: all };
 }
 
+/**
+ * Run on every load. A hero born at three stars or more holds every skill in its data from the start.
+ * When the data has gained a skill since the save was made (a signature written in place of the kit's C),
+ * the new skill takes the rank of the one it replaced, up to its own top rank, or rank 1, so it is neither hidden nor reset.
+ * A skill the hero already holds is never touched, so a second load changes nothing.
+ */
+function withDataSkills(hero: HeroState): HeroState {
+  const def = castById(hero.id);
+  if (!hero.named || !def || hero.birthStar < 3) return hero;
+  const missing = def.skills.filter((s) => !(s.id in hero.skillRanks));
+  if (missing.length === 0) return hero;
+  const ranks = { ...hero.skillRanks };
+  for (const s of missing) {
+    const replaced = def.heroClass && s.id === signatureId(hero.id) ? kitId(def.heroClass, 'C') : null;
+    // A signature can have a lower top rank than the C it replaced (a brace stops at 2), so the carried rank is capped.
+    ranks[s.id] = replaced !== null && replaced in hero.skillRanks ? Math.min(hero.skillRanks[replaced], topRank(s.id)) : 1;
+  }
+  return { ...hero, skillRanks: ranks };
+}
+
 // ----- repairing what a save holds -----
 
 const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
@@ -532,6 +553,7 @@ export function loadGame(text: string): GameState | null {
     const roster = data.roster
       .map(withHeroDefaults)
       .map((h) => (old ? fromBeforeSkills(h) : h))
+      .map(withDataSkills)
       .map((h) => (out.has(h.id) ? { ...h, climbed: true } : h))
       // An old save knew no refusals. Anyone it holds under the line will not go up, as the rule says.
       .map((h) => (old && h.named && h.morale < LOW_MOOD && !h.refusing.some((r) => r.why === 'low') ? { ...h, refusing: [...h.refusing, { why: 'low' as const }] } : h));

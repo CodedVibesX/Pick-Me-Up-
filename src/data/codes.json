@@ -1,0 +1,45 @@
+{
+  "classes": {
+    "sword": "front",
+    "knight": "front",
+    "lancer": "front",
+    "berserker": "front",
+    "archer": "back",
+    "crossbow": "back",
+    "mage": "caster",
+    "summoner": "caster",
+    "rune_smith": "caster",
+    "healer": "medic",
+    "alchemist": "medic",
+    "rogue": "scout",
+    "ranger": "scout"
+  },
+  "classWords": {
+    "sword": "Sword",
+    "knight": "Knight",
+    "lancer": "Lancer",
+    "berserker": "Berserker",
+    "archer": "Archer",
+    "crossbow": "Crossbow",
+    "mage": "Mage",
+    "summoner": "Summoner",
+    "rune_smith": "Rune smith",
+    "healer": "Healer",
+    "alchemist": "Alchemist",
+    "rogue": "Rogue",
+    "ranger": "Ranger"
+  },
+  "races": {
+    "human": "Human",
+    "elf": "Elf",
+    "dark_elf": "Dark elf",
+    "dwarf": "Dwarf",
+    "beast": "Beast folk",
+    "half_giant": "Half giant",
+    "dragon_kin": "Dragon kin",
+    "fae": "Fae",
+    "horned": "Horned folk",
+    "sea_folk": "Sea folk",
+    "demigod": "Demigod"
+  }
+}

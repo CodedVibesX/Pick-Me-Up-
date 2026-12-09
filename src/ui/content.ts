@@ -1,11 +1,60 @@
 // Words and places that the screens need. The warden's lines are fixed here: he never improvises.
 
+import { CLASS_WORDS, RACE_WORDS, tagsOf } from '../data/roster';
+import type { HeroDef } from '../engine/types';
+
 export const TITLE = 'Everyone Holds';
 
 const base = import.meta.env.BASE_URL;
 export const cardUrl = (id: string) => `${base}art/characters/${id}/card.webp`;
+export const thumbUrl = (id: string) => `${base}art/characters/${id}/thumb.webp`;
+/** The size of thumb.webp as the importer makes it. A list picture carries it, so its place is kept before it loads. */
+export const THUMB_SIZE = { width: 312, height: 468 };
 export const spriteUrl = (id: string) => `${base}art/characters/${id}/sprite.png`;
 export const backgroundUrl = (id: string) => `${base}art/backgrounds/${id}.webp`;
+
+/**
+ * The pictures to try for one hero, best first. A list asks for the small thumb, then the card.
+ * A page or a reveal asks for the card. The initials tile is always last, and it never fails to load,
+ * so a picture that keeps failing stops there. A spare hand has no file and goes straight to initials.
+ */
+export function pictureChain(hero: { id: string; name: string; star: number; named: boolean }, size: 'thumb' | 'card'): string[] {
+  const initials = placeholder(hero.name, hero.star);
+  if (!hero.named) return [initials];
+  return size === 'thumb' ? [thumbUrl(hero.id), cardUrl(hero.id), initials] : [cardUrl(hero.id), initials];
+}
+
+/** Race and class in the words a screen shows, such as "Dwarf rune smith". Empty when the hero has neither. */
+export function kindWords(def: HeroDef): string {
+  const { race, heroClass } = tagsOf(def);
+  const raceWord = race ? RACE_WORDS[race] : undefined;
+  const classWord = heroClass ? CLASS_WORDS[heroClass] : undefined;
+  if (raceWord && classWord) return raceWord + ' ' + classWord.toLowerCase();
+  return raceWord ?? classWord ?? '';
+}
+
+const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+
+/** "one star", "three stars". */
+export function starWords(star: number): string {
+  return (NUMBER_WORDS[star] ?? String(star)) + (star === 1 ? ' star' : ' stars');
+}
+
+/** The one line a hero with no voice file gets where a spoken line would stand, built from fields only. */
+export function builtLine(def: HeroDef): string {
+  const kind = kindWords(def);
+  const stars = starWords(def.star);
+  return kind ? `${kind}, ${stars}.` : stars[0].toUpperCase() + stars.slice(1) + '.';
+}
+
+/**
+ * Trade and town, as the 12 written heroes show them: the trade, a comma, the town. A hero without a trade
+ * shows race and class words in the trade's place, unless the screen shows those words elsewhere.
+ * A missing part is left out, never filled with other words.
+ */
+export function placeLine(def: HeroDef, kindInPlace = true): string {
+  return [def.trade ?? (kindInPlace ? kindWords(def) : undefined), def.town].filter((p) => !!p).join(', ');
+}
 
 /** A flat stand in picture, for any art file that is missing. */
 export function placeholder(name: string, star: number): string {

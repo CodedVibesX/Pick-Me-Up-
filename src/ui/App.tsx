@@ -6,12 +6,12 @@ import { refusalReason } from '../engine/bonds';
 import { BINDING_FLOOR, DINING_FLOOR, DORM_CAP, TRACK_FLOOR, TRACK_PLACES, WARDEN_SAID, beds, climberBunks, dormUpgrade, isDead, jobRefusal, loadGame, newGame, saveGame, step } from '../engine/game';
 import { LEVEL_CAP, xpToNext } from '../engine/leveling';
 import { COST, PITY_AT, RATES, canPull, poolLeft } from '../engine/summon';
-import type { Action, Banner, GameState, HeroState, Job, SummonResult } from '../engine/types';
+import type { Action, Banner, GameState, HeroDef, HeroState, Job, SummonResult } from '../engine/types';
 import { hasVoice, speak, type Moment } from '../ports/voice';
 import { Binding } from './Binding';
 import { Climb } from './Climb';
-import { COMING_SOON, ROLE_WORD, TITLE, WARDEN, backgroundUrl, cardUrl, type Place } from './content';
-import { Hall, Portrait, Stars } from './Hall';
+import { COMING_SOON, ROLE_WORD, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
+import { CardWords, Hall, Portrait, Stars } from './Hall';
 import { Dining, Reports, Track, reportStrip, skillRows, statusWord, trainingNote } from './Island';
 import { Meter, Panel, WardenSays } from './parts';
 
@@ -169,7 +169,8 @@ export function App() {
     screen = <Roster game={game} dispatch={dispatch} onHero={(id) => setView({ name: 'hero', id })} onBack={() => setView({ name: 'hall' })} />;
   } else if (view.name === 'hero' && game.roster.some((h) => h.id === view.id)) {
     screen = <HeroPage game={game} id={view.id} dispatch={dispatch} onTalk={() => setView({ name: 'chat', id: view.id })} onBack={() => setView({ name: 'roster' })} />;
-  } else if (view.name === 'chat' && game.roster.some((h) => h.id === view.id)) {
+  } else if (view.name === 'chat' && game.roster.some((h) => h.id === view.id) && hasVoice(view.id)) {
+    // Only a hero with a voice file can be talked to. Without one there is no Talk button, and no way here.
     screen = <Chat game={game} id={view.id} dispatch={dispatch} onBack={() => setView({ name: 'hero', id: view.id })} />;
   } else if (view.name === 'wall') {
     screen = <Wall game={game} onBack={() => setView({ name: 'hall' })} />;
@@ -299,10 +300,8 @@ function PickTutorial({ onPick }: { onPick: (id: string) => void }) {
             <Portrait hero={{ id: h.id, name: h.name, star: h.star, named: true }} />
             <strong>{h.name}</strong>
             <Stars star={h.star} />
-            <span class="muted">
-              {h.trade}, {h.town}
-            </span>
-            <q>{h.sampleLine}</q>
+            {placeLine(h) && <span class="muted">{placeLine(h)}</span>}
+            {h.sampleLine && <q>{h.sampleLine}</q>}
           </button>
         ))}
       </div>
@@ -357,7 +356,8 @@ function Summon(props: { game: GameState; first: boolean; onPull: (banner: Banne
       <details class="pool">
         <summary>Who is still in the pool</summary>
         <ul>
-          {CAST.map((h) => (
+          {/* A retired hero who was never called can never come, so the list leaves them out. */}
+          {CAST.filter((h) => !h.retired || game.everOwned.includes(h.id)).map((h) => (
             <li key={h.id} class={isDead(game, h.id) ? 'dead' : game.everOwned.includes(h.id) ? 'owned' : ''}>
               <Stars star={h.star} /> {h.name} <span class="muted">{isDead(game, h.id) ? 'dead' : game.everOwned.includes(h.id) ? 'with you' : 'in the pool'}</span>
             </li>
@@ -382,12 +382,7 @@ function Reveal(props: { reveal: { results: SummonResult[]; index: number }; onN
       </span>
       <strong class="reveal-name">{r.name}</strong>
       <Stars star={r.star} />
-      {def && (
-        <span class="muted">
-          {def.trade}, {def.town}
-        </span>
-      )}
-      {def && hasVoice(r.heroId) && <q>{speak({ heroId: r.heroId, moment: 'why here', turn: 0 }, def.sampleLine)}</q>}
+      {def && <CardWords def={def} spoken={hasVoice(r.heroId) ? speak({ heroId: r.heroId, moment: 'why here', turn: 0 }, def.sampleLine ?? '') : ''} />}
       <span class="system">{line}</span>
       {r.pityFired && <span class="system">Guarantee reached!</span>}
       {r.fellThrough && r.named && <span class="muted">Nobody was left at {r.rolledStar} stars, so the pull fell lower.</span>}
@@ -465,7 +460,7 @@ function Roster(props: { game: GameState; dispatch: (a: Action) => GameState; on
       <div class="roster">
         {props.game.roster.map((h) => (
           <button key={h.id} class={'tile' + (h.named ? '' : ' spare')} onClick={() => h.named && props.onHero(h.id)}>
-            <Portrait hero={h} />
+            <Portrait hero={h} list />
             <strong>{h.name}</strong>
             <Stars star={h.star} birth={h.birthStar} />
             <span class="muted">
@@ -477,6 +472,12 @@ function Roster(props: { game: GameState; dispatch: (a: Action) => GameState; on
       </div>
     </Panel>
   );
+}
+
+/** Trade, town and age on the hero page, each left out when missing: "Healer, a town. Age 30." */
+function heroFacts(def: HeroDef): string {
+  const place = placeLine(def);
+  return [place ? place + '.' : '', def.age !== undefined ? `Age ${def.age}.` : ''].filter((p) => !!p).join(' ');
 }
 
 function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) => GameState; onTalk: () => void; onBack: () => void }) {
@@ -503,11 +504,8 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
           <p>
             <strong>{hero.star >= 3 ? ROLE_WORD[hero.role] : 'Novice'}</strong> · Level {hero.level} of {LEVEL_CAP[hero.star]}
           </p>
-          {def && (
-            <p class="muted">
-              {def.trade}, {def.town}. Age {def.age}.
-            </p>
-          )}
+          {def && def.trade && kindWords(def) && <p class="muted">{kindWords(def)}</p>}
+          {def && heroFacts(def) && <p class="muted">{heroFacts(def)}</p>}
           <Meter label="Experience" value={atCap ? 0 : hero.xp} max={atCap ? 1 : xpToNext(hero.level, hero.birthStar)} />
           <dl class="numbers">
             <div>
@@ -606,9 +604,11 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
             Climber bunks taken: {bunks.used} of {bunks.total}.
           </p>
           <div class="row">
-            <button class="primary" onClick={props.onTalk}>
-              Talk
-            </button>
+            {hasVoice(hero.id) && (
+              <button class="primary" onClick={props.onTalk}>
+                Talk
+              </button>
+            )}
             <button disabled={!hero.climber && bunks.used >= bunks.total} onClick={() => props.dispatch({ type: 'setClimber', id: hero.id, climber: !hero.climber })}>
               {hero.climber ? 'Move to trainees (minus 10 Mood)' : 'Make a climber'}
             </button>

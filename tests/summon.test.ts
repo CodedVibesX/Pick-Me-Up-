@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/data/cast';
 import { bind, isDead, loadGame, newGame, saveGame, step } from '../src/engine/game';
 import { COST, PITY_AT, RATES, bedsAt, canPull, poolLeft, pull, pullOnce } from '../src/engine/summon';
+import { castRules } from './fixtures/castRules';
 import type { Action, GameState } from '../src/engine/types';
 
 /** A game past the first session, with plenty of beds and money. */
@@ -14,23 +15,14 @@ function play(state: GameState, actions: Action[]): GameState {
 }
 
 describe('the cast', () => {
-  it('has the spread the brief asks for', () => {
-    const count = (star: number) => CAST.filter((h) => h.star === star).length;
-    expect(CAST).toHaveLength(12);
-    expect([count(1), count(2), count(3), count(4), count(5)]).toEqual([4, 3, 2, 2, 1]);
-    expect(new Set(CAST.map((h) => h.id)).size).toBe(12);
-  });
-
-  it('offers exactly three one star tutorial picks', () => {
-    const picks = CAST.filter((h) => h.tutorialPick);
-    expect(picks).toHaveLength(3);
-    expect(picks.every((h) => h.star === 1)).toBe(true);
-  });
-
   it('has adults only', () => {
-    expect(CAST.every((h) => h.age >= 20)).toBe(true);
+    // A roster hero may have no age written. Any age that is written is an adult's.
+    expect(CAST.every((h) => h.age === undefined || h.age >= 20)).toBe(true);
   });
 });
+
+// The pins on the 12 heroes are rules now, so they hold for any cast. roster-pool.test.ts runs them again with roster heroes.
+castRules();
 
 describe('rates and prices', () => {
   it('each banner sums to 100', () => {
@@ -81,32 +73,9 @@ describe('the guarantee', () => {
     const { result } = pullOnce({ ...hall(3), pity: 10 }, 'premium');
     expect(result.pityFired).toBe(false);
   });
-
-  it('pauses once no five star is left to give', () => {
-    const five = CAST.find((h) => h.star === 5)!;
-    const state = { ...hall(5), everOwned: [five.id], pity: PITY_AT - 1 };
-    const { result, state: after } = pullOnce(state, 'premium');
-    expect(result.star).toBeLessThan(5);
-    expect(result.pityFired).toBe(false);
-    expect(after.pity).toBe(0);
-  });
 });
 
 describe('a finite cast', () => {
-  it('never hands out an owned named hero again, and never reuses a spare id', () => {
-    let state = hall(11);
-    const ids: string[] = [];
-    for (let i = 0; i < 60; i++) {
-      const stepped = pullOnce(state, i % 3 === 0 ? 'premium' : 'standard');
-      state = stepped.state;
-      ids.push(stepped.result.heroId);
-    }
-    expect(new Set(ids).size).toBe(ids.length);
-    const named = ids.filter((id) => !id.startsWith('spare-'));
-    expect(named.length).toBeLessThanOrEqual(12);
-    expect(poolLeft(state).length).toBe(12 - named.length);
-  });
-
   it('falls to a lower rarity, and says so, when nobody is left at the one rolled', () => {
     let state = hall(21);
     const results = [];

@@ -64,15 +64,24 @@ export interface ClimbSkill {
 export interface HeroDef {
   id: string;
   name: string;
-  age: number;
+  /** The 12 written heroes have the fields below. A hero from the roster file may not, and a screen leaves a missing one out. */
+  age?: number;
   star: number;
   role: Role;
-  town: string;
-  trade: string;
+  town?: string;
+  trade?: string;
   tutorialPick: boolean;
-  concept: string;
-  sampleLine: string;
+  concept?: string;
+  sampleLine?: string;
   skills: SkillDef[];
+  /** A race code from src/data/codes.json. A label only: no rule reads it. */
+  race?: string;
+  /** A class code from src/data/codes.json. It sets the role and the shared skill kit. */
+  heroClass?: string;
+  /** A colour like #b5651d, for the card frame and the island marker. */
+  accent?: string;
+  /** A retired roster hero stays in the cast so old saves still load, but is not to be pulled again. */
+  retired?: boolean;
 }
 
 export type Job = 'none' | 'rest' | 'training' | 'cook';

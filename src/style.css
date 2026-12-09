@@ -673,6 +673,26 @@ button.door.open em {
   flex: none;
 }
 
+/* A list picture carries width and height so its place is kept before it loads.
+   The height here lets the width and aspect ratio still decide its shape. */
+img.portrait[height] {
+  height: auto;
+}
+
+/* A name of one long word has no space to break at, so on a narrow phone it would push out of its
+   tile or card. These let it break anywhere, and let the hover card text shrink to the screen. */
+.tile strong,
+.pick strong,
+.reveal-name,
+.hover-text strong,
+.job-who strong {
+  overflow-wrap: anywhere;
+}
+
+.hover-text {
+  min-width: 0;
+}
+
 .portrait {
   width: 100%;
   aspect-ratio: 2 / 3;

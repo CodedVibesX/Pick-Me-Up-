@@ -3,8 +3,9 @@
 
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { castById } from '../data/cast';
-import type { GameState, HeroState } from '../engine/types';
-import { PLACES, ROLE_WORD, SPOTS, backgroundUrl, cardUrl, placeholder, spriteUrl, type Place } from './content';
+import type { GameState, HeroDef, HeroState } from '../engine/types';
+import { hasVoice, speak } from '../ports/voice';
+import { PLACES, ROLE_WORD, SPOTS, THUMB_SIZE, backgroundUrl, builtLine, kindWords, pictureChain, placeLine, spriteUrl, type Place } from './content';
 
 const W = 1280;
 const H = 720;
@@ -39,20 +40,52 @@ export function Stars({ star, birth }: { star: number; birth?: number }) {
   );
 }
 
-export function Portrait({ hero, cls }: { hero: { id: string; name: string; star: number; named: boolean }; cls?: string }) {
-  const fallback = placeholder(hero.name, hero.star);
+/**
+ * A hero's picture. In a list (list set) it asks for the small thumb, loads only when scrolled near,
+ * and keeps a set size so a long list does not jump as pictures arrive. Each failed load moves one
+ * step down the chain from pictureChain and stops on the initials tile, so it cannot loop.
+ * The step belongs to one hero id: when the same image is reused for someone else, it starts again at the top.
+ */
+export function Portrait({ hero, cls, list }: { hero: { id: string; name: string; star: number; named: boolean }; cls?: string; list?: boolean }) {
+  const chain = pictureChain(hero, list ? 'thumb' : 'card');
+  const [miss, setMiss] = useState({ id: hero.id, step: 0 });
+  const step = miss.id === hero.id ? Math.min(miss.step, chain.length - 1) : 0;
+  const sized = list ? { loading: 'lazy' as const, width: THUMB_SIZE.width, height: THUMB_SIZE.height } : {};
   return (
     <img
       class={cls ?? 'portrait'}
-      src={hero.named ? cardUrl(hero.id) : fallback}
+      // Loading lazy has to be set before src, or a browser starts the download at once.
+      {...sized}
+      src={chain[step]}
       alt={hero.name}
       draggable={false}
-      onError={(e) => {
-        const img = e.currentTarget as HTMLImageElement;
-        if (img.src !== fallback) img.src = fallback;
+      onError={() => {
+        if (step < chain.length - 1) setMiss({ id: hero.id, step: step + 1 });
       }}
     />
   );
+}
+
+/**
+ * The short lines under a name on the reveal and on the hover card. Race and class words show once:
+ * as their own line for a hero with a trade, in the trade's place for a hero without one, or inside
+ * the built line for a hero with no voice file. A hero with a voice says the line it is given.
+ */
+export function CardWords({ def, spoken }: { def: HeroDef; spoken: string }) {
+  const voiced = hasVoice(def.id);
+  const kind = kindWords(def);
+  const place = placeLine(def, voiced);
+  return (
+    <>
+      {voiced && def.trade && kind && <span class="muted">{kind}</span>}
+      {place && <span class="muted">{place}</span>}
+      {voiced ? spoken && <q>{spoken}</q> : <span class="muted">{builtLine(def)}</span>}
+    </>
+  );
+}
+
+function HoverWords({ def }: { def: HeroDef }) {
+  return <CardWords def={def} spoken={def.sampleLine ?? (hasVoice(def.id) ? speak({ heroId: def.id, moment: 'any', turn: 0 }, '') : '')} />;
 }
 
 function FigureArt({ hero }: { hero: HeroState }) {
@@ -126,16 +159,17 @@ export function Hall(props: { game: GameState; onPlace: (place: Place) => void; 
             ) : (
               <span class="muted">A spare hand. No file, no voice.</span>
             )}
-            {def && <span class="muted">{def.trade}, {def.town}</span>}
-            {def && <q>{def.sampleLine}</q>}
+            {def && <HoverWords def={def} />}
             {shown?.pinned && current.hero.named && (
               <span class="row">
                 <button class="small" onClick={() => props.onHero(current.hero.id)}>
                   Open page
                 </button>
-                <button class="small" onClick={() => props.onTalk(current.hero.id)}>
-                  Talk
-                </button>
+                {hasVoice(current.hero.id) && (
+                  <button class="small" onClick={() => props.onTalk(current.hero.id)}>
+                    Talk
+                  </button>
+                )}
               </span>
             )}
           </div>
