@@ -460,6 +460,7 @@ function withDataSkills(hero: HeroState): HeroState {
   for (const s of missing) {
     const replaced = def.heroClass && s.id === signatureId(hero.id) ? kitId(def.heroClass, 'C') : null;
     // A signature can have a lower top rank than the C it replaced (a brace stops at 2), so the carried rank is capped.
+    // The rank of the replaced C stays in the save. No fight reads it, and nothing is lost if the signature is withdrawn.
     ranks[s.id] = replaced !== null && replaced in hero.skillRanks ? Math.min(hero.skillRanks[replaced], topRank(s.id)) : 1;
   }
   return { ...hero, skillRanks: ranks };

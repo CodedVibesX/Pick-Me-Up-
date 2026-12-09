@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   CARD, SHEET_COLUMNS, THUMB, WEIGHT_CAP, findFont, hasFfmpeg, hashFile, makeArt, makeSheet, planSheets, sha256, webpProblem,
 } from './import-cast/art.mjs';
-import { renderFixFile, renderReport } from './import-cast/report.mjs';
+import { plural, renderFixFile, renderReport } from './import-cast/report.mjs';
 import {
   applyToRoster, checkPending, manifestEntries, overridesById, planImport, readCastText, waveFailure, warningsFor,
 } from './import-cast/rows.mjs';
@@ -358,7 +358,7 @@ function dry(opts, log) {
     ],
     art, weight, weightCap: WEIGHT_CAP, sheets, sheetNote,
     written: planWritten
-      ? `Nothing in src or public was changed. Run with --write once the owner approves the sheet. Plan check: ${seal.slice(0, 12)}.`
+      ? `Nothing in src or public was changed. ${failures.length > 0 ? `${plural(items.length + redraws.length, 'hero', 'heroes')} passed and wait in the plan. The rows that failed are not in the plan: they are in the fix file. ` : ''}Run with --write once the owner approves the sheet. Plan check: ${seal.slice(0, 12)}.`
       : 'Nothing in src or public was changed. Nothing is left pending, so there is nothing to write.',
   });
   writeText(opts.report, report);

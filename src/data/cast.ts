@@ -1,4 +1,5 @@
-// The cast, as data. Generated from the writers' roster. Edit the roster, not this file.
+// The cast, as data. The 12 written heroes below are generated from the writers' own sheets, which are kept
+// outside this repo. Do not edit them by hand, and do not add heroes here: a new hero is a row in roster.json.
 // The 12 written heroes come first and stay exactly as written. Heroes from src/data/roster.json follow, in file order,
 // because the order of the cast is part of what a seeded pull gives.
 import type { HeroDef } from '../engine/types';

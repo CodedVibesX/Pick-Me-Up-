@@ -875,6 +875,8 @@ describe('the command line refuses a list it cannot use, with one plain line', (
 // ----- end to end, with ffmpeg -------------------------------------------------
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version'], { windowsHide: true }).status === 0;
+// Say so out loud: without ffmpeg the tests that make real pictures are skipped, and a quiet skip looks like a pass.
+if (!hasFfmpeg) console.warn('ffmpeg was not found, so the importer tests that make real pictures are skipped.');
 const temps: string[] = [];
 afterAll(() => { for (const t of temps) rmSync(t, { recursive: true, force: true }); });
 
@@ -1019,6 +1021,9 @@ describe.skipIf(!hasFfmpeg)('end to end with ffmpeg', () => {
     const report = readFileSync(path.join(dir, 'report.md'), 'utf8');
     expect(report).toContain('Overrides that match no done row in the list: ghost.');
     expect(report).toContain('Picture to draw again: kessan, picture:');
+    // A dry run that turned a row down still leaves a plan, so the report says the plan holds only what passed.
+    // Kill line: import-cast.mjs dry, the written line when failures and a plan come together.
+    expect(report).toContain('7 heroes passed and wait in the plan. The rows that failed are not in the plan: they are in the fix file.');
 
     const planFile = path.join(dir, 'pending', 'plan.json');
     const plan0Text = readFileSync(planFile, 'utf8');

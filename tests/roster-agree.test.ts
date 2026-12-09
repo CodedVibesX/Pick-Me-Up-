@@ -2,7 +2,7 @@
 // The importer is plain Node and cannot read the game's TypeScript, so it keeps its own copy of a few lists.
 // These tests fail when a copy drifts, and when the importer would take a row that the game's own check refuses.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,9 @@ import codes from '../src/data/codes.json';
 import { HERO_ID, talentLetter, type RosterRow } from '../src/data/roster';
 import { SPARE_GIVEN } from '../src/engine/summon';
 import { THUMB_SIZE, WARDEN } from '../src/ui/content';
-import { CARD, SHEET_TILE, THUMB } from '../scripts/import-cast/art.mjs';
+import { CARD, SHEET_TILE, THUMB, webpDimensions, webpHasMetadata, webpProblem } from '../scripts/import-cast/art.mjs';
+import { CAST } from '../src/data/cast';
+import rosterRows from '../src/data/roster.json';
 import {
   ID_PATTERN, NAME_PATTERN, SPARE_GIVEN as IMPORTER_SPARE, WARDEN_GIVEN, checkPending, keptFirstName, planImport, readCastText, talentOf,
 } from '../scripts/import-cast/rows.mjs';
@@ -66,6 +68,33 @@ describe('the lists the importer keeps a copy of', () => {
       expect(NAME_PATTERN.test(name), name).toBe(/^[A-Za-z]+( [A-Za-z]+)*$/.test(name));
     }
     for (const id of ['a', 'cato', 'brannoc', 'ysolde', 'zz9', 'teodric', 'sable', 'orrin', 'tamsin']) expect(talentOf(id), id).toBe(talentLetter(id));
+  });
+});
+
+describe('the pictures the game ships', () => {
+  const art = (id: string, name: string) => path.join(ROOT, 'public/art/characters', id, name);
+
+  it('each of the 12 has a card and a small picture at the size the lists expect', () => {
+    // Kill line: the thumb.webp files under public/art/characters, and THUMB in scripts/import-cast/art.mjs.
+    for (const id of writtenIds) {
+      expect(existsSync(art(id, CARD.name)), id + ' has no card').toBe(true);
+      expect(webpDimensions(readFileSync(art(id, CARD.name))), id + ' card').toEqual({ width: CARD.width, height: CARD.height });
+      expect(existsSync(art(id, THUMB.name)), id + ' has no small picture').toBe(true);
+      expect(webpProblem(readFileSync(art(id, THUMB.name)), THUMB), id + ' small picture').toBeNull();
+    }
+  });
+
+  it('every hero the importer wrote has both pictures, inside the caps and with no metadata', () => {
+    // Kill line: the art folders the importer copies in its write, next to the rows of src/data/roster.json.
+    for (const row of rosterRows as { id: string }[]) {
+      for (const size of [CARD, THUMB]) {
+        expect(existsSync(art(row.id, size.name)), `${row.id} has no ${size.name}`).toBe(true);
+        expect(webpProblem(readFileSync(art(row.id, size.name)), size), `${row.id} ${size.name}`).toBeNull();
+      }
+    }
+    // No picture of the 12 carries a camera or editor block either.
+    for (const id of writtenIds) for (const size of [CARD, THUMB]) expect(webpHasMetadata(readFileSync(art(id, size.name))), `${id} ${size.name}`).toBe(false);
+    expect(CAST.length).toBe(writtenIds.length + (rosterRows as unknown[]).length);
   });
 });
 
@@ -140,5 +169,15 @@ describe('a name the game keeps is refused by both', () => {
       expect(plan([entry('cato', { name })]).items.length, name).toBe(1);
       expect(fileProblems([{ ...good, name }], [], writtenIds, writtenNames), name).toEqual([]);
     }
+  });
+});
+
+describe('an age', () => {
+  it.each([[19, false], [20, true], [70, true], [12.5, false], ['19', false], ['20', true], [2, false]])('of %j is taken: %s', (age, ok) => {
+    // Kill line: the age check in readEntry in scripts/import-cast/rows.mjs. Every hero in the game is 20 or older.
+    const p = plan([entry('cato', { age })]);
+    expect(p.items.length).toBe(ok ? 1 : 0);
+    if (ok) expect((p.items[0].row as RosterRow).age).toBe(Number(age));
+    else expect((p.failures as Failure[])[0].kind).toBe('bad_age');
   });
 });
