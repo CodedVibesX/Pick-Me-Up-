@@ -4,9 +4,10 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { CAST } from '../src/data/cast';
-import { WARDEN_SAID, firstTalkFlag, newGame } from '../src/engine/game';
+import { FLOORS, floorByNumber } from '../src/engine/floors';
+import { WARDEN_SAID, firstTalkFlag, newGame, step } from '../src/engine/game';
 import type { GameState, HeroState } from '../src/engine/types';
-import { WARDEN } from '../src/ui/content';
+import { FLOOR_WORDS, WARDEN } from '../src/ui/content';
 import { STORE, find, open, press, reopen, saved, settled, tidy } from './dom';
 import { giant, play } from './helpers';
 
@@ -119,6 +120,24 @@ describe('a climb on the screen', () => {
     await press(el, '.door.open');
     expect(find(el, 'h2')!.textContent).toContain('Floor 7');
     expect(el.textContent).not.toContain('Floor 7 is not open yet.');
+  });
+
+  it('shows the result card after the last floor, and the gate then says more floors arrive and keeps the list', async () => {
+    // The climb is finished by hand, so this does not hang on how the last floor is tuned.
+    const top = Math.max(...FLOORS.map((f) => f.number));
+    const roster = [giant('ana', 'front'), giant('cy', 'back')].map((h) => ({ ...h, star: 3, birthStar: 3 }));
+    const state: GameState = { ...newGame(1), phase: 'hall', dormLevel: 2, roster, everOwned: roster.map((h) => h.id), highestFloor: top - 1, floorsKnown: [] };
+    const going = step(state, { type: 'enterClimb', setup: { floor: top, slots: ['ana', '', 'cy', '', ''], leader: 'ana', tactic: 'steady', scout: false } });
+    const won: GameState = { ...going, climb: { ...going.climb!, round: 6, done: true, cleared: true, ...(floorByNumber(top)!.second ? { stage: 2 as const, stageStart: 3 } : {}) } };
+    const el = await open(won);
+    await press(el, 'button', 'See the result');
+    expect(saved().highestFloor).toBe(top);
+    expect(find(el, 'h2.system')!.textContent).toBe(`Floor ${top} cleared!`);
+    await press(el, 'button', 'Return to the Hall');
+    expect(find(el, '.doors button', 'Rift Gate')!.textContent).toContain(FLOOR_WORDS.doorNone);
+    await press(el, '.doors button', 'Rift Gate');
+    expect(el.textContent).toContain(FLOOR_WORDS.allBraced);
+    expect(el.querySelectorAll('button.floor-row')).toHaveLength(top);
   });
 
   it('names what waits on a floor in the climbers\' own words, once someone has come back', async () => {

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CAST, castById } from '../data/cast';
 import { refusalReason } from '../engine/bonds';
 import { BINDING_FLOOR, DINING_FLOOR, DORM_CAP, TRACK_FLOOR, TRACK_PLACES, WARDEN_SAID, beds, climberBunks, dormUpgrade, firstOffer, isDead, jobRefusal, newGame, saveGame, step } from '../engine/game';
+import { floorByNumber } from '../engine/floors';
 import { LEVEL_CAP, xpToNext } from '../engine/leveling';
 import { COST, PITY_AT, RATES, canPull, poolLeft } from '../engine/summon';
 import type { Action, Banner, GameState, HeroDef, HeroState, Job, SummonResult } from '../engine/types';
@@ -11,7 +12,7 @@ import { PLAYING_NAME, SLOT_KEYS, createStore, readSave, slotWriter, type KeySto
 import { hasVoice, speak, type Moment } from '../ports/voice';
 import { Binding } from './Binding';
 import { Climb } from './Climb';
-import { COMING_SOON, ROLE_WORD, SAVES, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
+import { COMING_SOON, FLOOR_WORDS, ROLE_WORD, SAVES, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
 import { CardWords, Hall, Portrait, Stars } from './Hall';
 import { Dining, Reports, Track, reportStrip, skillRows, statusWord, trainingNote } from './Island';
 import { Meter, Panel, WardenSays } from './parts';
@@ -404,7 +405,7 @@ function Game(props: GameProps) {
         <Hall game={game} onPlace={openPlace} onHero={(id) => setView({ name: 'hero', id })} onTalk={(id) => setView({ name: 'chat', id })} />
         <footer class="doors">
           <button class="door open" onClick={() => setView({ name: 'climb' })}>
-            Rift Gate <em>floor {game.highestFloor + 1}</em>
+            Rift Gate <em>{floorByNumber(game.highestFloor + 1) ? FLOOR_WORDS.doorNext(game.highestFloor + 1) : FLOOR_WORDS.doorNone}</em>
           </button>
           {game.highestFloor >= TRACK_FLOOR && (
             <button class="door open" onClick={() => visit('track')}>
@@ -427,7 +428,7 @@ function Game(props: GameProps) {
             </button>
           )}
           <span class="door">Daily Expedition {game.highestFloor >= 5 ? <em>ready in the next build</em> : <em>locked until floor 5</em>}</span>
-          <span class="door">Exploration <em>locked until floor 10</em></span>
+          <span class="door">Exploration <em>{game.highestFloor >= 10 ? FLOOR_WORDS.exploreLater : 'locked until floor 10'}</em></span>
           <span class="spacer" />
           <button class="door open saves-door" onClick={openSaves}>
             {SAVES.title} <em class="saves-note">{SAVES.footer(slot, store.notes()[slot]?.day ?? null)}</em>

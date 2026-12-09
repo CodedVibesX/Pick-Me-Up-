@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { isFit, mainRefusal, refusalReason } from '../engine/bonds';
 import { climbRefusal, climberBunks } from '../engine/game';
 import { poolLeft } from '../engine/summon';
-import { ENEMIES, floorByNumber, type FloorDef } from '../engine/floors';
+import { CHAPTERS, ENEMIES, FLOORS, RULE_LINES, floorByNumber, type FloorDef } from '../engine/floors';
 import type { Action, ClimbReport, ClimbSetup, ClimbState, GameState, HeroState, Order, Tactic } from '../engine/types';
 import { speak, speakOnly } from '../ports/voice';
-import { WARDEN, backgroundUrl } from './content';
+import { FLOOR_WORDS, WARDEN, backgroundUrl, nameList } from './content';
 import { Portrait, Stars } from './Hall';
 import { skillName } from './Island';
 
@@ -19,8 +19,8 @@ type Send = (a: Action) => GameState;
 const floorArt = (n: number) => backgroundUrl(n >= 5 ? 'floor-5' : 'floor-1');
 
 /** What climbers call the groups on a floor: "6 Drips, the Sounder". */
-function enemyWords(floor: FloorDef): string {
-  return floor.enemies
+function enemyWords(enemies: FloorDef['enemies']): string {
+  return enemies
     .map((g) => {
       const def = ENEMIES[g.kind];
       return g.count > 1 ? `${g.count} ${def.plural}` : `the ${def.singular}`;
@@ -56,19 +56,55 @@ function ResultCard({ report, onDone }: { report: ClimbReport; onDone: () => voi
   const saved = outcome.checks.filter((c) => c.survived);
   const cameBack = [...outcome.standing, ...saved.map((c) => c.id)];
   const speaker = party.find((p) => p.named && cameBack.includes(p.id));
-  const xpEach = cameBack.length ? (outcome.xp[cameBack[0]] ?? 0) : 0;
-  const title = outcome.cleared ? `Floor ${outcome.floor} cleared!` : outcome.retreated ? 'Returned early!' : `Floor ${outcome.floor} failed`;
+  // A card saved before the floor system has none of these fields. Each is read with its default.
+  const repeat = outcome.repeat ?? false;
+  const bonus = outcome.bonus ?? 0;
+  const showsFloor = outcome.showsFloor ?? null;
+  const reachedSecond = outcome.reachedSecond ?? false;
+  const revealsSecond = outcome.revealsSecond ?? false;
+  // In party order. Experience can differ from one hero to the next, so the card says "each" only when it does not.
+  const home = party.filter((p) => cameBack.includes(p.id));
+  const xpOf = (id: string) => outcome.xp?.[id] ?? 0;
+  const learned = home.filter((p) => xpOf(p.id) > 0);
+  const sameXp = learned.length > 0 && learned.length === home.length && learned.every((p) => xpOf(p.id) === xpOf(learned[0].id));
+  const xpGroups = [...new Set(learned.map((p) => xpOf(p.id)))].map((xp) => FLOOR_WORDS.xpFor(xp, nameList(learned.filter((p) => xpOf(p.id) === xp).map((p) => p.name))));
+  const title = outcome.cleared
+    ? repeat
+      ? FLOOR_WORDS.replayDone(outcome.floor)
+      : `Floor ${outcome.floor} cleared!`
+    : outcome.retreated
+      ? 'Returned early!'
+      : `Floor ${outcome.floor} failed`;
   return (
     <div class="panel-screen" style={{ backgroundImage: `linear-gradient(rgba(8,20,26,.75), rgba(8,20,26,.92)), url(${floorArt(outcome.floor)})` }}>
       <div class="panel">
         <header class="panel-head">
           <h2 class="system">{title}</h2>
         </header>
-        {outcome.cleared && (
+        {outcome.cleared && !repeat && (
           <p class="system">
-            +{outcome.grit} Grit{outcome.keystones ? `, +${outcome.keystones} Keystones` : ''}.{xpEach ? ` +${xpEach} experience each.` : ''}
+            +{outcome.grit} Grit{outcome.keystones ? `, +${outcome.keystones} Keystones` : ''}.{sameXp ? ` +${xpOf(learned[0].id)} experience each.` : ''}
           </p>
         )}
+        {outcome.cleared && !repeat && !sameXp && xpGroups.map((line) => <p key={line} class="system">{line}</p>)}
+        {outcome.cleared && repeat && (
+          <>
+            <p class="plain repeat-line">{learned.length > 0 ? FLOOR_WORDS.learned(nameList(learned.map((p) => p.name))) : FLOOR_WORDS.nobodyLearned}</p>
+            {xpGroups.map((line) => (
+              <p key={line} class="system">
+                {line}
+              </p>
+            ))}
+          </>
+        )}
+        {bonus > 0 && dead.length === 0 && (
+          <>
+            <p class="system bonus-line">{FLOOR_WORDS.bonusWon(bonus)}</p>
+            <p class="plain">{FLOOR_WORDS.everyoneHome}</p>
+          </>
+        )}
+        {showsFloor !== null && home.length > 0 && <p class="plain landing-line">{FLOOR_WORDS.sawFrom(nameList(home.map((p) => p.name)), showsFloor)}</p>}
+        {!outcome.cleared && reachedSecond && <p class="plain">{FLOOR_WORDS.firstDone}</p>}
         {report.scout && <p class="system">{WARDEN.scout}</p>}
         {report.ate && <p class="system">Climbers' Meal eaten!</p>}
         {(outcome.shown ?? [])
@@ -103,6 +139,7 @@ function ResultCard({ report, onDone }: { report: ClimbReport; onDone: () => voi
         ))}
         {cameBack.length === 0 && <p class="plain">Nobody came back. Nothing is known about this floor except that it kills.</p>}
         {cameBack.length > 0 && !outcome.cleared && outcome.revealsFloor && <p class="plain">Someone came back. What waits on this floor is known now.</p>}
+        {cameBack.length > 0 && !outcome.cleared && revealsSecond && <p class="plain">{FLOOR_WORDS.secondKnownNow}</p>}
         {speaker && dead.length > 0 && (
           <blockquote class="said">
             <b>{speaker.name}:</b> {speak({ heroId: speaker.id, moment: 'after a death', dead: nameOf(dead[0].id), turn: outcome.floor }, nameOf(dead[0].id) + ' is dead.')}
@@ -121,7 +158,10 @@ function ResultCard({ report, onDone }: { report: ClimbReport; onDone: () => voi
 
 function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: ClimbState; dispatch: Send }) {
   const floor = floorByNumber(climb.setup.floor);
-  const known = game.floorsKnown.includes(climb.setup.floor);
+  const stage = climb.stage ?? 1;
+  const pause = climb.pause ?? null;
+  // The second stage is named only once someone has come home from it, as the log does.
+  const known = stage === 2 ? (game.stagesKnown ?? []).includes(climb.setup.floor) : game.floorsKnown.includes(climb.setup.floor);
   // Opening this window on a fight that has already begun means the page was closed on it.
   // The fight is shown as it stands. Nothing is replayed and nothing is undone.
   const [resumed] = useState(() => climb.round > 0);
@@ -143,21 +183,35 @@ function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: Clim
     logBox.current?.scrollTo(0, logBox.current.scrollHeight);
   }, [shown]);
 
-  const playRound = () => {
+  const playRound = (sent: Order | undefined = order) => {
     if (climb.done) return;
-    dispatch({ type: 'climbRound', order });
+    dispatch({ type: 'climbRound', order: sent });
     setOrder(undefined);
     setPicking(null);
   };
 
-  // With auto on, the next round starts by itself once the log has caught up.
+  // When the climb stops for the Master, Auto turns off. Nothing plays until the Master presses something.
   useEffect(() => {
-    if (climb.done || !auto || !caughtUp || order || picking) return;
-    const timer = window.setTimeout(playRound, 900);
+    if (pause) setAuto(false);
+  }, [pause]);
+
+  // With auto on, the next round starts by itself once the log has caught up. Never at a pause.
+  useEffect(() => {
+    if (climb.done || pause || !auto || !caughtUp || order || picking) return;
+    const timer = window.setTimeout(() => playRound(), 900);
     return () => window.clearTimeout(timer);
   }, [climb, auto, caughtUp, order, picking]);
 
-  const targets = climb.enemies.filter((e) => e.alive && ENEMIES[e.key.split('_')[0]]?.killable);
+  // Only the Press of the stage being played. Those of the first stage stay in the list, gone, after the break.
+  const targets = climb.enemies.filter((e) => e.alive && (e.stage ?? 1) === stage && ENEMIES[e.key.split('_')[0]]?.killable);
+  // At a charge pause: the keeper is whoever gave the last warning, and its words are the warning to show.
+  const warning = pause === 'charge' ? [...climb.log].reverse().find((l) => l.kind === 'warn' && !!l.actor && !!ENEMIES[l.actor.split('_')[0]]?.charge) : undefined;
+  const keeper = warning ? climb.enemies.find((e) => e.key === warning.actor && e.alive) : undefined;
+  // At a break: how each hero stands, the second task, and what waits, as the log has it for that round.
+  const roundLog = pause === 'break' ? climb.log.filter((l) => l.round === climb.round) : [];
+  const standLines = roundLog.filter((l) => l.kind === 'stage' && !!l.actor);
+  const taskAt = roundLog.findIndex((l) => l.kind === 'stage' && !l.actor);
+  const taskLines = taskAt < 0 ? [] : roundLog.slice(taskAt, taskAt + 2);
   const standing = climb.heroes.filter((h) => !h.downed);
   const canOrder = !climb.done && climb.ordersLeft > 0 && caughtUp;
   const targetLabel = (key: string) => {
@@ -182,10 +236,11 @@ function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: Clim
           {floor ? ': ' + floor.name : ''}
         </h1>
         <span class="purse">Round {climb.round}</span>
+        {stage === 2 && <span class="purse stage-mark">{FLOOR_WORDS.secondTask}</span>}
         <span class="purse">Orders left: {climb.ordersLeft}</span>
         <span class="spacer" />
         <label class="check">
-          <input id="auto-play" type="checkbox" checked={auto} onChange={(e) => setAuto((e.currentTarget as HTMLInputElement).checked)} /> Auto
+          <input id="auto-play" type="checkbox" checked={auto} disabled={!!pause} onChange={(e) => setAuto((e.currentTarget as HTMLInputElement).checked)} /> Auto
         </label>
         <button onClick={() => setShown(climb.log.length)} disabled={caughtUp}>
           Show all
@@ -197,7 +252,7 @@ function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: Clim
             setPicking(null);
             setShown(next.climb ? next.climb.log.length : 0);
           }}
-          disabled={climb.done}
+          disabled={climb.done || !!pause}
         >
           Skip
         </button>
@@ -234,7 +289,51 @@ function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: Clim
         ))}
       </div>
       <div class="orders">
-        {climb.setup.scout && !climb.done && <p class="muted">{climb.ordersLeft > 0 ? 'Scout run: after round two they come home by themselves.' : 'Scout run: no order is left to call them home.'}</p>}
+        {pause === 'charge' && caughtUp && (
+          <div class="pause-box charge-pause" role="group" aria-label={FLOOR_WORDS.chargeTitle}>
+            <p class="system">{FLOOR_WORDS.chargeTitle}</p>
+            {warning && <p class="log-warn">{warning.text}</p>}
+            <p class="system">Orders left: {climb.ordersLeft}</p>
+            <p class="plain">{FLOOR_WORDS.chargeLink}</p>
+            {climb.ordersLeft === 0 && <p class="plain">{FLOOR_WORDS.chargeNoOrders}</p>}
+            <div class="row">
+              {keeper && climb.ordersLeft > 0 && !order && (
+                <button onClick={() => playRound({ type: 'focus', enemy: keeper.key })}>{FLOOR_WORDS.focusIt}</button>
+              )}
+              <button class="primary" onClick={() => playRound()}>
+                {order ? 'Send the order' : FLOOR_WORDS.goOn}
+              </button>
+            </div>
+          </div>
+        )}
+        {pause === 'break' && caughtUp && (
+          <div class="pause-box break-pause" role="group" aria-label={FLOOR_WORDS.breakTitle}>
+            <p class="system">{FLOOR_WORDS.breakTitle}</p>
+            <ul class="stand-list">
+              {standLines.map((l) => l.text).map((t) => (
+                <li key={t} class="log-stage">
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <p class="plain">{FLOOR_WORDS.breakLine}</p>
+            {taskLines.map((l, i) => (
+              <p key={i} class="plain">
+                {l.text}
+              </p>
+            ))}
+            <div class="row">
+              <button class="primary" onClick={() => playRound()}>
+                {order ? 'Send the order' : FLOOR_WORDS.goSecond}
+              </button>
+              <button class="fall-back" onClick={() => playRound({ type: 'fallBack' })}>
+                {FLOOR_WORDS.fallBack}
+              </button>
+            </div>
+            <p class="muted">{FLOOR_WORDS.fallBackNote}</p>
+          </div>
+        )}
+        {climb.setup.scout && !climb.done &&<p class="muted">{climb.ordersLeft > 0 ? 'Scout run: after round two they come home by themselves.' : 'Scout run: no order is left to call them home.'}</p>}
         {picking === 'focus' && (
           <div class="row">
             <span class="muted">Focus on:</span>
@@ -285,8 +384,8 @@ function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: Clim
             Retreat
           </button>
           <span class="spacer" />
-          {!climb.done && (
-            <button class="primary" disabled={!caughtUp} onClick={playRound}>
+          {!climb.done && !pause && (
+            <button class="primary" disabled={!caughtUp} onClick={() => playRound()}>
               {order ? 'Send the order' : 'Next round'}
             </button>
           )}
@@ -303,32 +402,160 @@ function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: Clim
 
 // ----- before the gate ---------------------------------------------------------
 
+/** The chapter a floor sits in. A chapter is only ever looked up for a floor that is next or cleared, so it is reached. */
+const chapterOf = (floor: FloorDef) => CHAPTERS.find((c) => c.number === floor.chapter);
+
+/** The most a party can put in front on this floor. */
+const frontRoom = (floor: FloorDef | undefined) => (floor?.rule === 'narrow' ? 1 : 2);
+
+/** True when the second stage of a floor holds a keeper. Only said once that stage is known. */
+const hasKeeper = (floor: FloorDef) => (floor.second?.enemies ?? []).some((g) => !!ENEMIES[g.kind]?.charge);
+
+/** The short tags of a floor: a landing, a boss floor, and an elite threat once someone has seen it. */
+function FloorTags({ game, floor }: { game: GameState; floor: FloorDef }) {
+  const secondKnown = (game.stagesKnown ?? []).includes(floor.number);
+  const elite = secondKnown && hasKeeper(floor);
+  return (
+    <>
+      {floor.beat === 'landing' && <span class="floor-tag landing">{FLOOR_WORDS.landing}</span>}
+      {floor.second && <span class="floor-tag boss">{FLOOR_WORDS.boss}</span>}
+      {elite && <span class="floor-tag elite">{FLOOR_WORDS.elite}</span>}
+    </>
+  );
+}
+
+/** Everything the gate may say about one floor. Nothing about a floor nobody came home from, but what anyone can see. */
+function FloorCard({ game, floor, next, chosen, onChoose }: { game: GameState; floor: FloorDef; next: boolean; chosen: boolean; onChoose: () => void }) {
+  const known = game.floorsKnown.includes(floor.number);
+  const secondKnown = (game.stagesKnown ?? []).includes(floor.number);
+  const paid = (game.cleanPaid ?? []).includes(floor.number);
+  const chapter = chapterOf(floor);
+  const elite = secondKnown && hasKeeper(floor);
+  // The condition: unknown until someone came home, whatever the floor holds. Narrow is plain to anyone at the door.
+  const condition = known ? (floor.rule ? `${FLOOR_WORDS.condition}: ${FLOOR_WORDS.ruleName[floor.rule]}` : FLOOR_WORDS.normal) : floor.rule === 'narrow' ? FLOOR_WORDS.narrowSeen : FLOOR_WORDS.unknown;
+  return (
+    <div class={'floor-card' + (next ? ' next' : '') + (chosen ? ' chosen' : '')} data-floor={floor.number}>
+      <p class="muted floor-card-chapter">{chapter ? FLOOR_WORDS.chapter(chapter.number, chapter.name) : ''}</p>
+      <h3 class="floor-card-name">
+        Floor {floor.number}: {floor.name}
+      </h3>
+      <p class="floor-tags">
+        {next && <span class="floor-tag next">{FLOOR_WORDS.next}</span>}
+        <FloorTags game={game} floor={floor} />
+      </p>
+      {floor.second && <p class="system">{FLOOR_WORDS.bossLine}</p>}
+      {floor.beat === 'landing' && <p class="system">{FLOOR_WORDS.landingLine}</p>}
+      <p class="system">
+        {floor.mission[0].toUpperCase() + floor.mission.slice(1)}. {floor.sentence}
+      </p>
+      {floor.second && <p class="system">{secondKnown ? FLOOR_WORDS.secondKnown(floor.second.sentence) : FLOOR_WORDS.secondUnknown}</p>}
+      <p class="plain">{known ? 'Someone came back from here. They saw: ' + enemyWords(floor.enemies) + '.' : 'Nobody has come back from this floor. What is in there is not known.'}</p>
+      {floor.second && secondKnown && <p class="plain">{FLOOR_WORDS.secondSaw(enemyWords(floor.second.enemies))}</p>}
+      {elite && <p class="system">{FLOOR_WORDS.eliteLine}</p>}
+      <p class="system floor-condition">{condition}</p>
+      {known && floor.rule && (
+        <p class="plain rule-answer">
+          {FLOOR_WORDS.theySay} <q>{RULE_LINES[floor.rule].answer}</q>
+        </p>
+      )}
+      {(floor.cleanPay ?? 0) > 0 && <p class={'system bonus' + (paid ? ' paid' : '')}>{paid ? FLOOR_WORDS.bonusPaid : FLOOR_WORDS.bonusOpen(floor.cleanPay!)}</p>}
+      <p class="system">{floor.number > game.highestFloor ? FLOOR_WORDS.firstPay(floor.rewards.grit, floor.rewards.keystones, floor.rewards.xp) : FLOOR_WORDS.replayPay(floor.levelLine)}</p>
+      {chosen ? (
+        <p class="floor-tag chosen-mark">{FLOOR_WORDS.chosen}</p>
+      ) : (
+        <button class="choose-floor" onClick={onChoose}>
+          {FLOOR_WORDS.choose}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onBack: () => void }) {
-  const floorNumber = game.highestFloor + 1;
-  const floor = floorByNumber(floorNumber);
+  const nextFloor = floorByNumber(game.highestFloor + 1);
+  const cleared = FLOORS.filter((f) => f.number <= game.highestFloor).sort((a, b) => b.number - a.number);
+  // Cleared floors by chapter, the newest chapter first and the newest floor first in each.
+  const byChapter = CHAPTERS.slice()
+    .reverse()
+    .map((c) => ({ chapter: c, floors: cleared.filter((f) => f.chapter === c.number) }))
+    .filter((g) => g.floors.length > 0);
+  const [chosenNumber, setChosen] = useState<number | null>(() => nextFloor?.number ?? null);
+  const floor = chosenNumber === null ? undefined : floorByNumber(chosenNumber);
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [leader, setLeader] = useState('');
   const [tactic, setTactic] = useState<Tactic>('steady');
   const [scout, setScout] = useState(false);
   const [error, setError] = useState('');
 
+  const choose = (f: FloorDef) => {
+    setError('');
+    setChosen(f.number);
+    // A narrow floor has room for one in front. Anyone past that place is taken out, never moved.
+    const room = frontRoom(f);
+    let fronts = 0;
+    const next: Record<string, Row> = {};
+    for (const [id, row] of Object.entries(rows)) {
+      if (row === 'front' && ++fronts > room) continue;
+      next[id] = row;
+    }
+    setRows(next);
+  };
+
+  const list = (
+    <div class="floor-list">
+      {nextFloor ? (
+        <FloorCard game={game} floor={nextFloor} next chosen={floor?.number === nextFloor.number} onChoose={() => choose(nextFloor)} />
+      ) : (
+        <p class="system all-braced">{FLOOR_WORDS.allBraced}</p>
+      )}
+      {byChapter.length > 0 && (
+        <>
+          <h3>{FLOOR_WORDS.clearedTitle}</h3>
+          <p class="muted">{FLOOR_WORDS.clearedHint}</p>
+        </>
+      )}
+      {byChapter.map(({ chapter, floors }) => (
+        <section key={chapter.number} class="chapter-group">
+          <h4 class="chapter-name">{FLOOR_WORDS.chapter(chapter.number, chapter.name)}</h4>
+          {floors.map((f) =>
+            floor?.number === f.number ? (
+              <FloorCard key={f.number} game={game} floor={f} next={false} chosen onChoose={() => choose(f)} />
+            ) : (
+              <button key={f.number} class="floor-row" data-floor={f.number} onClick={() => choose(f)}>
+                <span class="floor-row-name">
+                  Floor {f.number}: {f.name}
+                </span>
+                <span class="floor-tags">
+                  <FloorTags game={game} floor={f} />
+                  <span class="floor-tag replay">{FLOOR_WORDS.replay}</span>
+                  {(game.cleanPaid ?? []).includes(f.number) && <span class="floor-tag paid">{FLOOR_WORDS.bonusPaid}</span>}
+                </span>
+              </button>
+            ),
+          )}
+        </section>
+      ))}
+    </div>
+  );
+
   if (!floor) {
     return (
-      <div class="panel-screen" style={{ backgroundImage: `linear-gradient(rgba(8,20,26,.72), rgba(8,20,26,.9)), url(${backgroundUrl('leak')})` }}>
-        <div class="panel">
+      <div class="panel-screen gate" style={{ backgroundImage: `linear-gradient(rgba(8,20,26,.72), rgba(8,20,26,.9)), url(${backgroundUrl('leak')})` }}>
+        <div class="panel wide">
           <header class="panel-head">
             <button class="quiet" onClick={onBack}>
               Back
             </button>
-            <h2>Rift Gate</h2>
+            <h2>{FLOOR_WORDS.gateTitle}</h2>
           </header>
-          <p class="system">Floor {floorNumber} is not open yet. More floors arrive with the next chapter!</p>
+          {list}
+          {byChapter.length > 0 && <p class="muted">{FLOOR_WORDS.pickCleared}</p>}
         </div>
       </div>
     );
   }
 
-  const known = game.floorsKnown.includes(floorNumber);
+  const narrow = floor.rule === 'narrow';
   // Climbers and spare hands may go. A named trainee stays in the Hall until given a bunk.
   // A climber who refuses, is hurt, or is the cook is shown apart and cannot be picked. Nobody is put in their place.
   const kept = (h: HeroState) => h.refusing.length > 0 || h.hurt || h.job === 'cook';
@@ -367,7 +594,7 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
     // One tap places them in the row their role suits, the next moves them to the other row, the next takes them out.
     // A row with no room is passed over.
     const steps: (Row | undefined)[] = h.role === 'front' ? ['front', 'back', undefined] : ['back', 'front', undefined];
-    const room: Record<Row, boolean> = { front: fronts.length < 2, back: backs.length < 3 };
+    const room: Record<Row, boolean> = { front: fronts.length < frontRoom(floor), back: backs.length < 3 };
     const now = rows[h.id];
     let i = now ? steps.indexOf(now) + 1 : 0;
     while (steps[i] !== undefined && !room[steps[i] as Row]) i += 1;
@@ -387,7 +614,7 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
   };
 
   return (
-    <div class="panel-screen" style={{ backgroundImage: `linear-gradient(rgba(8,20,26,.6), rgba(8,20,26,.9)), url(${backgroundUrl('leak')})` }}>
+    <div class="panel-screen gate" style={{ backgroundImage: `linear-gradient(rgba(8,20,26,.6), rgba(8,20,26,.9)), url(${backgroundUrl('leak')})` }}>
       <div class="panel wide">
         <header class="panel-head">
           <button class="quiet" onClick={onBack}>
@@ -397,15 +624,12 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
             Floor {floor.number}: {floor.name}
           </h2>
         </header>
-        <p class="system">
-          {floor.mission[0].toUpperCase() + floor.mission.slice(1)}. {floor.sentence}
-        </p>
-        <p class="plain">{known ? 'Someone came back from here. They saw: ' + enemyWords(floor) + '.' : 'Nobody has come back from this floor. What is in there is not known.'}</p>
+        {list}
         {noLeader && <p class="plain death-line">{noLeader}</p>}
         {game.meal && <p class="system">Climbers' Meal ready! Climbers in this party start with +5 Mood. Any climb eats it, a scout run too.</p>}
         {!game.meal && game.roster.some((h) => h.job === 'cook') && <p class="muted">No meal yet. The Chef serves when the day turns.</p>}
-        <h3>Who goes</h3>
-        <p class="muted">Tap a person to place them. Tap again to change rows, and once more to take them out. Two in front, three behind. Empty places stay empty.</p>
+        <h3 class="who-goes">{FLOOR_WORDS.whoGoes(floor.number)}</h3>
+        <p class="muted">{narrow ? FLOOR_WORDS.rowsNarrow : 'Tap a person to place them. Tap again to change rows, and once more to take them out. Two in front, three behind. Empty places stay empty.'}</p>
         <div class="roster compact pickable-roster">
           {fit.map((h) => (
             <button key={h.id} class={'tile' + (rows[h.id] ? ' chosen ' + rows[h.id] : '')} onClick={() => cycle(h)}>

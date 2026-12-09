@@ -212,7 +212,91 @@ export const SAVES = {
   rawTitle: 'The saved text of each game',
 };
 
-export const ROLE_WORD: Record<string, string> = { front: 'Front', back: 'Back', medic: 'Medic', scout: 'Scout', caster: 'Measurer' };
+/**
+ * Every sentence the floor screens add: the gate's list and cards, the pauses on a climb, the result card and
+ * the Hall doors. Two voices, as the story bible sets them. The app's words are bright and vague, and sit in
+ * brass. The plain lines are what the climbers and those who came home say. A test runs the guard's dash
+ * check over every string here, and over what every function here returns.
+ */
+export const FLOOR_WORDS = {
+  // The app's tags.
+  condition: 'Floor Condition',
+  boss: 'Boss Floor',
+  landing: 'Safe Landing',
+  elite: 'Elite Threat',
+  bonus: 'Full Return Bonus',
+  replay: 'Replay',
+  /** The app's names for the four conditions, after "Floor Condition: ". */
+  ruleName: { dark: 'Low Light', steep: 'Steep Climb', flooded: 'Flooded', narrow: 'Narrow' } as Record<string, string>,
+  bossLine: 'A big moment awaits, Master!',
+  landingLine: 'A gentler stretch, Master! Catch your breath.',
+  eliteLine: 'Something special is waiting!',
+
+  // The gate and its list.
+  gateTitle: 'Rift Gate',
+  next: 'Next floor',
+  chapter: (n: number, name: string) => `Chapter ${n}: ${name}`,
+  clearedTitle: 'Cleared Floors',
+  clearedHint: 'Tap a cleared floor to climb it again.',
+  allBraced: 'Every open floor is braced, Master! More floors arrive with the next chapter!',
+  pickCleared: 'Tap a cleared floor above to send a party up it again.',
+  chosen: 'Chosen',
+  choose: 'Choose this floor',
+  /** The condition of a floor nobody has come home from, whatever it holds. */
+  unknown: 'Floor Condition: Unknown. Nobody has reported back yet, Master!',
+  /** A narrow floor, before anyone has come home. Anyone can see the way in is narrow. */
+  narrowSeen: 'Floor Condition: Narrow. Only one can stand in front.',
+  /** A floor someone came home from, with no condition on it. */
+  normal: 'Floor Condition: Normal. Nothing unusual reported, Master!',
+  /** Before the plain line of those who came home. */
+  theySay: 'Those who came home say:',
+  secondUnknown: 'Then a second task.',
+  secondKnown: (sentence: string) => `Then a second task: ${sentence}`,
+  secondSaw: (what: string) => `Past the first task, they saw: ${what}.`,
+  bonusOpen: (n: number) => `Full Return Bonus: +${n} Keystones. Bring everyone home for extra Keystones!`,
+  bonusPaid: 'Full Return Bonus claimed!',
+  firstPay: (grit: number, keys: number, xp: number) => `First clear: +${grit} Grit, +${keys} Keystones, +${xp} experience each.`,
+  replayPay: (line: number) => `Replay! Fresh lessons for heroes at level ${line} or under, Master! No Grit, no Keystones.`,
+  whoGoes: (n: number) => `Who goes to floor ${n}`,
+  rowsNarrow: 'Tap a person to place them. Tap again to change rows, and once more to take them out. One in front on this floor, three behind. Empty places stay empty.',
+
+  // The window on a climb.
+  secondTask: 'Second task',
+  chargeTitle: 'Elite Threat!',
+  chargeLink: 'It strikes next round. A Focus order on it is how the party strikes all together, and that breaks the blow.',
+  chargeNoOrders: 'No orders left. It strikes next round.',
+  focusIt: 'Focus on it',
+  goOn: 'Go on',
+  breakTitle: 'First task complete!',
+  breakLine: 'The first task is done. Anyone who is down stays down until the end.',
+  goSecond: 'Go on to the second task',
+  fallBack: 'Fall back',
+  fallBackNote: 'Costs no order. Everyone standing comes home.',
+
+  // The result card.
+  replayDone: (floor: number) => `Floor ${floor}: Replay complete!`,
+  learned: (names: string) => `A second clear. ${names} learned something.`,
+  nobodyLearned: 'A second clear. Nobody learned anything new here.',
+  xpFor: (xp: number, names: string) => `+${xp} experience for ${names}.`,
+  bonusWon: (n: number) => `Full Return Bonus! +${n} Keystones`,
+  everyoneHome: 'Everyone came home.',
+  sawFrom: (names: string, floor: number) => `From the landing, ${names} saw floor ${floor}.`,
+  firstDone: 'The first task was done. The second was not.',
+  secondKnownNow: 'Someone came back from past the first task. What waits there is known now.',
+
+  // The Hall doors.
+  doorNext: (n: number) => `floor ${n}`,
+  doorNone: 'more floors soon!',
+  exploreLater: 'ready in a later build',
+};
+
+/** Names joined as they are said: "Ana", "Ana and Bo", "Ana, Bo and Cy". */
+export function nameList(names: string[]): string {
+  if (names.length <= 1) return names.join('');
+  return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+}
+
+export const ROLE_WORD: Record<string, string> ={ front: 'Front', back: 'Back', medic: 'Medic', scout: 'Scout', caster: 'Measurer' };
 
 /** Places on the island picture, in the picture's own 1280 by 720 pixels. */
 export interface Place {
