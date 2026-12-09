@@ -16,6 +16,7 @@ The title is a working title.
 - Watch a low star show a skill nobody knew they had.
 - Open the Binding House after floor 3. It shows the real numbers first.
 - Visit the wall where the dead are named.
+- Keep up to three games side by side. Take a backup of a game as a file or as text, and load it back in.
 
 ## Adding heroes
 
@@ -55,7 +56,7 @@ This runs the type check, the tests and a production build.
 | --- | --- |
 | `src/engine` | The rules: summoning, the roster, climbs, saves. No screen code, and seeded dice that live in the save. |
 | `src/data` | The cast as data: the 12 written heroes, the roster file for every other hero, and the shared skills of each class. |
-| `src/ports` | Who speaks for a hero, and what one voice call may see. |
+| `src/ports` | Who speaks for a hero, what one voice call may see, and where saves are kept in the browser. |
 | `src/ui` | The screens. |
 | `heroes` | One voice file per named hero. |
 | `docs` | The story bible, the cast sheet and the art prompts. |

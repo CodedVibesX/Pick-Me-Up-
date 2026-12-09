@@ -5,6 +5,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { loadGame, newGame, saveGame } from '../src/engine/game';
 import type { GameState } from '../src/engine/types';
+import { SLOT_KEYS, type Slot } from '../src/ports/saves';
 import { App } from '../src/ui/App';
 import { play } from './helpers';
 
@@ -40,8 +41,11 @@ export async function close(): Promise<void> {
   el.remove();
 }
 
-/** The game as the page last saved it. */
-export const saved = (): GameState => loadGame(localStorage.getItem(STORE) ?? '')!;
+/** The storage key of a slot. Game 1 is STORE. */
+export const slotKey = (slot: Slot): string => SLOT_KEYS[slot];
+
+/** The game as the page last saved it, in Game 1 unless another slot is named. */
+export const saved = (slot: Slot = 1): GameState => loadGame(localStorage.getItem(slotKey(slot)) ?? '')!;
 
 export function find(el: HTMLElement, selector: string, text?: string): HTMLElement | undefined {
   return [...el.querySelectorAll<HTMLElement>(selector)].find((n) => text === undefined || (n.textContent ?? '').includes(text));

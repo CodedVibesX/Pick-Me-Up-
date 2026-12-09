@@ -1,41 +1,151 @@
 // The screens. All rules live in the engine. This file only shows the state and sends actions.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CAST, castById } from '../data/cast';
 import { refusalReason } from '../engine/bonds';
-import { BINDING_FLOOR, DINING_FLOOR, DORM_CAP, TRACK_FLOOR, TRACK_PLACES, WARDEN_SAID, beds, climberBunks, dormUpgrade, isDead, jobRefusal, loadGame, newGame, saveGame, step } from '../engine/game';
+import { BINDING_FLOOR, DINING_FLOOR, DORM_CAP, TRACK_FLOOR, TRACK_PLACES, WARDEN_SAID, beds, climberBunks, dormUpgrade, isDead, jobRefusal, newGame, saveGame, step } from '../engine/game';
 import { LEVEL_CAP, xpToNext } from '../engine/leveling';
 import { COST, PITY_AT, RATES, canPull, poolLeft } from '../engine/summon';
 import type { Action, Banner, GameState, HeroDef, HeroState, Job, SummonResult } from '../engine/types';
+import { PLAYING_NAME, SLOT_KEYS, createStore, readSave, slotWriter, type KeyStore, type Slot, type Store } from '../ports/saves';
 import { hasVoice, speak, type Moment } from '../ports/voice';
 import { Binding } from './Binding';
 import { Climb } from './Climb';
-import { COMING_SOON, ROLE_WORD, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
+import { COMING_SOON, ROLE_WORD, SAVES, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
 import { CardWords, Hall, Portrait, Stars } from './Hall';
 import { Dining, Reports, Track, reportStrip, skillRows, statusWord, trainingNote } from './Island';
 import { Meter, Panel, WardenSays } from './parts';
+import { Boundary, RawTexts, Saves, freshSeed, type Edges, type Opening } from './Saves';
 
-const storeName = 'everyone-holds.autosave';
+// ----- the edges of the page, with real defaults -----
 
-function readSaved(): GameState | null {
+const realToday = () => new Date().toLocaleDateString('en-CA');
+
+function realDownload(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function realCopy(text: string): Promise<boolean> {
   try {
-    const text = localStorage.getItem(storeName);
-    return text ? loadGame(text) : null;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // The browser said no. The screen falls back to the selected box.
+  }
+  return false;
+}
+
+/** The browser's storage, or null. Even reading window.localStorage can throw, so it is read inside a try. */
+function browserStorage(): KeyStore | null {
+  try {
+    return window.localStorage ?? null;
   } catch {
     return null;
   }
 }
 
-function writeSaved(state: GameState): void {
+/**
+ * The storage if it can be read at all, or null. A broken browser store can throw on every read. Then no slot
+ * could ever be opened or erased, so the page plays in memory instead and the Saves screen says so.
+ */
+function readable(storage: KeyStore | null): KeyStore | null {
+  if (!storage) return null;
   try {
-    localStorage.setItem(storeName, saveGame(state));
+    storage.getItem(PLAYING_NAME);
+    return storage;
   } catch {
-    // Storage can be missing or full. The game still runs for this visit.
+    return null;
   }
 }
 
-const freshSeed = () => (Date.now() % 2147483647) | 0;
-const today = () => new Date().toLocaleDateString('en-CA');
+/** What a slot opens as: a game and the text it was read from, or a slot whose text cannot be read. */
+type Boot = { kind: 'game'; game: GameState; known: string | null } | { kind: 'unreadable' };
+
+function boot(store: Store, slot: Slot): Boot {
+  const got = store.peek(slot);
+  // A slot that could not be read may hold a game. A new game in its place would write over it at the first
+  // move, so the page opens on Saves with no live game, as for text it cannot read.
+  if (!got.ok) return { kind: 'unreadable' };
+  const text = got.text;
+  if (text === null) return { kind: 'game', game: newGame(freshSeed()), known: null };
+  const read = readSave(text);
+  if (read.ok) return { kind: 'game', game: read.game, known: text };
+  // Unreadable text is never written over: the page opens on Saves with no live game.
+  if (read.reason !== 'empty') return { kind: 'unreadable' };
+  return { kind: 'game', game: newGame(freshSeed()), known: text };
+}
+
+export interface AppProps {
+  /** The storage to keep games in. Left out, the page uses the browser's own. Null plays in memory. */
+  storage?: KeyStore | null;
+  download?: Edges['download'];
+  copy?: Edges['copy'];
+  today?: Edges['today'];
+}
+
+/**
+ * The root. It holds the store, the slot this page plays and a key for the game part. The key changes only
+ * when the stored game of that slot is replaced, so no state of an old game can leak into the next.
+ */
+export function App(props: AppProps) {
+  const [store] = useState(() => createStore(readable(props.storage !== undefined ? props.storage : browserStorage())));
+  const edges: Edges = { download: props.download ?? realDownload, copy: props.copy ?? realCopy, today: props.today ?? realToday };
+  // The pointer is read once. After that the page writes only to the slot it opened.
+  const [slot, setSlot] = useState<Slot>(() => store.playing());
+  const [epoch, setEpoch] = useState(0);
+  const [opening, setOpening] = useState<Opening>({});
+  const [mode, setMode] = useState<'game' | 'changed' | 'saves'>('game');
+  const booted = useMemo(() => boot(store, slot), [slot, epoch]);
+
+  const replace = (to: Slot, next: Opening) => {
+    if (to !== slot) store.setPlaying(to);
+    setSlot(to);
+    setEpoch((e) => e + 1);
+    setOpening(next);
+    setMode('game');
+  };
+
+  const savesWithNoGame = (line?: string, onBack?: () => void) => (
+    <div class="app">
+      <Boundary fallback={() => <RawTexts store={store} />}>
+        <Saves slot={slot} store={store} edges={edges} line={line} onBack={onBack} onReplace={replace} />
+      </Boundary>
+    </div>
+  );
+
+  if (mode === 'changed') {
+    return (
+      <div class="app">
+        <Panel title={SAVES.title}>
+          <p class="plain changed-elsewhere">{SAVES.changedElsewhere}</p>
+          <div class="row">
+            <button class="primary" onClick={() => replace(slot, {})}>
+              {SAVES.loadNewest}
+            </button>
+            <button onClick={() => setMode('saves')}>{SAVES.title}</button>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
+  if (mode === 'saves') return savesWithNoGame(undefined, () => setMode('changed'));
+  if (booted.kind === 'unreadable') return savesWithNoGame();
+  const key = slot + '.' + epoch;
+  return (
+    <Boundary key={key} fallback={() => savesWithNoGame(SAVES.rescue, () => replace(slot, {}))}>
+      <Game key={key} slot={slot} store={store} edges={edges} initial={booted.game} known={booted.known} opening={opening} onReplace={replace} onChanged={() => setMode('changed')} />
+    </Boundary>
+  );
+}
 
 type View =
   | { name: 'hall' }
@@ -50,25 +160,63 @@ type View =
   | { name: 'dining' }
   | { name: 'binding' }
   | { name: 'report' }
-  | { name: 'note'; title: string; text: string };
+  | { name: 'note'; title: string; text: string }
+  | { name: 'saves'; line?: string };
 
 /** What the app says about its own clock. */
 const DAY_NOTE = 'A day passes in your Hall when you clear a new floor, or come back on a new date. Training, rest and the Chef are counted when the day turns.';
 
-export function App() {
-  const [game, setGame] = useState<GameState>(() => readSaved() ?? newGame(freshSeed()));
-  const [view, setView] = useState<View>({ name: 'hall' });
+interface GameProps {
+  slot: Slot;
+  store: Store;
+  edges: Edges;
+  initial: GameState;
+  /** The exact text the game was read from, or null if the slot was empty. */
+  known: string | null;
+  opening: Opening;
+  onReplace: (to: Slot, opening: Opening) => void;
+  onChanged: () => void;
+}
+
+/** The game part: one game in one slot. It saves itself after every action, and only into its own slot. */
+function Game(props: GameProps) {
+  const { slot, store, edges } = props;
+  const today = edges.today;
+  const [game, setGame] = useState<GameState>(props.initial);
+  const [view, setView] = useState<View>(props.opening.saves !== undefined ? { name: 'saves', line: props.opening.saves } : { name: 'hall' });
   const [reveal, setReveal] = useState<{ results: SummonResult[]; index: number } | null>(null);
   const [toast, setToast] = useState('');
-  const [confirmNew, setConfirmNew] = useState(false);
+  // True while the last write did not stick.
+  const [failed, setFailed] = useState(false);
   // Every action steps from the newest state, never from the one this render happened to see.
   const latest = useRef(game);
+  const [writer] = useState(() => slotWriter(store, slot, props.known));
+  // Once the slot has been changed somewhere else, this page never writes to it again.
+  const stopped = useRef(false);
+
+  const stop = () => {
+    stopped.current = true;
+    props.onChanged();
+  };
 
   const commit = (next: GameState) => {
     latest.current = next;
-    writeSaved(next);
+    if (!stopped.current) {
+      const result = writer.write(saveGame(next));
+      if (result === 'changed') stop();
+      else setFailed(result === 'failed');
+    }
     setGame(next);
   };
+
+  // Another tab or window wrote to this slot. Say so before this page tries to write over it.
+  useEffect(() => {
+    const changed = (e: StorageEvent) => {
+      if ((e.key === SLOT_KEYS[slot] || e.key === null) && !stopped.current && writer.changedElsewhere()) stop();
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, []);
 
   const dispatch = (action: Action): GameState => {
     const next = step(latest.current, action);
@@ -97,17 +245,18 @@ export function App() {
     setView({ name: place } as View);
   };
 
-  const startOver = () => {
-    commit(newGame(freshSeed()));
-    setConfirmNew(false);
-    setReveal(null);
-    setView({ name: 'hall' });
-  };
-
   const say = (text: string) => {
     setToast(text);
     window.setTimeout(() => setToast((t) => (t === text ? '' : t)), 3200);
   };
+
+  // A game that was just switched to, started or loaded says which one it is. This runs after the first visit
+  // above, which may turn a day, so the toast names the day the game is on now.
+  useEffect(() => {
+    if (props.opening.nowPlaying) say(SAVES.nowPlaying(slot, latest.current.day));
+  }, []);
+
+  const openSaves = () => setView({ name: 'saves' });
 
   const doPull = (banner: Banner, count: 1 | 10) => {
     const refusal = canPull(game, banner, count);
@@ -145,6 +294,21 @@ export function App() {
   let screen;
   if (reveal) {
     screen = <Reveal reveal={reveal} onNext={() => setReveal(reveal.index + 1 < reveal.results.length ? { ...reveal, index: reveal.index + 1 } : null)} />;
+  } else if (view.name === 'saves') {
+    screen = (
+      <Saves
+        slot={slot}
+        live={game}
+        store={store}
+        edges={edges}
+        unsaved={failed}
+        known={writer.known}
+        onChanged={stop}
+        line={view.line}
+        onBack={() => setView({ name: 'hall' })}
+        onReplace={props.onReplace}
+      />
+    );
   } else if (game.phase === 'title') {
     screen = <Title onStart={() => dispatch({ type: 'begin' })} />;
   } else if (game.phase === 'pickTutorial') {
@@ -219,6 +383,11 @@ export function App() {
             </button>
           )}
         </header>
+        {(failed || !store.kept) && (
+          <button class="save-failed plain" onClick={openSaves}>
+            {store.kept ? SAVES.failedWrite : SAVES.noStorage}
+          </button>
+        )}
         {game.reports.length > 0 && (
           <button class="report-strip system" onClick={() => setView({ name: 'report' })}>
             <span>{reportStrip(game)}</span>
@@ -253,27 +422,24 @@ export function App() {
           <span class="door">Daily Expedition {game.highestFloor >= 5 ? <em>ready in the next build</em> : <em>locked until floor 5</em>}</span>
           <span class="door">Exploration <em>locked until floor 10</em></span>
           <span class="spacer" />
-          {confirmNew ? (
-            <span class="row confirm-new">
-              <span class="plain">Erase this save? Everyone on the island is gone for good.</span>
-              <button class="danger" onClick={startOver}>
-                Erase and start over
-              </button>
-              <button onClick={() => setConfirmNew(false)}>Keep playing</button>
-            </span>
-          ) : (
-            <button class="quiet" onClick={() => setConfirmNew(true)}>
-              Start a new game
-            </button>
-          )}
+          <button class="door open saves-door" onClick={openSaves}>
+            {SAVES.title} <em class="saves-note">{SAVES.footer(slot, store.notes()[slot]?.day ?? null)}</em>
+          </button>
         </footer>
       </div>
     );
   }
 
+  // The screens before the Hall have one quiet way to Saves, beside the screen and never inside it.
+  const beforeHall = !reveal && view.name !== 'saves' && game.phase !== 'hall';
   return (
     <div class="app">
       {screen}
+      {beforeHall && (
+        <button class="quiet corner-saves" onClick={openSaves}>
+          {SAVES.title}
+        </button>
+      )}
       {toast && <div class="toast system">{toast}</div>}
     </div>
   );

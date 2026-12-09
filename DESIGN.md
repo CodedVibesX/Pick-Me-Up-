@@ -37,6 +37,7 @@ These eight come from the owner's brief and outrank everything else.
 - The cast grows to about 212: the 12 written heroes, and about 200 more that the owner makes with Grok. The 12 stay exactly as written. Every other hero is one row of data: a name, a star, a race and a class.
 - A class gives a hero a fight role and a shared set of skills. Race is a label, and no rule reads it. Only a four or five star can carry a skill of its own.
 - Once a hero is in the game, the name, the star and the class are locked, because a save may already hold that hero.
+- Three games can be kept side by side, and each one saves itself after every action. Inside the app a game only moves forward: there is no copy of a game to go back to. A backup is the save as text, kept outside the browser.
 - The platform is a web page app built with Vite, TypeScript and Preact. The rules live apart from the screens, and the dice state is stored inside the save.
 - A local version comes first, with a stand in voice read from the hero files and saves in the browser.
 - A private hosted page may follow, for real voices and play on a phone. It needs the owner's word.
@@ -61,7 +62,8 @@ These eight come from the owner's brief and outrank everything else.
 - A hero with no voice file has no Talk button. Where a spoken line would stand, the screen shows one line built from the star, the race and the class.
 - Lists show small pictures that load only when they come near the screen.
 - The Plumb Wall, where the dead are named.
-- One save in the browser, written after every action, each round of a climb included.
+- Three games in the browser, each written after every action, each round of a climb included. The Saves screen starts a new game beside the old ones, takes a backup of a game as a file or as text, and loads a backup back in.
+- A page that finds its game changed by another tab stops saving and says so. A save that cannot be read is left where it is and is not played.
 
 ## Not built yet
 
@@ -73,7 +75,7 @@ These eight come from the owner's brief and outrank everything else.
 - Tempering and the stone run.
 - Requests and gifts. An order refused at 3 Stress. The scout rule beyond a first draft.
 - A salve for the Item order. Five skills that are written and not yet in the fight. A use for rank in the skills that have no number to grow.
-- Three save slots with export. Live voices. The hosted page.
+- Live voices. The hosted page.
 
 ## Not decided yet
 

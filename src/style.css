@@ -250,11 +250,6 @@ button.day {
   align-items: center;
 }
 
-.confirm-new {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
 button.small {
   min-height: 32px;
   padding: 4px 10px;
@@ -1272,6 +1267,135 @@ img.portrait[height] {
   border-radius: 999px;
   z-index: 5000;
   max-width: calc(100% - 32px);
+}
+
+/* ----- saves ----- */
+
+/* The one quiet way to Saves on the screens before the Hall. It sits beside the screen, in a corner. */
+button.corner-saves {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 4000;
+  min-height: 44px;
+  /* It sits over a picture on the title screen, so it carries its own dark plate to stay readable. */
+  background: rgba(8, 20, 26, 0.72);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.save-failed {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--danger);
+  border-radius: 0;
+  background: var(--deep);
+  color: var(--danger);
+  white-space: normal;
+}
+
+.panel.saves {
+  max-width: 560px;
+  gap: 12px;
+}
+
+.saves p {
+  overflow-wrap: anywhere;
+}
+
+.save-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel-2);
+  min-width: 0;
+}
+
+.save-card.current {
+  border-color: var(--teal);
+}
+
+.save-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.save-card-head h3 {
+  margin: 0;
+}
+
+.saves button {
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+}
+
+.erase-row {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.confirm,
+.backup-panel,
+.load-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.backup-panel .confirm,
+.load-panel .confirm {
+  padding: 10px;
+}
+
+.backup-text,
+.paste,
+.file-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.save-text,
+.paste-text {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 7.5em;
+  overflow-y: auto;
+  resize: vertical;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: var(--deep);
+  color: var(--ink);
+  font: 0.75rem/1.4 ui-monospace, Consolas, monospace;
+  word-break: break-all;
+}
+
+.file-pick input {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+@media (max-width: 400px) {
+  .panel.saves {
+    padding: 14px;
+  }
+
+  .save-card .row > button {
+    flex: 1 1 100%;
+  }
 }
 
 @media (max-width: 720px) {

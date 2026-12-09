@@ -7,7 +7,7 @@ import { CAST } from '../src/data/cast';
 import { WARDEN_SAID, firstTalkFlag, newGame } from '../src/engine/game';
 import type { GameState, HeroState } from '../src/engine/types';
 import { WARDEN } from '../src/ui/content';
-import { find, open, press, reopen, saved, settled, tidy } from './dom';
+import { STORE, find, open, press, reopen, saved, settled, tidy } from './dom';
 import { giant, play } from './helpers';
 
 afterEach(tidy);
@@ -139,19 +139,23 @@ describe('a climb on the screen', () => {
 });
 
 describe('the Hall', () => {
-  it('asks before it erases a save', async () => {
+  it('asks twice before it erases a save, from Saves in the footer', async () => {
     const el = await open(settled());
-    await press(el, 'button', 'Start a new game');
-    expect(el.textContent).toContain('Erase this save?');
+    expect(find(el, 'button', 'Start a new game')).toBeUndefined();
+    await press(el, 'button.saves-door', 'Saves');
+    await press(el, '[data-slot="1"] button.danger', 'Erase');
+    expect(el.textContent).toContain('Erase Game 1?');
+    expect(el.textContent).toContain('This is the game you are playing.');
     expect(saved().roster).toHaveLength(11);
-    await press(el, 'button', 'Keep playing');
-    expect(el.textContent).not.toContain('Erase this save?');
+    await press(el, '[data-slot="1"] button', 'No, go back');
+    expect(el.textContent).not.toContain('Erase Game 1?');
     expect(saved().roster).toHaveLength(11);
-    await press(el, 'button', 'Start a new game');
-    await press(el, 'button', 'Erase and start over');
+    await press(el, '[data-slot="1"] button.danger', 'Erase');
+    await press(el, 'button', 'Erase Game 1 for good');
+    expect(el.textContent).toContain('Game 1 was erased. It is empty now.');
+    expect(localStorage.getItem(STORE)).toBeNull();
+    await press(el, 'button', 'Back');
     expect(el.querySelector('.title-screen')).not.toBeNull();
-    expect(saved().phase).toBe('title');
-    expect(saved().roster).toHaveLength(0);
   });
 
   it('counts the first talk with a hero once, however many times they are asked', async () => {

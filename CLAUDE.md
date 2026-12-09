@@ -20,7 +20,7 @@ The test runner is Vitest. Tests live in `tests/`.
 
 - `src/engine`: the rules of the game. It imports no screen code, reads no clock, and all of its randomness is seeded and stored in the save, so tests can run it. Keep it that way.
 - `src/data`: the cast as data. The 12 written heroes are in `cast.ts`. Every other hero is one row in `roster.json`, which only the importer writes. `kits.ts` holds the shared skills of each class, `signatures.json` the skills of their own for four and five stars, and `codes.json` the class and race codes that the game and the importer share.
-- `src/ports`: the edges of the game: who speaks for a hero, and what one voice call may see.
+- `src/ports`: the edges of the game: who speaks for a hero, what one voice call may see, and where saves are kept in the browser.
 - `src/ui`: the screens.
 - `heroes`: one voice file for each hero who has a voice. A voice call sees only that hero's file. A hero with no file has no Talk button.
 - `docs`: the story bible with its decision log, the cast sheet and the art prompts.

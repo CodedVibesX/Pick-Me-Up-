@@ -111,6 +111,105 @@ export const WARDEN = {
   ],
 };
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** A date such as 2026-12-09 as it is said: "9 December". Anything else reads as an unknown date, so digits joined by dashes are never shown. */
+export function dateWords(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  return m && month ? `${Number(m[3])} ${month}` : 'an unknown date';
+}
+
+/** The facts a slot card needs, the same shape as SummaryFacts in src/ports/saves.ts. */
+interface Facts {
+  day: number;
+  floor: number;
+  people: number;
+  named: number;
+  first: string | null;
+}
+
+/**
+ * Every sentence of the Saves feature. Plain system words, no lore. A test runs the guard's dash check
+ * over every string here, and over what every function here returns.
+ */
+export const SAVES = {
+  title: 'Saves',
+  intro: 'You can have three games here. Each one saves itself after every move, but only in this browser. If the browser clears its data, they are gone. A backup brings a game back.',
+  noStorage: 'This browser is not keeping saves. Make a backup before you close the page.',
+  game: (slot: number) => `Game ${slot}`,
+  playingNow: 'Playing now',
+  /** The muted note after the Saves button in the Hall footer. */
+  footer: (slot: number, day: number | null) => (day === null ? `Game ${slot}, no backup yet` : `Game ${slot}, backup from day ${day}`),
+  summary: (f: Facts) =>
+    [`Day ${f.day}.`, f.floor > 0 ? `Floor ${f.floor} cleared.` : 'No floor cleared yet.', `${f.people} on the island, ${f.named} of them named.`, f.first ? `Started with ${f.first}.` : '']
+      .filter((p) => !!p)
+      .join(' '),
+  empty: 'Empty.',
+  unreadable: 'This game cannot be read. Its text is still here, and a backup of it may be read by another build.',
+  backupLine: (date: string, day: number) => `Backup last taken on ${dateWords(date)}, at day ${day}.`,
+  changedSince: 'This game has changed since then.',
+  noBackup: 'No backup yet.',
+  play: 'Play this game',
+  startHere: 'Start a new game here',
+  makeBackup: 'Make a backup',
+  loadHere: 'Load a backup here',
+  erase: 'Erase',
+  allInUse: 'All three are in use. Erase one to start a new game.',
+  back: 'Back',
+  // The backup panel.
+  asFile: 'Save as a file',
+  copyText: 'Copy the text',
+  showText: 'Show the text',
+  selectAll: 'Select all',
+  fileAsk: 'Did a file get saved?',
+  fileYes: 'Yes, I have it',
+  fileNo: 'No, nothing happened',
+  afterNoFile: 'Then copy the text and keep it in a note or an email to yourself.',
+  copied: 'Copied. Paste it into a note or an email to yourself.',
+  copyRefused: 'This browser would not copy it. Press Select all, then copy it by hand.',
+  textLabel: 'The text of the backup',
+  // The load panel.
+  chooseFile: 'Choose a file',
+  pasteLabel: 'Or paste the text of a backup here',
+  readIt: 'Read it',
+  reasons: {
+    empty: 'There is nothing to read yet.',
+    'too large': 'That is too large to be a backup. Nothing was changed.',
+    'cut short': 'That text is not a whole backup. It may have been cut short. Copy all of it again. Nothing was changed.',
+    newer: 'That backup is from a newer build of the game. Nothing was changed.',
+    'not a save': 'That is not a backup of this game. Nothing was changed.',
+    damaged: 'That backup is damaged and cannot be used. Nothing was changed.',
+  } as Record<string, string>,
+  noRoom: 'This browser has no room for it. Nothing was changed.',
+  notChanged: 'This browser would not make that change. Nothing was changed.',
+  found: 'Found a game: ',
+  putIn: (slot: number) => `Put it in Game ${slot}`,
+  holds: (slot: number) => `Game ${slot} holds a game: `,
+  replaceWarning: 'It will be replaced and cannot be brought back.',
+  goBack: 'No, go back',
+  replace: (slot: number) => `Replace Game ${slot} for good`,
+  loaded: (slot: number) => `Done. Game ${slot} now holds that backup.`,
+  // Erasing.
+  eraseAsk: (slot: number) => `Erase Game ${slot}? `,
+  eraseWarning: 'Everyone in it is gone for good.',
+  eraseCurrent: 'This is the game you are playing.',
+  eraseYes: (slot: number) => `Erase Game ${slot} for good`,
+  erased: (slot: number) => `Game ${slot} was erased. It is empty now.`,
+  // A write that did not stick.
+  unsaved: (slot: number) => `Game ${slot}'s last moves are not kept in this browser. Make a backup first.`,
+  makeBackupOf: (slot: number) => `Make a backup of Game ${slot}`,
+  goOn: 'Go on without one',
+  // A slot changed by another tab while its card was on screen.
+  changedOther: (slot: number) => `Game ${slot} was changed in another tab or window, so nothing was done. Look at its card again.`,
+  nowPlaying: (slot: number, day: number) => `Now playing Game ${slot}. Day ${day}.`,
+  failedWrite: 'This browser did not keep your last move. Open Saves and make a backup.',
+  changedElsewhere: 'This game was changed in another tab or window. This tab has stopped saving, so it cannot write over it.',
+  loadNewest: 'Load the newest',
+  rescue: 'This game could not be opened. Your other games and your backups are still here.',
+  rawTitle: 'The saved text of each game',
+};
+
 export const ROLE_WORD: Record<string, string> = { front: 'Front', back: 'Back', medic: 'Medic', scout: 'Scout', caster: 'Measurer' };
 
 /** Places on the island picture, in the picture's own 1280 by 720 pixels. */

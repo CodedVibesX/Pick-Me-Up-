@@ -358,7 +358,7 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
           ? 'Nobody named is fit to lead. Each has been bound into too often and has sheared. Spare hands will not go up alone.'
           : poolLeft(game).length > 0
             ? 'No named hero is left on the Plinth, and spare hands will not go up alone. Only a new named arrival can lead them.'
-            : 'Every named hero is dead, and nobody is left to call. Spare hands will not go up alone. This game cannot go on. Start a new one from the Hall.';
+            : 'Every named hero is dead, and nobody is left to call. Spare hands will not go up alone. This game cannot go on. Open Saves in the Hall to start a new one.';
 
   const cycle = (h: HeroState) => {
     setError('');
