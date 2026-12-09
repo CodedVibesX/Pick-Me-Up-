@@ -44,6 +44,12 @@ export function sampleLines(heroId: string): { moment: string; text: string }[] 
   return out;
 }
 
+/**
+ * A moment as its tag reads once a file is loaded. sampleLines stores every tag in small letters,
+ * so a moment with a capital in it, such as "to the Master", has to be matched the same way.
+ */
+const tagOf = (moment: Moment): string => moment.toLowerCase();
+
 export function hasVoice(heroId: string): boolean {
   return sampleLines(heroId).length > 0;
 }
@@ -53,7 +59,7 @@ export function hasVoice(heroId: string): boolean {
  * such as the hour after a death. A hero whose file has no line for the moment stays silent.
  */
 export function speakOnly(request: VoiceRequest): string | null {
-  const pool = sampleLines(request.heroId).filter((l) => l.moment === request.moment);
+  const pool = sampleLines(request.heroId).filter((l) => l.moment === tagOf(request.moment));
   if (pool.length === 0) return null;
   const line = pool[Math.abs(request.turn) % pool.length].text;
   return line.split('{dead}').join(request.dead ?? 'They');
@@ -62,7 +68,7 @@ export function speakOnly(request: VoiceRequest): string | null {
 /** The stand in voice: one line, in character, from that hero's own file. */
 export function speak(request: VoiceRequest, fallback: string): string {
   const all = sampleLines(request.heroId);
-  let pool = all.filter((l) => l.moment === request.moment);
+  let pool = all.filter((l) => l.moment === tagOf(request.moment));
   if (pool.length === 0) pool = all.filter((l) => l.moment === 'any');
   if (pool.length === 0) return fallback;
   const line = pool[Math.abs(request.turn) % pool.length].text;

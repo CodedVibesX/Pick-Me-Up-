@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/data/cast';
 import { ORIGINAL_TAGS } from '../src/data/roster';
-import { MOMENTS, sampleLines } from '../src/ports/voice';
+import { MOMENTS, sampleLines, speak, speakOnly } from '../src/ports/voice';
 import { buildVoiceInput, keepEntries, sections } from '../src/ports/voicePrompt';
 
 // A voice file is optional for a hero. These are rules every file that exists must keep, so they hold for
@@ -138,5 +138,49 @@ describe('a voice call', () => {
     expect(call).not.toContain('line 7\n');
     expect(call).toContain('line 8');
     expect(call).toContain('line 19');
+  });
+});
+
+describe('the stand in voice', () => {
+  it('says a line written for the moment asked, for every moment and every one of the 12', () => {
+    // Kill line: tagOf in speak and speakOnly, src/ports/voice.ts. A file's tags are read in small letters,
+    // so a moment with a capital in it, such as "to the Master", must be matched the same way.
+    let checked = 0;
+    for (const id of WRITTEN) {
+      const lines = sampleLines(id);
+      for (const moment of MOMENTS) {
+        const written = lines.filter((l) => l.moment === moment.toLowerCase()).map((l) => l.text.split('{dead}').join('They'));
+        if (written.length === 0) {
+          expect(speakOnly({ heroId: id, moment, turn: 0 }), id + ', ' + moment).toBeNull();
+          continue;
+        }
+        for (let turn = 0; turn < written.length; turn++) {
+          expect(written, id + ', ' + moment).toContain(speak({ heroId: id, moment, turn }, 'given'));
+          expect(written, id + ', ' + moment).toContain(speakOnly({ heroId: id, moment, turn }));
+          checked += 1;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+  });
+
+  it('answers the Master with the lines written for the Master', () => {
+    // Kill line: tagOf in speak, src/ports/voice.ts. Before it, these lines were never said and an everyday line came out.
+    for (const id of WRITTEN) {
+      const own = sampleLines(id).filter((l) => l.moment === 'to the master').map((l) => l.text);
+      expect(own.length, id).toBeGreaterThan(0);
+      const said = new Set(own.map((_, turn) => speak({ heroId: id, moment: 'to the Master', turn }, '')));
+      expect(said, id).toEqual(new Set(own));
+    }
+  });
+
+  it('falls back to an everyday line, and then to the words it was given', () => {
+    // Kill line: the two fallbacks in speak, src/ports/voice.ts.
+    expect(speak({ heroId: 'nobody at all', moment: 'any', turn: 0 }, 'given')).toBe('given');
+    expect(speakOnly({ heroId: 'nobody at all', moment: 'any', turn: 0 })).toBeNull();
+    const quiet = MOMENTS.find((m) => !sampleLines('tobin').some((l) => l.moment === m.toLowerCase()));
+    expect(quiet).toBeDefined();
+    const everyday = sampleLines('tobin').filter((l) => l.moment === 'any').map((l) => l.text);
+    expect(everyday).toContain(speak({ heroId: 'tobin', moment: quiet!, turn: 0 }, 'given'));
   });
 });
