@@ -258,13 +258,18 @@ export const FLOOR_WORDS = {
   firstPay: (grit: number, keys: number, xp: number) => `First clear: +${grit} Grit, +${keys} Keystones, +${xp} experience each.`,
   replayPay: (line: number) => `Replay! Fresh lessons for heroes at level ${line} or under, Master! No Grit, no Keystones.`,
   whoGoes: (n: number) => `Who goes to floor ${n}`,
+  /** Under the picker: how many go, and how many places stay empty, as a plain fact. */
+  going: (n: number, empty: number) => (empty > 0 ? `${n} going, ${empty} ${empty === 1 ? 'place' : 'places'} empty.` : `${n} going.`),
+  /** What those who came home, or saw it from the landing below, saw on a floor. */
+  sawHere: (what: string) => `Those who came home saw: ${what}.`,
   rowsNarrow: 'Tap a person to place them. Tap again to change rows, and once more to take them out. One in front on this floor, three behind. Empty places stay empty.',
 
   // The window on a climb.
   secondTask: 'Second task',
   chargeTitle: 'Elite Threat!',
-  chargeLink: 'It strikes next round. A Focus order on it is how the party strikes all together, and that breaks the blow.',
   chargeNoOrders: 'No orders left. It strikes next round.',
+  /** At a charge pause when a Focus order on the keeper is still in force. */
+  chargeAnswered: 'The party is already on it, Master!',
   focusIt: 'Focus on it',
   goOn: 'Go on',
   breakTitle: 'First task complete!',
@@ -288,6 +293,8 @@ export const FLOOR_WORDS = {
   doorNext: (n: number) => `floor ${n}`,
   doorNone: 'more floors soon!',
   exploreLater: 'ready in a later build',
+  /** The Daily Expedition door once floor 5 is cleared. It is not in this build, and no build is promised. */
+  dailyLater: 'ready in a later build',
 };
 
 /** Names joined as they are said: "Ana", "Ana and Bo", "Ana, Bo and Cy". */

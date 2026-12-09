@@ -84,8 +84,12 @@ export function living(state: GameState, id: string): HeroState | undefined {
 /** The flag that records the first real talk with a hero. */
 export const firstTalkFlag = (id: string) => 'chat.' + id + '.first';
 
-/** One round of the climb. A scouting party looks for two rounds and then comes home, if an order is left to call it. */
+/**
+ * One round of the climb. A scouting party looks for two rounds and then comes home, if an order is left to call it.
+ * At the break between two stages scouts have seen what they came for: they fall back, which costs no order.
+ */
 function advanceClimb(climb: ClimbState, order?: Order): ClimbState {
+  if (!order && climb.setup.scout && climb.pause === 'break') return stepClimb(climb, { type: 'fallBack' });
   if (!order && climb.setup.scout && climb.round >= 2 && climb.ordersLeft > 0) return stepClimb(climb, { type: 'retreat' });
   return stepClimb(climb, order);
 }
@@ -564,6 +568,12 @@ function stageSound(c: ClimbState): boolean {
   if (c.stage === 2 && !floorByNumber(c.setup.floor)?.second) return false;
   if (c.stageStart !== undefined && !(Number.isInteger(c.stageStart) && c.stageStart >= 0 && c.stageStart <= c.round)) return false;
   if (c.pause !== undefined && c.pause !== null && c.pause !== 'charge' && c.pause !== 'break') return false;
+  const floor = floorByNumber(c.setup.floor);
+  // A pause the floor cannot have: a break with no second stage, or a charge with no living keeper.
+  if (c.pause === 'break' && (!floor?.second || c.stage !== 2)) return false;
+  if (c.pause === 'charge' && !c.enemies.some((e) => !!e && e.alive && !!ENEMIES[String(e.key).split('_')[0]]?.charge)) return false;
+  // An enemy of the second stage in a climb that is still in its first.
+  if ((c.stage ?? 1) === 1 && c.enemies.some((e) => !!e && e.stage === 2)) return false;
   return true;
 }
 
@@ -616,8 +626,9 @@ export function loadGame(text: string): GameState | null {
       .filter((r): r is DayReport => r !== null)
       .slice(-UNREAD_CAP);
     const climb = climbFrom(data.climb, roster);
-    // The floor system: two lists of floor numbers, empty in a save from before it or when they hold anything else.
-    const floorList = (v: unknown): number[] => (Array.isArray(v) && v.every((n) => Number.isInteger(n)) ? (v as number[]) : []);
+    // The floor system: two lists of floor numbers, empty in a save from before it. One bad entry is dropped on its
+    // own, so the floors that did pay a bonus stay paid.
+    const floorList = (v: unknown): number[] => (Array.isArray(v) ? (v.filter((n) => Number.isInteger(n)) as number[]) : []);
     return {
       ...data,
       stagesKnown: floorList(data.stagesKnown),

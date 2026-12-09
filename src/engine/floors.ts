@@ -536,7 +536,7 @@ export const FLOORS: FloorDef[] = [
     number: 17, name: 'The Newel Stair', chapter: 5, beat: 'plain', rule: 'steep',
     mission: 'explore',
     sentence: 'Walk the stair and mark three weak points.',
-    roundsTarget: 9,
+    roundsTarget: 12,
     enemies: [{ kind: 'scree', count: 4 }, { kind: 'groaners', count: 2 }, { kind: 'sinkers', count: 1 }],
     maxRounds: 30,
     levelLine: 15,
@@ -583,7 +583,7 @@ export const FLOORS: FloorDef[] = [
     },
   },
   {
-    number: 20, name: 'The Great Vault', chapter: 5, beat: 'gate',
+    number: 20, name: 'The Barrel Vault', chapter: 5, beat: 'gate',
     mission: 'survive',
     sentence: 'Hold the vault for eight rounds.',
     roundsTarget: 8,

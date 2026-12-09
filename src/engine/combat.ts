@@ -106,6 +106,32 @@ export function canPause(floor: FloorDef): boolean {
   return !!floor.second || groups.some((g) => !!ENEMIES[g.kind]?.charge);
 }
 
+/** A round limit under this many rounds is told in the log, so no climb ends on a count nobody heard. */
+export const TOLD_LIMIT = 20;
+
+/**
+ * The count of stage rounds after which this stage ends by itself, when the party should hear it: the way out of
+ * an escape, or a round limit under TOLD_LIMIT. Null when neither applies. An escape that closes first wins.
+ */
+export function stageLimit(stage: StageDef): { rounds: number; escape: boolean } | null {
+  const way = stage.mission === 'escape' && (stage.roundsTarget ?? 0) > 0 ? stage.roundsTarget! : 0;
+  if (way > 0 && way <= stage.maxRounds) return { rounds: way, escape: true };
+  if (stage.maxRounds < TOLD_LIMIT) return { rounds: stage.maxRounds, escape: false };
+  return null;
+}
+
+/** The plain line that tells the party how long the stage gives them, said as the stage begins. */
+export function limitLine(limit: { rounds: number; escape: boolean }): string {
+  return limit.escape
+    ? `The way out stays open for ${limit.rounds} rounds.`
+    : `The party can stay ${limit.rounds} rounds here. Then it has to fall back.`;
+}
+
+/** The plain warning at the end of the round that leaves two rounds. */
+export function limitWarn(limit: { rounds: number; escape: boolean }): string {
+  return limit.escape ? 'Two rounds are left before the way out closes.' : 'Two rounds are left. Then the party has to fall back.';
+}
+
 /** Does a keeper's charge fall on this stage round? Never before the third. */
 function chargeRound(def: EnemyDef, sr: number): boolean {
   return !!def.charge && sr >= 3 && sr % def.charge.every === 0;
@@ -318,6 +344,8 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
 
   log(climb, { kind: 'scene', text: `The party climbs the Prop to floor ${floor.number}, ${floor.name}.` });
   log(climb, { kind: 'scene', text: `The task: ${floor.sentence}` });
+  const limit = stageLimit(floor);
+  if (limit) log(climb, { kind: 'scene', text: limitLine(limit) });
   if (scratch.known === 1) {
     log(climb, { kind: 'scene', text: `The Press waits here: ${pressList(floor.enemies)}.` });
   } else {
@@ -728,11 +756,12 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
   // A keeper's charge falls only on a round it was warned of. A warning never lies, and no charge lands unwarned.
   const charge = def.charge && chargeRound(def, sr) && num(c, `e${e}_warned`) === sr ? def.charge : null;
 
-  // A staggered shape loses this turn. A charge it was gathering breaks with it.
+  // A staggered shape loses this turn. A charge it was gathering comes to nothing with it. That is not the line of a
+  // Focus order: nobody struck it all together, so the log says only what happened.
   if (num(c, `e${e}_stag`) > 0) {
     c.scratch[`e${e}_stag`] = num(c, `e${e}_stag`) - 1;
     log(c, { kind: 'scene', actor: enemy.key, text: `${label} staggers and does nothing.` });
-    if (charge) log(c, { kind: 'scene', actor: enemy.key, text: charge.broken });
+    if (charge) log(c, { kind: 'scene', actor: enemy.key, text: 'The blow it gathered does not come.' });
     return r;
   }
 
@@ -881,6 +910,8 @@ function nextStage(c: ClimbState, floor: FloorDef, text: string): void {
   log(c, num(c, 'known2') === 1
     ? { kind: 'scene', text: `The Press waits here: ${pressList(second.enemies)}.` }
     : { kind: 'scene', text: 'Nobody has come home from past this point. Nobody knows what waits.' });
+  const limit = stageLimit(second);
+  if (limit) log(c, { kind: 'scene', text: limitLine(limit) });
   c.stage = 2;
   c.stageStart = c.round;
   c.pause = 'break';
@@ -989,6 +1020,20 @@ function announce(c: ClimbState): void {
     log(c, { kind: 'warn', actor: e.key, text: def.charge.warn });
     c.pause = 'charge';
   });
+  // A stage that ends by itself after a count of rounds says so once more, when two rounds are left. It never pauses.
+  const limit = stageLimit(stageOf(c));
+  if (limit && limit.rounds - stageRound(c) === 2) log(c, { kind: 'warn', text: limitWarn(limit) });
+}
+
+/**
+ * True at a charge pause when the blow will break anyway: a Focus order on the keeper that warned is still in force
+ * for the coming round. The screen asks this, so it never offers an order that is already given.
+ */
+export function chargeAnswered(c: ClimbState): boolean {
+  if (c.pause !== 'charge' || num(c, 'focusLeft') <= 0) return false;
+  const e = c.scratch.focusEnemy;
+  const enemy = c.enemies[e];
+  return !!enemy && enemy.alive && !!defOf(enemy).charge && num(c, `e${e}_warned`) === stageRound(c) + 1;
 }
 
 function playRound(c: ClimbState): void {

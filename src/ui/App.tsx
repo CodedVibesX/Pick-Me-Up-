@@ -427,7 +427,7 @@ function Game(props: GameProps) {
               {!game.flags.includes('seen.dining') && <b class="badge">New</b>}
             </button>
           )}
-          <span class="door">Daily Expedition {game.highestFloor >= 5 ? <em>ready in the next build</em> : <em>locked until floor 5</em>}</span>
+          <span class="door">Daily Expedition {game.highestFloor >= 5 ? <em>{FLOOR_WORDS.dailyLater}</em> : <em>locked until floor 5</em>}</span>
           <span class="door">Exploration <em>{game.highestFloor >= 10 ? FLOOR_WORDS.exploreLater : 'locked until floor 10'}</em></span>
           <span class="spacer" />
           <button class="door open saves-door" onClick={openSaves}>

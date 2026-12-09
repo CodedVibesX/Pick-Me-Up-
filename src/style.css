@@ -652,6 +652,17 @@ button.door.open em {
   gap: 10px;
 }
 
+/* The button in a panel head never breaks into two lines. A long title wraps instead. */
+.panel-head button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.panel-head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .warden-says {
   display: flex;
   align-items: center;

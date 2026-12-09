@@ -6,7 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  REPEAT_GRIT_SHARE, REPEAT_GROWS_BONDS, REPEAT_XP_ABOVE_LINE, applyClimb, canPause, concludeClimb, rollDeathCheck, skipClimb, stageRound, startClimb, stepClimb,
+  REPEAT_GRIT_SHARE, REPEAT_GROWS_BONDS, REPEAT_XP_ABOVE_LINE, TOLD_LIMIT, applyClimb, canPause, chargeAnswered, concludeClimb, limitLine, limitWarn, rollDeathCheck, skipClimb,
+  stageLimit, stageRound, startClimb, stepClimb,
 } from '../src/engine/combat';
 import { CHAPTERS, ENEMIES, FLOORS, MISSION_TYPES, RULE_LINES, floorByNumber, type EnemyDef, type FloorDef } from '../src/engine/floors';
 import { climbRefusal, loadGame, saveGame, step } from '../src/engine/game';
@@ -489,6 +490,62 @@ describe('rule 4: the keeper\'s charge', () => {
     c = stepClimb(c);
     expect(roundLines(c, 5).some((l) => l.text === KEEPER_LANDS)).toBe(true);
   });
+
+  it('is still eased by a guard on the front row, as every blow is', () => {
+    // Kill line: guarded() around the charge damage in enemyAct in src/engine/combat.ts.
+    add(testFloor(927, { enemies: [{ kind: 'tkeeper', count: 1 }] }));
+    const roster = fronts().map(big);
+    const c = steps(begin(927, roster, frontSlots), 2);
+    expect(c.pause).toBe('charge');
+    // A guard is in force for the front row, cutting each blow by half. The back row is not guarded.
+    c.scratch.guardLeft = 2;
+    c.scratch.guardCut = 0.5;
+    const after = stepClimb(c);
+    const r3 = roundLines(after, 3);
+    const lands = r3.findIndex((l) => l.text === KEEPER_LANDS);
+    expect(lands).toBeGreaterThanOrEqual(0);
+    const full = Math.max(1, Math.round(40 * 1 * 2 - 60));
+    const took = (id: string) => r3.slice(lands + 1).find((l) => l.kind === 'hurt' && l.actor === id)!.text;
+    expect(took('ana')).toBe(`Ana takes ${Math.max(1, Math.round(full * 0.5))}.`);
+    expect(took('bo')).toBe(`Bo takes ${Math.max(1, Math.round(full * 0.5))}.`);
+    expect(took('cy')).toBe(`Cy takes ${full}.`);
+  });
+
+  it('a keeper staggered on the round of its charge does nothing, and the log does not say it was struck all together', () => {
+    // Kill line: the line in the stagger branch of enemyAct in src/engine/combat.ts.
+    add(testFloor(928, { enemies: [{ kind: 'tkeeper', count: 1 }] }));
+    const c = steps(begin(928, fronts().map(big), frontSlots), 2);
+    expect(c.pause).toBe('charge');
+    c.scratch.e0_stag = 1;
+    const after = stepClimb(c);
+    const r3 = roundLines(after, 3);
+    expect(r3.some((l) => l.text === 'The keeper staggers and does nothing.' || l.text.endsWith('staggers and does nothing.'))).toBe(true);
+    expect(r3.some((l) => l.text === KEEPER_BROKEN)).toBe(false);
+    expect(r3.some((l) => l.text === KEEPER_LANDS)).toBe(false);
+    expect(r3.some((l) => l.text === 'The blow it gathered does not come.')).toBe(true);
+  });
+
+  it('knows when a Focus on the keeper still holds for the round of the blow', () => {
+    // Kill line: chargeAnswered in src/engine/combat.ts.
+    add(testFloor(929, { enemies: [{ kind: 'tkeeper', count: 1 }, { kind: 'tdummy', count: 1 }] }));
+    const plain = steps(begin(929, fronts().map(big), frontSlots), 2);
+    expect(plain.pause).toBe('charge');
+    expect(chargeAnswered(plain)).toBe(false);
+    const early = stepClimb(stepClimb(begin(929, fronts().map(big), frontSlots)), { type: 'focus', enemy: 'tkeeper_1' });
+    expect(early.pause).toBe('charge');
+    expect(chargeAnswered(early)).toBe(true);
+    // A Focus on another shape does not answer it.
+    const other = stepClimb(stepClimb(begin(929, fronts().map(big), frontSlots)), { type: 'focus', enemy: 'tdummy_1' });
+    expect(other.pause).toBe('charge');
+    expect(chargeAnswered(other)).toBe(false);
+    // A Focus given three rounds before has run out by the blow.
+    const old = stepClimb(stepClimb(begin(929, fronts().map(big), frontSlots), { type: 'focus', enemy: 'tkeeper_1' }));
+    expect(old.pause).toBe('charge');
+    expect(chargeAnswered(old)).toBe(true);
+    const ran: ClimbState = JSON.parse(JSON.stringify(old));
+    ran.scratch.focusLeft = 0;
+    expect(chargeAnswered(ran)).toBe(false);
+  });
 });
 
 // ----- rule 5: two stages -----------------------------------------------------------------
@@ -746,6 +803,25 @@ describe('rule 6: pauses', () => {
     expect(s2.climb!.done).toBe(true);
     expect(s2.climb!.retreated).toBe(true);
   });
+
+  it('a scout run at the break goes home at no cost: going on never turns into a paid retreat', () => {
+    // Kill line: the break check in advanceClimb in src/engine/game.ts.
+    add(twoStage(945, second));
+    const roster = [wall('ana'), wall('sky', 'scout')];
+    const s0 = step(hall(roster, 1, { highestFloor: 944 }), { type: 'enterClimb', setup: setupOf(945, ['ana', '', 'sky'], 'ana', { scout: true }) });
+    const s1 = step(step(s0, { type: 'climbRound' }), { type: 'climbRound' });
+    expect(s1.climb!.pause).toBe('break');
+    expect(s1.climb!.round).toBeGreaterThanOrEqual(2);
+    const orders = s1.climb!.ordersLeft;
+    const s2 = step(s1, { type: 'climbRound' });
+    expect(s2.climb!.done).toBe(true);
+    expect(s2.climb!.retreated).toBe(true);
+    expect(s2.climb!.ordersLeft).toBe(orders);
+    expect(s2.climb!.round).toBe(s1.climb!.round);
+    // An order the Master gives at the break is still the Master's.
+    const s3 = step(s1, { type: 'climbRound', order: { type: 'retreat' } });
+    expect(s3.climb!.ordersLeft).toBe(orders - 1);
+  });
 });
 
 // ----- rule 7: escape ---------------------------------------------------------------------
@@ -786,6 +862,88 @@ describe('rule 7: escape', () => {
     expect(c.cleared).toBe(false);
     expect(c.round).toBe(3);
     expect(c.log[c.log.length - 1].text).toBe('The way out closes. The floor is lost.');
+  });
+});
+
+// ----- a round limit is told ----------------------------------------------------------------
+
+describe('a stage that ends after a count of rounds says so', () => {
+  const keepWalls = (n: number, extra: Partial<FloorDef>) => testFloor(n, { enemies: [{ kind: 'tdummy', count: 2 }], ...extra });
+  const warnsOf = (c: ClimbState) => c.log.filter((l) => l.kind === 'warn' && /^Two rounds are left/.test(l.text));
+
+  it('a round limit under the told limit is said as the climb begins, and warned of once when two rounds are left', () => {
+    // Kill line: the limit line in startClimb, and the limit warning in announce, in src/engine/combat.ts.
+    add(keepWalls(960, { maxRounds: 7 }));
+    const c0 = begin(960);
+    expect(texts(c0)).toContain('The party can stay 7 rounds here. Then it has to fall back.');
+    let c = steps(c0, 4);
+    expect(warnsOf(c)).toHaveLength(0);
+    c = stepClimb(c);
+    expect(warnsOf(c).map((l) => [l.round, l.text])).toEqual([[5, 'Two rounds are left. Then the party has to fall back.']]);
+    // A warning never pauses.
+    expect(c.pause ?? null).toBeNull();
+    c = steps(c, 2);
+    expect(c.done).toBe(true);
+    expect(c.log[c.log.length - 1].text).toBe('The Press does not tire. The party has to fall back.');
+    expect(warnsOf(c)).toHaveLength(1);
+  });
+
+  it('an escape says how long the way stays open, and warns when two rounds are left', () => {
+    // Kill line: the escape branch of stageLimit in src/engine/combat.ts.
+    add(keepWalls(961, { mission: 'escape', sentence: 'Get through before the way closes.', roundsTarget: 4, maxRounds: 30, enemies: [{ kind: 'tdummy', count: 4 }] }));
+    const c0 = begin(961);
+    expect(texts(c0)).toContain('The way out stays open for 4 rounds.');
+    let c = stepClimb(c0);
+    expect(warnsOf(c)).toHaveLength(0);
+    c = stepClimb(c);
+    expect(warnsOf(c).map((l) => [l.round, l.text])).toEqual([[2, 'Two rounds are left before the way out closes.']]);
+    c = steps(c, 2);
+    expect(c.log[c.log.length - 1].text).toBe('The way out closes. The floor is lost.');
+    expect(warnsOf(c)).toHaveLength(1);
+  });
+
+  it('a floor whose limit is the told limit or more, and no escape, says nothing of rounds', () => {
+    add(keepWalls(962, { maxRounds: TOLD_LIMIT }), keepWalls(963, { maxRounds: 30 }));
+    for (const n of [962, 963]) {
+      const c = steps(begin(n), TOLD_LIMIT - 1);
+      expect(texts(c).some((t) => /rounds here|stays open|Two rounds are left/.test(t)), `floor ${n}`).toBe(false);
+    }
+  });
+
+  it('the second stage says its own limit at the break, and counts it in stage rounds', () => {
+    // Kill line: the limit line in nextStage in src/engine/combat.ts.
+    add(twoStage(964, { mission: 'subjugate', sentence: 'Clear what waits.', roundsTarget: null, enemies: [{ kind: 'tdummy', count: 1 }], maxRounds: 5 }));
+    let c = steps(begin(964), 2);
+    expect(c.pause).toBe('break');
+    const at = roundLines(c, 2).map((l) => l.text);
+    expect(at).toContain('The party can stay 5 rounds here. Then it has to fall back.');
+    // The first stage, with no limit under the told one, said nothing of rounds.
+    expect(roundLines(c, 0).some((l) => /rounds here/.test(l.text))).toBe(false);
+    c = steps(c, 3);
+    expect(warnsOf(c).map((l) => l.round)).toEqual([5]);
+  });
+
+  it('every real floor that ends by a count of rounds says it, in either stage', () => {
+    // Looked up by what each stage holds, never by its number.
+    for (const f of FLOORS.filter((x) => x.number < 900)) {
+      for (const st of [f, ...(f.second ? [f.second] : [])]) {
+        const limit = stageLimit(st);
+        const ends = (st.mission === 'escape' && (st.roundsTarget ?? 0) > 0) || st.maxRounds < TOLD_LIMIT;
+        expect(!!limit, `floor ${f.number}`).toBe(ends);
+        if (limit) {
+          expect(limitLine(limit)).toMatch(/\d+ rounds/);
+          expect(limitWarn(limit)).toMatch(/^Two rounds are left/);
+        }
+      }
+    }
+    // The first stage line is in the log of a real climb on such a floor.
+    const timed = FLOORS.find((f) => f.number < 900 && stageLimit(f) !== null);
+    if (timed) {
+      const roster = [wall('ana'), wall('bo'), wall('cy', 'back')];
+      const slots = timed.rule === 'narrow' ? ['ana', '', 'bo', 'cy', ''] : ['ana', 'bo', 'cy', '', ''];
+      const c = startClimb(hall(roster, 1, { highestFloor: timed.number - 1 }), setupOf(timed.number, slots, 'ana'));
+      expect(texts(c)).toContain(limitLine(stageLimit(timed)!));
+    }
   });
 });
 
@@ -1014,6 +1172,44 @@ describe('rule 12: saves', () => {
     data.climb.stage = 2;
     data.climb.stageStart = 0;
     expect(loadGame(JSON.stringify(data))!.climb).not.toBeNull();
+  });
+
+  it('drops a saved climb with a pause or an enemy its floor and stage cannot have', () => {
+    // Kill line: the pause and stage two checks of stageSound in src/engine/game.ts.
+    const s = step(hall(walls(), 1), { type: 'enterClimb', setup: setupOf(1, wallSlots, 'ana') });
+    const withClimb = (state: GameState, change: (c: Record<string, any>) => void) => {
+      const data = JSON.parse(saveGame(state));
+      change(data.climb);
+      return loadGame(JSON.stringify(data))!;
+    };
+    // A break on a floor with one stage, and a charge with no keeper.
+    expect(withClimb(s, (c) => (c.pause = 'break')).climb).toBeNull();
+    expect(withClimb(s, (c) => (c.pause = 'charge')).climb).toBeNull();
+    // An enemy of the second stage in a climb still in its first.
+    expect(withClimb(s, (c) => (c.enemies[0].stage = 2)).climb).toBeNull();
+    // A charge pause with a living keeper, and a break in the second stage of a boss floor, are kept.
+    add(testFloor(993, { enemies: [{ kind: 'tkeeper', count: 1 }] }), twoStage(994, second));
+    const k = step(hall(walls(), 1, { highestFloor: 992 }), { type: 'enterClimb', setup: setupOf(993, wallSlots, 'ana') });
+    expect(withClimb(k, (c) => (c.pause = 'charge')).climb).not.toBeNull();
+    expect(withClimb(k, (c) => { c.pause = 'charge'; c.enemies[0].alive = false; }).climb).toBeNull();
+    const b = step(step(hall(walls(), 1, { highestFloor: 993 }), { type: 'enterClimb', setup: setupOf(994, wallSlots, 'ana') }), { type: 'climbSkip' });
+    expect(b.climb!.pause).toBe('break');
+    expect(withClimb(b, () => {}).climb).not.toBeNull();
+    // A forged break in the first stage of a boss floor is not kept, so fall back cannot be had for free.
+    expect(withClimb(b, (c) => { c.stage = 1; c.stageStart = 0; for (const e of c.enemies) delete e.stage; }).climb).toBeNull();
+  });
+
+  it('keeps the whole numbers of a floor list and drops only what is not one', () => {
+    // Kill line: floorList in loadGame in src/engine/game.ts.
+    const data = JSON.parse(saveGame(hall(walls(), 1)));
+    data.cleanPaid = [7, 'x', 9.5, 11];
+    data.stagesKnown = [10, null, 15];
+    const g = loadGame(JSON.stringify(data))!;
+    expect(g.cleanPaid).toEqual([7, 11]);
+    expect(g.stagesKnown).toEqual([10, 15]);
+    expect(readSave(JSON.stringify(data)).ok).toBe(true);
+    data.cleanPaid = 'all';
+    expect(loadGame(JSON.stringify(data))!.cleanPaid).toEqual([]);
   });
 
   it('a save made before this build, with a climb under way on floor 5, loads and finishes as it would have', () => {

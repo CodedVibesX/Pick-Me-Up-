@@ -298,7 +298,20 @@ describe('the floor lists in the field table', () => {
 
   it('repairs either list when a save holds something else, and keeps a sound one', () => {
     // Kill line: the check for whole numbers in floorList in loadGame in src/engine/game.ts.
-    for (const bad of [null, 'ten', 7, [1, 'two'], [1.5], {}]) {
+    // Anything that is not a list loads as an empty list. A list keeps its whole numbers and drops the rest,
+    // so one bad entry never lets a paid bonus pay again.
+    for (const [bad, left] of [[[1, 'two'], [1]], [[1.5], []], [[3, null, 4], [3, 4]]] as [unknown, number[]][]) {
+      const r = readSave(changed((d) => {
+        d.stagesKnown = bad;
+        d.cleanPaid = bad;
+      }));
+      expect(r.ok).toBe(true);
+      if (r.ok) {
+        expect(r.game.stagesKnown).toEqual(left);
+        expect(r.game.cleanPaid).toEqual(left);
+      }
+    }
+    for (const bad of [null, 'ten', 7, {}]) {
       const r = readSave(changed((d) => {
         d.stagesKnown = bad;
         d.cleanPaid = bad;

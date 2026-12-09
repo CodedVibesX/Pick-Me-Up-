@@ -105,7 +105,7 @@ describe('rule 14: the window on a climb', () => {
     expect(saved().climb!.pause).toBe('charge');
   });
 
-  it('at a charge pause shows the warning, the orders left, the plain link to Focus, and a button to go on', async () => {
+  it('at a charge pause shows the warning, the orders left, and a button to go on, and the app names no answer', async () => {
     // Kill line: the charge box in ScryingWindow in src/ui/Climb.tsx.
     const el = await open(entered(testFloor(951)));
     await press(el, 'button', 'Skip');
@@ -113,8 +113,13 @@ describe('rule 14: the window on a climb', () => {
     expect(box).toBeDefined();
     expect(box.querySelector('.log-warn')!.textContent).toBe(KEEPER_WARN);
     expect(box.textContent).toContain('Orders left: 3');
-    expect(box.textContent).toContain(FLOOR_WORDS.chargeLink);
-    expect(FLOOR_WORDS.chargeLink).toContain('Focus');
+    // The app gives no advice on what answers the blow. Only the climbers' own warning says it, and the order row
+    // offers the order. No sentence in the box names Focus: only the button does.
+    const sentencesInBox = [...box.querySelectorAll('p')].map((p) => p.textContent ?? '');
+    for (const t of sentencesInBox) expect(t, t).not.toMatch(/focus/i);
+    // Late note 21: while an order is left, Focus on it is the bright button and going on is plain.
+    expect(find(box, 'button', FLOOR_WORDS.focusIt)!.classList.contains('primary')).toBe(true);
+    expect(find(box, 'button', FLOOR_WORDS.goOn)!.classList.contains('primary')).toBe(false);
     // The usual Next round is not there: the box holds the way on.
     expect(find(el, 'button', 'Next round')).toBeUndefined();
     await press(el, '.charge-pause button', FLOOR_WORDS.goOn);
@@ -144,6 +149,30 @@ describe('rule 14: the window on a climb', () => {
     expect(box.textContent).toContain(FLOOR_WORDS.chargeNoOrders);
     expect(find(box, 'button', FLOOR_WORDS.focusIt)).toBeUndefined();
     expect(find(box, 'button', FLOOR_WORDS.goOn)).toBeDefined();
+    expect(find(box, 'button', FLOOR_WORDS.goOn)!.classList.contains('primary')).toBe(true);
+  });
+
+  it('when a Focus on the keeper is still in force, the charge pause says the party is on it and offers no Focus', async () => {
+    // Kill line: answered in ScryingWindow in src/ui/Climb.tsx, and chargeAnswered in src/engine/combat.ts.
+    FLOORS.push(testFloor(959));
+    const state = hall(party(), 1, { highestFloor: 958 });
+    let c = startClimb(state, setupOf(959, slots, 'ana'));
+    c = stepClimb(c);
+    // A Focus on the keeper in stage round 2 still holds in round 3, the round of the blow.
+    c = stepClimb(c, { type: 'focus', enemy: c.enemies[0].key });
+    expect(c.pause).toBe('charge');
+    const el = await open({ ...state, climb: c });
+    const box = find(el, '.charge-pause')!;
+    expect(box.textContent).toContain(FLOOR_WORDS.chargeAnswered);
+    expect(find(box, 'button', FLOOR_WORDS.focusIt)).toBeUndefined();
+    expect(box.textContent).not.toContain(FLOOR_WORDS.chargeNoOrders);
+    await press(el, '.charge-pause button', FLOOR_WORDS.goOn);
+    const after = saved().climb!;
+    expect(after.ordersLeft).toBe(2);
+    expect(after.log.some((l) => l.text === KEEPER_BROKEN)).toBe(true);
+    // With no order left and the Focus in force, it still does not say the blow will land.
+    const none = await open({ ...state, climb: { ...c, ordersLeft: 0 } });
+    expect(find(none, '.charge-pause')!.textContent).not.toContain(FLOOR_WORDS.chargeNoOrders);
   });
 
   it('at a break Auto turns off and no round plays until the Master presses', async () => {
@@ -176,6 +205,8 @@ describe('rule 14: the window on a climb', () => {
       `Bo stands, ${c.heroes[1].hp} of ${c.heroes[1].maxHp}.`,
       'Cy is down.',
     ]);
+    // Each stand line keeps the look of a stage line in the log.
+    expect([...box.querySelectorAll('.stand-list li')].every((li) => li.classList.contains('log-stage'))).toBe(true);
     expect(box.textContent).toContain(FLOOR_WORDS.breakLine);
     expect(box.textContent).toContain('The second task: ' + SECOND_TASK);
     expect(box.textContent).toContain('Nobody has come home from past this point. Nobody knows what waits.');
@@ -198,6 +229,51 @@ describe('rule 14: the window on a climb', () => {
     await press(el, 'button', 'See the result');
     expect(find(el, 'h2.system')!.textContent).toBe('Returned early!');
     expect(el.textContent).toContain(FLOOR_WORDS.firstDone);
+  });
+
+  it('at a break shows how long the second task gives, when it ends by a count of rounds', async () => {
+    // Kill line: taskLines in ScryingWindow in src/ui/Climb.tsx.
+    const floor = twoStage(948);
+    floor.second = { ...floor.second!, maxRounds: 6 };
+    const el = await open(entered(floor));
+    await press(el, 'button', 'Skip');
+    const box = find(el, '.break-pause')!;
+    expect(box.textContent).toContain('The second task: ' + SECOND_TASK);
+    expect(box.textContent).toContain('The party can stay 6 rounds here. Then it has to fall back.');
+  });
+
+  it('on a scout run the break offers only to fall back, and that costs no order', async () => {
+    // Kill line: the scout check on the go on button in the break box in src/ui/Climb.tsx.
+    FLOORS.push(twoStage(946));
+    const roster = [wall('ana'), wall('sky', 'scout')];
+    let s = step(hall(roster, 1, { highestFloor: 945 }), { type: 'enterClimb', setup: setupOf(946, ['ana', '', 'sky'], 'ana', { scout: true }) });
+    s = step(step(s, { type: 'climbRound' }), { type: 'climbRound' });
+    expect(s.climb!.pause).toBe('break');
+    const el = await open(s);
+    const box = find(el, '.break-pause')!;
+    expect(find(box, 'button', FLOOR_WORDS.goSecond)).toBeUndefined();
+    await press(el, '.break-pause button', FLOOR_WORDS.fallBack);
+    expect(saved().climb!.done).toBe(true);
+    expect(saved().climb!.ordersLeft).toBe(3);
+  });
+
+  it('in the second stage the Focus picker names the Press only once that stage is known, whatever is known of the first', async () => {
+    // Kill line: known in ScryingWindow in src/ui/Climb.tsx.
+    const floor = twoStage(947);
+    FLOORS.push(floor);
+    const base = hall(party(), 1, { highestFloor: 946, floorsKnown: [947] });
+    const atBreak = step(step(base, { type: 'enterClimb', setup: setupOf(947, slots, 'ana') }), { type: 'climbSkip' });
+    expect(atBreak.climb!.pause).toBe('break');
+    const inTwo = step(atBreak, { type: 'climbRound' });
+    expect(inTwo.climb!.stage).toBe(2);
+    const picked = async (g: GameState) => {
+      const el = await open(g);
+      await press(el, 'button', 'Show all').catch(() => undefined);
+      await press(el, 'button', 'Focus');
+      return [...el.querySelectorAll('.orders .row button.small')].map((b) => b.textContent).filter((n) => n !== 'Cancel');
+    };
+    expect(await picked(inTwo)).toEqual(['Shape 1']);
+    expect(await picked({ ...inTwo, stagesKnown: [947] })).toEqual(['the Dummy']);
   });
 
   it('Go on at a break plays the second task, and the window says it is the second task', async () => {
@@ -385,6 +461,93 @@ describe('rule 13: the gate and its list of floors', () => {
     expect(c.textContent.includes(FLOOR_WORDS.elite)).toBe(keeper);
   });
 
+  it('a gate with one stage carries no Boss Floor tag: the tag goes only on a floor with a second stage', async () => {
+    // Kill line: floor.second in FloorTags in src/ui/Climb.tsx. Late note 17.
+    const gates = FLOORS.filter((f) => f.number < 900 && f.beat === 'gate' && !f.second);
+    expect(gates.length).toBeGreaterThan(0);
+    for (const f of gates) {
+      const el = await open(gameAt(f.number - 1));
+      await press(el, '.doors button', 'Rift Gate');
+      expect(card(el, f.number)!.querySelector('.floor-tag.boss'), `floor ${f.number}`).toBeNull();
+      expect(card(el, f.number)!.textContent).not.toContain(FLOOR_WORDS.bossLine);
+    }
+    // And in the list of cleared floors, too.
+    const top = Math.max(...gates.map((f) => f.number));
+    const el = await open(gameAt(top + 1));
+    await press(el, '.doors button', 'Rift Gate');
+    for (const f of gates) expect(find(el, `button.floor-row[data-floor="${f.number}"]`)!.querySelector('.floor-tag.boss'), `floor ${f.number}`).toBeNull();
+  });
+
+  it('the card of a floor nobody came home from names none of what waits there, and a known one says what was seen', async () => {
+    // Kill line: the known line in FloorCard in src/ui/Climb.tsx. Late note 20.
+    for (const f of FLOORS.filter((x) => x.number < 900 && x.number > 1)) {
+      const el = await open(gameAt(f.number - 1));
+      await press(el, '.doors button', 'Rift Gate');
+      const text = card(el, f.number)!.textContent!;
+      for (const g of [...f.enemies, ...(f.second?.enemies ?? [])]) {
+        const d = ENEMIES[g.kind];
+        for (const word of [d.singular, d.plural]) expect(text, `floor ${f.number}: ${word}`).not.toMatch(new RegExp(`\\b${word}\\b`));
+      }
+    }
+    const f = FLOORS.find((x) => x.number > 1 && x.number < 900)!;
+    const el = await open(gameAt(f.number - 1, { floorsKnown: [f.number] }));
+    await press(el, '.doors button', 'Rift Gate');
+    const words = f.enemies.map((g) => (g.count > 1 ? `${g.count} ${ENEMIES[g.kind].plural}` : `the ${ENEMIES[g.kind].singular}`)).join(', ');
+    expect(card(el, f.number)!.textContent).toContain(FLOOR_WORDS.sawHere(words));
+    expect(card(el, f.number)!.textContent).not.toContain('Someone came back from here');
+  });
+
+  it('never shows a total number of floors: not in a chapter heading, not on a card, not on the Hall door', async () => {
+    // Kill line: FLOOR_WORDS.chapter and FLOOR_WORDS.doorNext in src/ui/content.ts, and their use in Climb.tsx and App.tsx.
+    const top = lastFloor();
+    for (const highest of [CHAPTERS[2].first, top - 1]) {
+      const el = await open(gameAt(highest, { floorsKnown: [highest] }));
+      const door = find(el, '.doors button', 'Rift Gate')!.textContent!;
+      expect(door).not.toMatch(/\bof\b|\//);
+      if (highest + 1 !== top) expect(door).not.toContain(String(top));
+      await press(el, '.doors button', 'Rift Gate');
+      const heads = [...el.querySelectorAll('.chapter-name, .floor-card-chapter')].map((h) => h.textContent ?? '').filter((t) => t);
+      expect(heads.length).toBeGreaterThan(0);
+      for (const t of heads) expect(t, t).toMatch(/^Chapter \d+: [^\d]+$/);
+      expect(el.textContent).not.toMatch(new RegExp(`\\b(of|out of) ${top}\\b|${top} floors|\\bfloors? \\d+ of \\d+`));
+    }
+  });
+
+  it('never prints the test of a hidden goal on the gate', async () => {
+    // Kill line: the card in FloorCard in src/ui/Climb.tsx must not read floor.hidden.test.
+    for (const f of FLOORS.filter((x) => x.number < 900)) {
+      const el = await open(gameAt(f.number - 1, { floorsKnown: [f.number], stagesKnown: [f.number], cleanPaid: [f.number] }));
+      await press(el, '.doors button', 'Rift Gate');
+      expect(el.textContent, `floor ${f.number}`).not.toContain(f.hidden.test);
+    }
+  });
+
+  it('under the picker says how many go and how many places stay empty, as a plain fact', async () => {
+    // Kill line: FLOOR_WORDS.going and places in Gate in src/ui/Climb.tsx.
+    expect(FLOOR_WORDS.going(3, 2)).toBe('3 going, 2 places empty.');
+    expect(FLOOR_WORDS.going(4, 1)).toBe('4 going, 1 place empty.');
+    expect(FLOOR_WORDS.going(5, 0)).toBe('5 going.');
+    let el = await open(gameAt(1));
+    await press(el, '.doors button', 'Rift Gate');
+    for (const name of ['Ana', 'Cy', 'Dee']) await press(el, '.pickable-roster .tile', name);
+    expect(el.textContent).toContain('3 going, 2 places empty.');
+    // On a narrow floor the most is four.
+    const narrow = FLOORS.find((f) => f.number < 900 && f.rule === 'narrow')!;
+    el = await open(gameAt(narrow.number - 1));
+    await press(el, '.doors button', 'Rift Gate');
+    for (const name of ['Ana', 'Cy', 'Dee']) await press(el, '.pickable-roster .tile', name);
+    expect(el.textContent).toContain('3 going, 1 place empty.');
+    for (const name of ['Eli']) await press(el, '.pickable-roster .tile', name);
+    expect(el.textContent).toContain('4 going.');
+  });
+
+  it('keeps the button of a panel head on one line, and lets the title wrap', () => {
+    // Kill line: the .panel-head button rule in src/style.css. Late note 19.
+    const css = readFileSync('src/style.css', 'utf8');
+    expect(css).toMatch(/\.panel-head button\s*\{[^}]*white-space: nowrap;/);
+    expect(css).toMatch(/\.panel-head button\s*\{[^}]*flex-shrink: 0;/);
+  });
+
   it('a landing carries its tag', async () => {
     const landing = FLOORS.find((f) => f.number < 900 && f.beat === 'landing')!;
     const el = await open(gameAt(landing.number - 1));
@@ -558,6 +721,16 @@ describe('the Hall doors', () => {
     el = await open(gameAt(10));
     expect(find(el, '.doors .door', 'Exploration')!.textContent).toContain(FLOOR_WORDS.exploreLater);
     expect(find(el, '.doors .door', 'Exploration')!.textContent).not.toContain('locked');
+  });
+
+  it('the Daily Expedition door promises no next build once floor 5 is cleared', async () => {
+    // Kill line: the Daily Expedition door in the Hall footer in src/ui/App.tsx. Late note 22.
+    let el = await open(gameAt(4));
+    expect(find(el, '.doors .door', 'Daily Expedition')!.textContent).toContain('locked until floor 5');
+    el = await open(gameAt(5));
+    const door = find(el, '.doors .door', 'Daily Expedition')!.textContent!;
+    expect(door).toContain(FLOOR_WORDS.dailyLater);
+    expect(door).not.toContain('next build');
   });
 });
 

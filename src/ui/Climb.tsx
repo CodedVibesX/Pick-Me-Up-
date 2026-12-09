@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isFit, mainRefusal, refusalReason } from '../engine/bonds';
+import { chargeAnswered } from '../engine/combat';
 import { climbRefusal, climberBunks } from '../engine/game';
 import { poolLeft } from '../engine/summon';
 import { CHAPTERS, ENEMIES, FLOORS, RULE_LINES, floorByNumber, type FloorDef } from '../engine/floors';
@@ -211,7 +212,10 @@ function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: Clim
   const roundLog = pause === 'break' ? climb.log.filter((l) => l.round === climb.round) : [];
   const standLines = roundLog.filter((l) => l.kind === 'stage' && !!l.actor);
   const taskAt = roundLog.findIndex((l) => l.kind === 'stage' && !l.actor);
-  const taskLines = taskAt < 0 ? [] : roundLog.slice(taskAt, taskAt + 2);
+  // The second task, what waits, and how long the stage gives, when the log said it.
+  const taskLines = taskAt < 0 ? [] : roundLog.slice(taskAt);
+  // A Focus order on the keeper still in force breaks the blow already. Then nothing more is offered.
+  const answered = chargeAnswered(climb);
   const standing = climb.heroes.filter((h) => !h.downed);
   const canOrder = !climb.done && climb.ordersLeft > 0 && caughtUp;
   const targetLabel = (key: string) => {
@@ -294,13 +298,16 @@ function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: Clim
             <p class="system">{FLOOR_WORDS.chargeTitle}</p>
             {warning && <p class="log-warn">{warning.text}</p>}
             <p class="system">Orders left: {climb.ordersLeft}</p>
-            <p class="plain">{FLOOR_WORDS.chargeLink}</p>
-            {climb.ordersLeft === 0 && <p class="plain">{FLOOR_WORDS.chargeNoOrders}</p>}
+            {answered && <p class="system">{FLOOR_WORDS.chargeAnswered}</p>}
+            {!answered && climb.ordersLeft === 0 && <p class="plain">{FLOOR_WORDS.chargeNoOrders}</p>}
             <div class="row">
-              {keeper && climb.ordersLeft > 0 && !order && (
-                <button onClick={() => playRound({ type: 'focus', enemy: keeper.key })}>{FLOOR_WORDS.focusIt}</button>
+              {keeper && !answered && climb.ordersLeft > 0 && !order && (
+                <button class="primary" onClick={() => playRound({ type: 'focus', enemy: keeper.key })}>
+                  {FLOOR_WORDS.focusIt}
+                </button>
               )}
-              <button class="primary" onClick={() => playRound()}>
+              {/* While the Focus on it button is there, it is the bright one, and going on is plain. */}
+              <button class={keeper && !answered && climb.ordersLeft > 0 && !order ? undefined : 'primary'} onClick={() => playRound()}>
                 {order ? 'Send the order' : FLOOR_WORDS.goOn}
               </button>
             </div>
@@ -323,9 +330,12 @@ function ScryingWindow({ game, climb, dispatch }: { game: GameState; climb: Clim
               </p>
             ))}
             <div class="row">
-              <button class="primary" onClick={() => playRound()}>
-                {order ? 'Send the order' : FLOOR_WORDS.goSecond}
-              </button>
+              {/* A scout run has seen what it came for. Its only way on is home. */}
+              {!climb.setup.scout && (
+                <button class="primary" onClick={() => playRound()}>
+                  {order ? 'Send the order' : FLOOR_WORDS.goSecond}
+                </button>
+              )}
               <button class="fall-back" onClick={() => playRound({ type: 'fallBack' })}>
                 {FLOOR_WORDS.fallBack}
               </button>
@@ -449,7 +459,7 @@ function FloorCard({ game, floor, next, chosen, onChoose }: { game: GameState; f
         {floor.mission[0].toUpperCase() + floor.mission.slice(1)}. {floor.sentence}
       </p>
       {floor.second && <p class="system">{secondKnown ? FLOOR_WORDS.secondKnown(floor.second.sentence) : FLOOR_WORDS.secondUnknown}</p>}
-      <p class="plain">{known ? 'Someone came back from here. They saw: ' + enemyWords(floor.enemies) + '.' : 'Nobody has come back from this floor. What is in there is not known.'}</p>
+      <p class="plain">{known ? FLOOR_WORDS.sawHere(enemyWords(floor.enemies)) : 'Nobody has come back from this floor. What is in there is not known.'}</p>
       {floor.second && secondKnown && <p class="plain">{FLOOR_WORDS.secondSaw(enemyWords(floor.second.enemies))}</p>}
       {elite && <p class="system">{FLOOR_WORDS.eliteLine}</p>}
       <p class="system floor-condition">{condition}</p>
@@ -565,6 +575,8 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
   const trainees = game.roster.filter((h) => h.named && !h.climber && h.fracture < 5);
   const bunks = climberBunks(game);
   const party = fit.filter((h) => rows[h.id]);
+  // The places a party has on this floor: the front row's room and three behind.
+  const places = frontRoom(floor) + 3;
   const fronts = party.filter((h) => rows[h.id] === 'front');
   const backs = party.filter((h) => rows[h.id] === 'back');
   const leaderId = party.some((h) => h.id === leader && h.named) ? leader : (party.find((h) => h.named)?.id ?? '');
@@ -729,7 +741,7 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
         {scout && <p class="muted">A scout run looks for two rounds and then comes home by itself. Calling them home uses one order, so keep one.</p>}
         {error && <p class="plain death-line">{error}</p>}
         <div class="row">
-          <span class="muted">{party.length === 0 ? 'Nobody is going yet.' : !leaderId ? 'A party needs a named leader.' : party.length + ' going. You will have 3 orders.'}</span>
+          <span class="muted">{party.length === 0 ? 'Nobody is going yet.' : !leaderId ? 'A party needs a named leader.' : FLOOR_WORDS.going(party.length, Math.max(0, places - party.length)) + ' You will have 3 orders.'}</span>
           <span class="spacer" />
           <button class="primary" disabled={party.length === 0 || !leaderId} onClick={enter}>
             Send them through

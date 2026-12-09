@@ -54,9 +54,16 @@ const BOSS_LINE = { clear: [0.75, 1] as Band, deaths: [0.1, 0.5] as Band };
 const ROWS: Row[] = [
   { floor: 1, party: 'five', level: 'natural', climbs: 500, clear: [0.8, 0.95], deaths: [0.15, 0.5] },
   { floor: 1, party: 'three', level: 1, climbs: 300, clear: [0, 1], deaths: [0.35, 99] },
+  // The band the coordinator asked for a party of three on floor 1. Floor 1 cannot meet it while the party of five
+  // stays in its own band: with the kinds of floor 1, three clear 30 to 60 percent only where five clear all but
+  // never lose anyone (4 Drips: five 100 percent and 0.01 deaths, three 40 to 47 percent and 0.8 deaths). Five
+  // keeps its band, as the contract asks, and this row stays in sight as a miss.
+  { floor: 1, party: 'three', level: 1, climbs: 300, clear: [0.3, 0.6], deaths: [0.5, 1.0], miss: ['clear', 'deaths'] },
   { floor: 2, party: 'five', level: 'natural', climbs: 600, ...PLAIN, miss: ['clear'] },
   { floor: 3, party: 'five', level: 'natural', climbs: 300, ...GATE },
   { floor: 4, party: 'five', level: 'natural', climbs: 300, ...OPENING },
+  // Floor 5 sits at the top of its clear band on these seeds, and near the top on others (93.2 on 600 seeds from
+  // 5001). Every change of its numbers that lowers the clear rate pushes the deaths over 0.7, so it is left here.
   { floor: 5, party: 'five', level: 'natural', climbs: 300, ...PLAIN },
   { floor: 5, party: 'five', level: 'line', climbs: 300, clear: [0, 1], deaths: [0.05, 99] },
   { floor: 6, party: 'five', level: 'natural', climbs: 300, ...GATE },
@@ -115,6 +122,9 @@ describe('the keeper\'s charge, by probe', () => {
       expect(p.worstCharge).toBeLessThan(0.6);
     });
 
+    // On floor 20 the margin holds on these seeds only: on 600 seeds from 5001 a Focus at each warning lowers the
+    // deaths from 0.38 to 0.34. A Focus pulls the whole party onto the keeper, so it gains little where the keeper
+    // is not what kills. That is known and accepted, and this test does not prove it holds on other seeds.
     it(`floor ${floor}: a Focus on the keeper at every charge warning lowers the deaths by a clear margin`, () => {
       const level = naturalLevel(floor);
       const none = probe({ floor, level, climbs: 300 });

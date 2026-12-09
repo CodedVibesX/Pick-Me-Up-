@@ -143,7 +143,7 @@ describe('a climb on the screen', () => {
   it('names what waits on a floor in the climbers\' own words, once someone has come back', async () => {
     const el = await open({ ...settled(), highestFloor: 3, floorsKnown: [1, 2, 3, 4] });
     await press(el, '.door.open');
-    expect(el.textContent).toContain('They saw: 6 Drips, 2 Keel crabs.');
+    expect(el.textContent).toContain('Those who came home saw: 6 Drips, 2 Keel crabs.');
     expect(el.textContent).not.toContain('keelCrabs');
   });
 
