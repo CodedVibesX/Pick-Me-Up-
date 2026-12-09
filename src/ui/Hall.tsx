@@ -30,7 +30,9 @@ function layoutFigures(roster: HeroState[]): Figure[] {
     .sort((a, b) => a.y - b.y);
 }
 
+/** A named hero's star pips. A star under 3 is a spare hand or an old record, and draws nothing. */
 export function Stars({ star, birth }: { star: number; birth?: number }) {
+  if (!(star >= 3)) return null;
   return (
     <span class="stars" aria-label={star + ' star'}>
       {Array.from({ length: star }, (_, i) => (

@@ -28,7 +28,7 @@ type Row = Record<string, unknown>;
 /** A good manifest entry; extra keys override it. */
 function entry(id: string, extra: Row = {}): Row {
   return {
-    id, name: `${id[0].toUpperCase()}${id.slice(1)} Test`, star: 1, race: 'human', class: 'sword', role: 'front',
+    id, name: `${id[0].toUpperCase()}${id.slice(1)} Test`, star: 3, race: 'human', class: 'sword', role: 'front',
     accent: '#334455', status: 'done', look: 'secret look', prompt: 'secret prompt', ...extra,
   };
 }
@@ -116,13 +116,23 @@ describe('each kind of bad row is refused with its fix line', () => {
 
   it('a name is checked against a roster hero too', () => {
     // Kill line: rows.mjs takenNames filled from the roster.
-    const q = plan([entry('zia', { name: 'Old Name' })], { roster: [{ id: 'old', name: 'Old Name', star: 1 }] });
+    const q = plan([entry('zia', { name: 'Old Name' })], { roster: [{ id: 'old', name: 'Old Name', star: 3 }] });
     expect(kindsOf(q, 'zia')).toEqual(['duplicate_name']);
   });
 
-  it('a star of 0, 6 or a word is out of range', () => {
-    // Kill line: rows.mjs readEntry, "!Number.isInteger(star) || star < 1 || star > 5".
-    for (const star of [0, 6, 'three', 2.5]) expect(kindsOf(plan([entry('ann', { star })]), 'ann')).toEqual(['bad_star']);
+  it('a star of 0, 1, 2, 6 or a word is out of range, with a fix line, and 3, 4 and 5 pass', () => {
+    // Kill line: rows.mjs readEntry, "!isStar(star)", and STARS.
+    for (const star of [0, 1, 2, '2', 6, 'three', 2.5]) expect(kindsOf(plan([entry('ann', { star })]), 'ann')).toEqual(['bad_star']);
+    expect(lineOf(plan([entry('ann', { star: 1 })]), 'ann')).toBe('ann, star: 1 is not a star of 3, 4 or 5. Fix: set star to 3, 4 or 5.');
+    for (const star of [3, 4, 5, '4']) expect(kindsOf(plan([entry('ann', { star })]), 'ann')).toEqual([]);
+  });
+
+  it('a card drawn at one or two stars is taken, and listed to redraw', () => {
+    // Kill line: rows.mjs readEntry, "isArtStar(drawn)", and warningsFor, the redraw line.
+    const p = plan([entry('ann', { star: 1 })], { overrides: { ann: { star: 3 } } });
+    expect(p.failures).toEqual([]);
+    expect(p.items[0].row).toMatchObject({ star: 3, artStar: 1 });
+    expect(warningsFor([p.items[0].row], [])).toContain('1 drawn at another star, to redraw: ann.');
   });
 
   it('a redraw of one of the twelve with a different name is refused', () => {
@@ -197,15 +207,15 @@ describe('aliases', () => {
 });
 
 describe('the lock on rows already in the roster', () => {
-  const locked = { id: 'ann', name: 'Ann Test', star: 2, race: 'human', class: 'sword', accent: '#334455', talent: 'b', artStar: 2, src: 'hann00000000' };
+  const locked = { id: 'ann', name: 'Ann Test', star: 3, race: 'human', class: 'sword', accent: '#334455', talent: 'b', artStar: 3, src: 'hann00000000' };
 
   it.each([
     ['name', { name: 'Ann Other' }],
-    ['star', { star: 3 }],
+    ['star', { star: 4 }],
     ['class', { class: 'knight' }],
   ])('refuses a change of %s with the fix line', (key, change) => {
     // Kill line: rows.mjs LOCKED_KEYS loop in planImport.
-    const p = plan([entry('ann', { star: 2, ...change })], { roster: [locked] });
+    const p = plan([entry('ann', { star: 3, ...change })], { roster: [locked] });
     expect(kindsOf(p, 'ann')).toEqual(['locked']);
     expect(lineOf(p, 'ann')).toContain(`ann, ${key}: this hero is already in the game`);
     expect(lineOf(p, 'ann')).toContain('Fix: make a new character instead, or ask the builder for a correction.');
@@ -214,47 +224,47 @@ describe('the lock on rows already in the roster', () => {
 
   it('refuses a change of talent', () => {
     // Kill line: rows.mjs LOCKED_KEYS, the entry 'talent'.
-    const p = plan([entry('ann', { star: 2 })], { roster: [locked], overrides: { ann: { talent: 'a' } } });
+    const p = plan([entry('ann', { star: 3 })], { roster: [locked], overrides: { ann: { talent: 'a' } } });
     expect(kindsOf(p, 'ann')).toEqual(['locked']);
     expect(lineOf(p, 'ann')).toContain('ann, talent: ');
   });
 
   it('lets race, accent, artStar and src change', () => {
     // Kill line: rows.mjs the merge "{ ...before, race, accent }" with src and artStar when the art changed.
-    const p = plan([entry('ann', { star: 2, race: 'elf', accent: '#ffffff' })],
-      { roster: [{ ...locked, star: 2, artStar: 1 }], hash: () => 'newsrc000000' });
+    const p = plan([entry('ann', { star: 3, race: 'elf', accent: '#ffffff' })],
+      { roster: [{ ...locked, star: 3, artStar: 1 }], hash: () => 'newsrc000000' });
     expect(p.failures).toEqual([]);
     expect(p.items).toHaveLength(1);
     expect(p.items[0].action).toBe('changed');
-    expect(p.items[0].row).toEqual({ ...locked, race: 'elf', accent: '#ffffff', src: 'newsrc000000', artStar: 2 });
+    expect(p.items[0].row).toEqual({ ...locked, race: 'elf', accent: '#ffffff', src: 'newsrc000000', artStar: 3 });
     expect(p.items[0].artChanged).toBe(true);
   });
 
   it('keeps the old artStar when the picture did not change', () => {
     // Kill line: rows.mjs planImport, "next.artStar = before.artStar" when the art did not change.
-    const p = plan([entry('ann', { star: 2, race: 'elf' })], { roster: [{ ...locked, artStar: 1 }] });
+    const p = plan([entry('ann', { star: 3, race: 'elf' })], { roster: [{ ...locked, artStar: 1 }] });
     expect(p.items[0].row.artStar).toBe(1);
     expect(p.items[0].artChanged).toBe(false);
   });
 
   it('skips a row that did not change', () => {
     // Kill line: rows.mjs planImport, "unchanged.push(id)" when the merged row equals the roster row.
-    const p = plan([entry('ann', { star: 2 })], { roster: [locked] });
+    const p = plan([entry('ann', { star: 3 })], { roster: [locked] });
     expect(p.items).toEqual([]);
     expect(p.unchanged).toEqual(['ann']);
   });
 
   it('keeps a retired flag the builder set', () => {
     // Kill line: rows.mjs planImport, the merge "{ ...before, ... }" that carries retired.
-    const p = plan([entry('ann', { star: 2, race: 'elf' })], { roster: [{ ...locked, retired: true }] });
+    const p = plan([entry('ann', { star: 3, race: 'elf' })], { roster: [{ ...locked, retired: true }] });
     expect(p.items[0].row.retired).toBe(true);
   });
 
   it('lets one named id through with correct', () => {
     // Kill line: rows.mjs "lockFailures.length > 0 && !isCorrected".
-    const p = plan([entry('ann', { star: 3 })], { roster: [locked], correct: ['ann'] });
+    const p = plan([entry('ann', { star: 4 })], { roster: [locked], correct: ['ann'] });
     expect(p.failures).toEqual([]);
-    expect(p.items[0].row.star).toBe(3);
+    expect(p.items[0].row.star).toBe(4);
     expect(p.corrected).toEqual(['ann']);
     expect(warningsFor([p.items[0].row], [], p.corrected).join(' ')).toContain('A correction needs a load repair');
   });
@@ -283,7 +293,7 @@ describe('owner overrides', () => {
 
   it('are refused by the lock once the row is in the roster', () => {
     // Kill line: rows.mjs LOCKED_KEYS loop, which runs after the override is laid over.
-    const roster = [{ id: 'ann', name: 'Ann Test', star: 1, race: 'human', class: 'sword', accent: '#334455', talent: 'b', artStar: 1, src: 'hann00000000' }];
+    const roster = [{ id: 'ann', name: 'Ann Test', star: 3, race: 'human', class: 'sword', accent: '#334455', talent: 'b', artStar: 3, src: 'hann00000000' }];
     const p = plan([entry('ann')], { roster, overrides: { ann: { star: 4 } } });
     expect(kindsOf(p, 'ann')).toEqual(['locked']);
   });
@@ -296,15 +306,15 @@ describe('owner overrides', () => {
       pictureFor: (e: Row) => `pics/${e.id}.jpg`, hashOf: (f: string) => `h${path.basename(f)}`.padEnd(12, '0').slice(0, 12),
     });
     const byId = new Map(p.items.map((i: { row: Row }) => [i.row.id, i.row]));
-    expect(byId.get('fey')).toMatchObject({ star: 1, artStar: 2 });
+    expect(byId.get('fey')).toMatchObject({ star: 4, artStar: 3 });
     expect(byId.get('ben')).toMatchObject({ race: 'half_giant' });
   });
 });
 
 describe('order and retirement', () => {
   const roster = [
-    { id: 'zed', name: 'Zed Test', star: 1, race: 'human', class: 'sword', accent: '#000000', talent: 'a', artStar: 1, src: 'hzed00000000' },
-    { id: 'abe', name: 'Abe Test', star: 1, race: 'human', class: 'sword', accent: '#000000', talent: 'a', artStar: 1, src: 'habe00000000' },
+    { id: 'zed', name: 'Zed Test', star: 3, race: 'human', class: 'sword', accent: '#000000', talent: 'a', artStar: 3, src: 'hzed00000000' },
+    { id: 'abe', name: 'Abe Test', star: 3, race: 'human', class: 'sword', accent: '#000000', talent: 'a', artStar: 3, src: 'habe00000000' },
   ];
 
   it('appends new rows in list order and never sorts', () => {
@@ -353,10 +363,12 @@ describe('waves', () => {
 
   it('a wave missing a star is refused without allow partial', () => {
     // Kill line: rows.mjs waveFailure and missingStars.
-    expect(missingStars(wave([1, 2, 3, 4]))).toEqual([5]);
-    expect(waveFailure(wave([1, 2, 3, 4]), false)?.line).toContain('no new hero at 5 star');
-    expect(waveFailure(wave([1, 2, 3, 4]), true)).toBeNull();
-    expect(waveFailure(wave([1, 2, 3, 4, 5]), false)).toBeNull();
+    expect(missingStars(wave([3, 4]))).toEqual([5]);
+    expect(missingStars(wave([4, 5]))).toEqual([3]);
+    expect(waveFailure(wave([3, 4]), false)?.line).toContain('no new hero at 5 star');
+    expect(waveFailure(wave([3, 4]), true)).toBeNull();
+    // A wave of 3, 4 and 5 asks for no one and two stars.
+    expect(waveFailure(wave([3, 4, 5]), false)).toBeNull();
   });
 
   it('a wave of only redraws or changes misses nothing', () => {
@@ -381,10 +393,11 @@ describe('warnings', () => {
   it('names star counts, unsigned high stars and a star that differs from artStar', () => {
     // Kill line: rows.mjs warningsFor.
     const rows = [
-      { id: 'a', star: 4, artStar: 4 }, { id: 'b', star: 5, artStar: 4 }, { id: 'c', star: 1, artStar: 1 },
+      { id: 'a', star: 4, artStar: 4 }, { id: 'b', star: 5, artStar: 4 }, { id: 'c', star: 3, artStar: 3 },
     ];
     const w = warningsFor(rows, [{ id: 'a' }]).join('\n');
-    expect(w).toContain('1 of 80 at 1 star');
+    // Kill line: STAR_PLAN in rows.mjs.
+    expect(w).toContain('Star counts against the plan: 1 of 165 at 3 star, 1 of 25 at 4 star, 1 of 10 at 5 star.');
     expect(w).toContain('1 four or five star with no signature: b.');
     expect(w).toContain('1 drawn at another star, to redraw: b.');
   });
@@ -440,7 +453,7 @@ describe('report and fix file', () => {
 
   it('the report counts by star, race and class and lists what it fixed', () => {
     // Kill line: report.mjs renderReport, the By star, By race and Fixed by itself lines.
-    expect(report).toContain('By star: 1 star 2, 2 star 1, 3 star 1, 4 star 1, 5 star 1');
+    expect(report).toContain('By star: 3 star 3, 4 star 2, 5 star 1.');
     expect(report).toContain('By race: Human 1, Half giant 1');
     expect(report).toContain('## Fixed by itself: 1');
     expect(report).toContain('Page weight of all hero art: 1.0 MB');
@@ -501,11 +514,11 @@ describe('names, statuses and redraw flags', () => {
 });
 
 describe('failures the owner caused stay out of the fix file', () => {
-  const locked = { id: 'kitt', name: 'Kitt Vale', star: 2, race: 'human', class: 'sword', accent: '#334455', talent: 'b', artStar: 2, src: 'hkitt0000000' };
+  const locked = { id: 'kitt', name: 'Kitt Vale', star: 3, race: 'human', class: 'sword', accent: '#334455', talent: 'b', artStar: 3, src: 'hkitt0000000' };
 
   it('a talent override on a locked hero is in the report and not in the fix file', () => {
     // Kill line: rows.mjs planImport, "if (Object.hasOwn(override, key)) f.fromOverride = true", and report.mjs forGrok.
-    const q = plan([entry('kitt', { name: 'Kitt Vale', star: 2 })], { roster: [locked], overrides: { kitt: { talent: 'a' } } });
+    const q = plan([entry('kitt', { name: 'Kitt Vale', star: 3 })], { roster: [locked], overrides: { kitt: { talent: 'a' } } });
     expect(q.failures).toHaveLength(1);
     expect(q.failures[0]).toMatchObject({ kind: 'locked', fromOverride: true });
     expect(renderFixFile(q.failures)).toContain('Nothing to fix');
@@ -588,7 +601,7 @@ describe('the shape of a source picture', () => {
 describe('overrides and pictures named in the warnings', () => {
   it('an override for an id not in the list is named', () => {
     // Kill line: rows.mjs warningsFor, the unusedOverrides line, fed from planImport's unusedOverrides.
-    const q = plan([entry('ann')], { overrides: { ghost: { star: 2 }, ann: { star: 1 } } });
+    const q = plan([entry('ann')], { overrides: { ghost: { star: 4 }, ann: { star: 4 } } });
     expect(q.unusedOverrides).toEqual(['ghost']);
     expect(warningsFor([], [], [], { unusedOverrides: q.unusedOverrides })).toContain('Overrides that match no done row in the list: ghost.');
   });
@@ -603,7 +616,7 @@ describe('overrides and pictures named in the warnings', () => {
 });
 
 describe('the write checks the pending plan again', () => {
-  const good = { id: 'cato', name: 'Cato Vale', star: 1, race: 'human', class: 'sword', accent: '#334455', talent: 'a', artStar: 1, src: 'abcdef012345' };
+  const good = { id: 'cato', name: 'Cato Vale', star: 3, race: 'human', class: 'sword', accent: '#334455', talent: 'a', artStar: 3, src: 'abcdef012345' };
   const brannoc = { id: 'brannoc', name: 'Brannoc', star: 3, race: 'dwarf', class: 'rune_smith', accent: '#b5651d', talent: 'a', artStar: 3, src: '3f9a1c0b77de' };
   const check = (items: Row[], opts: { roster?: Row[]; redraws?: Row[]; correct?: string[] } = {}) =>
     checkPending({ items, redraws: opts.redraws ?? [], codes, cast, roster: opts.roster ?? [], correct: opts.correct ?? [] });
@@ -751,18 +764,22 @@ describe('picture sheets for a phone', () => {
 
   it('a redraw is labelled with the hero\'s own star, and a different star in the list is a warning', () => {
     // Kill line: rows.mjs planImport, "...(isStar(first.star) ? { star: first.star } : {})" and wroteStar on a redraw; warningsFor, the redraw star line.
-    expect(cast.find((h: { id: string }) => h.id === 'ambrose')?.star).toBe(2);
-    const right = plan([{ id: 'ambrose', name: cast.find((h: { id: string }) => h.id === 'ambrose')!.name, star: 2, redraw: true, status: 'done' }]);
-    expect(right.redraws[0].star).toBe(2);
+    expect(cast.find((h: { id: string }) => h.id === 'ambrose')?.star).toBe(3);
+    const right = plan([{ id: 'ambrose', name: cast.find((h: { id: string }) => h.id === 'ambrose')!.name, star: 3, redraw: true, status: 'done' }]);
+    expect(right.redraws[0].star).toBe(3);
     expect(right.redraws[0].wroteStar).toBeUndefined();
     expect(warningsFor([], [], [], { redraws: right.redraws }).join(' ')).not.toContain('The list gives the redraw');
     const wrong = plan([{ id: 'ambrose', name: cast.find((h: { id: string }) => h.id === 'ambrose')!.name, star: 5, redraw: true, status: 'done' }]);
-    expect(wrong.redraws[0].star).toBe(2);
+    expect(wrong.redraws[0].star).toBe(3);
     expect(wrong.redraws[0].wroteStar).toBe(5);
-    expect(warningsFor([], [], [], { redraws: wrong.redraws })).toContain('The list gives the redraw ambrose the star 5, but ambrose is 2 star. The sheet shows 2 star.');
-    expect(labelLines({ id: 'ambrose', star: wrong.redraws[0].star, redraw: true })).toEqual(['ambrose', '2 star redraw']);
+    expect(warningsFor([], [], [], { redraws: wrong.redraws })).toContain('The list gives the redraw ambrose the star 5, but ambrose is 3 star. The sheet shows 3 star.');
+    expect(labelLines({ id: 'ambrose', star: wrong.redraws[0].star, redraw: true })).toEqual(['ambrose', '3 star redraw']);
     // A star written as text of the right number is no mismatch.
-    expect(plan([{ id: 'hesper', name: 'Hesper Callow', star: '1', redraw: true, status: 'done' }]).redraws[0].wroteStar).toBeUndefined();
+    expect(plan([{ id: 'hesper', name: 'Hesper Callow', star: '3', redraw: true, status: 'done' }]).redraws[0].wroteStar).toBeUndefined();
+    // A redraw that still carries an old one star is a mismatch, and is never refused.
+    const old = plan([{ id: 'hesper', name: 'Hesper Callow', star: 1, redraw: true, status: 'done' }]);
+    expect(old.failures).toEqual([]);
+    expect(old.redraws[0]).toMatchObject({ star: 3, wroteStar: 1 });
   });
 
   it('the report lists every sheet, and says when there are no labels', () => {
@@ -826,8 +843,8 @@ describe('the list in the form Grok writes it', () => {
     expect(q.items.map((i: { row: Row }) => i.row.id)).toEqual(['brannoc', 'sable', 'odile', 'teodric', 'ysolde']);
     expect(missingStars(q.items)).toEqual([]);
     // The sheet shows each redraw at the hero's own star, whatever star the list wrote.
-    expect(q.redraws.map((r: { id: string; star?: number }) => `${r.id} ${r.star}`)).toEqual(['hesper 1', 'kit 2']);
-    expect(q.redraws.map((r: { wroteStar?: unknown }) => r.wroteStar)).toEqual([3, 1]);
+    expect(q.redraws.map((r: { id: string; star?: number }) => `${r.id} ${r.star}`)).toEqual(['hesper 3', 'kit 3']);
+    expect(q.redraws.map((r: { wroteStar?: unknown }) => r.wroteStar)).toEqual([undefined, 1]);
     expect(q.notDone).toEqual({ planned: ['garrow'], failed: ['lisette'], other: [] });
     const text = JSON.stringify(applyToRoster([], q.items));
     for (const word of ['look', 'prompt', 'role', 'file', 'status', 'redraw']) expect(text).not.toContain(`"${word}"`);
@@ -910,7 +927,7 @@ describe.skipIf(!hasFfmpeg)('end to end with ffmpeg', () => {
     const classes = ['sword', 'healer', 'archer', 'mage', 'rogue'];
     const manifest = [
       ...ids.map((id, i) => ({
-        id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: i + 1, race: i === 0 ? 'Half-Giant' : 'elf',
+        id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: [3, 3, 3, 4, 5][i], race: i === 0 ? 'Half-Giant' : 'elf',
         class: classes[i], role: roles[classes[i]], accent: i === 0 ? 'teal' : '#123456',
         look: 'a look that must not travel', prompt: 'a prompt that must not travel', file: `cards/${id}.jpg`, status: 'done',
       })),
@@ -952,7 +969,7 @@ describe.skipIf(!hasFfmpeg)('end to end with ffmpeg', () => {
     expect(second.status).toBe(0);
     const roster = JSON.parse(readFileSync(path.join(dir, 'roster.json'), 'utf8'));
     expect(roster.map((r: Row) => r.id)).toEqual(ids);
-    expect(roster[0]).toMatchObject({ race: 'half_giant', accent: '#008080', talent: 'a', artStar: 1 });
+    expect(roster[0]).toMatchObject({ race: 'half_giant', accent: '#008080', talent: 'a', artStar: 3 });
     const rosterText = readFileSync(path.join(dir, 'roster.json'), 'utf8');
     expect(rosterText).not.toContain('look');
     expect(rosterText).not.toContain('prompt');
@@ -996,11 +1013,11 @@ describe.skipIf(!hasFfmpeg)('end to end with ffmpeg', () => {
     writeFileSync(path.join(cards, 'ulric.jpg'), 'this is not a picture');
     const ids = [...good, 'kessan', 'morrow', 'ulric'];
     const manifest = ids.map((id, i) => ({
-      id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: (i % 5) + 1, race: 'elf', class: 'sword', role: 'front',
+      id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: 3 + (i % 3), race: 'elf', class: 'sword', role: 'front',
       accent: '#123456', file: `cards/${id}.jpg`, status: 'done',
     }));
     writeFileSync(path.join(dir, 'cast-manifest.json'), JSON.stringify(manifest));
-    writeFileSync(path.join(dir, 'overrides.json'), JSON.stringify({ ghost: { star: 2 } }));
+    writeFileSync(path.join(dir, 'overrides.json'), JSON.stringify({ ghost: { star: 4 } }));
     const flags = [
       '--manifest', 'cast-manifest.json', '--cards', 'cards', '--roster', 'roster.json', '--art', 'art',
       '--pending', 'pending', '--sheets', 'sheets', '--overrides', 'overrides.json', '--report', 'report.md',
@@ -1119,7 +1136,7 @@ describe.skipIf(!hasFfmpeg || !font)('a labelled sheet, with ffmpeg and a font',
       expect(spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=c=0x${(i * 11).toString(16).padStart(2, '0')}4080:s=832x1248`, '-frames:v', '1', path.join(cards, `${id}.jpg`)], { windowsHide: true }).status).toBe(0);
     });
     const manifest = ids.map((id, i) => ({
-      id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: (i % 5) + 1, race: 'elf', class: 'sword', role: 'front', accent: '#123456',
+      id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: 3 + (i % 3), race: 'elf', class: 'sword', role: 'front', accent: '#123456',
       look: 'x', prompt: 'y', file: `scratch/grok-art/out200/cards/${id}.jpg`, status: 'done',
     }));
     writeFileSync(path.join(dir, 'cast-manifest.json'), JSON.stringify(manifest));
@@ -1170,8 +1187,8 @@ describe('the first heroes\' stars are read from cast.ts', () => {
   it('every one of the twelve has its star, and a skill\'s star is never taken for a hero\'s', () => {
     // Kill line: rows.mjs readCastText, the star read between the name and the next id.
     expect(cast.every((h: { star?: number }) => Number.isInteger(h.star))).toBe(true);
-    expect(cast.find((h: { id: string }) => h.id === 'hesper')?.star).toBe(1);
-    expect(cast.find((h: { id: string }) => h.id === 'ambrose')?.star).toBe(2);
+    expect(cast.find((h: { id: string }) => h.id === 'hesper')?.star).toBe(3);
+    expect(cast.find((h: { id: string }) => h.id === 'wenna')?.star).toBe(5);
     const text = '{ "id": "ab", "name": "A B", skills: [{ "id": "ab_x", "name": "X", "star": 5 }] }, { "id": "cd", "name": "C D", "star": 3 }';
     expect(readCastText(text)).toEqual([{ id: 'ab', name: 'A B' }, { id: 'cd', name: 'C D', star: 3 }]);
   });
@@ -1194,7 +1211,7 @@ describe('the same picture for two heroes fails the later one', () => {
 
   it('a picture a roster hero or an imported redraw holds fails too, and a redraw is checked the same way', () => {
     // Kill line: rows.mjs planImport, srcHolder filled from the roster and from redrawSrc, and samePicture before "redraws.push".
-    const inRoster = { id: 'old', name: 'Old Test', star: 1, race: 'human', class: 'sword', accent: '#334455', talent: 'b', artStar: 1, src: 'dddddddddddd' };
+    const inRoster = { id: 'old', name: 'Old Test', star: 3, race: 'human', class: 'sword', accent: '#334455', talent: 'b', artStar: 3, src: 'dddddddddddd' };
     expect(kindsOf(plan([entry('dot')], { hash, roster: [inRoster] }), 'dot')).toEqual(['same_picture']);
     const fromRedraw = planImport({
       entries: [entry('eve')], codes, cast, roster: [], signatures: [], redrawSrc: { tobin: 'eeeeeeeeeeee' },
@@ -1224,7 +1241,7 @@ describe('ids, overrides and pictures', () => {
     expect(kindsOf(q, long)).toEqual(['bad_id']);
     expect(lineOf(q, long)).toContain('Fix: use a shorter first name.');
     expect(q.items.map((i: { row: Row }) => i.row.id)).toEqual([long.slice(0, 14)]);
-    const good = { id: long, name: 'Cato Vale', star: 1, race: 'human', class: 'sword', accent: '#334455', talent: 'a', artStar: 1, src: 'abcdef012345' };
+    const good = { id: long, name: 'Cato Vale', star: 3, race: 'human', class: 'sword', accent: '#334455', talent: 'a', artStar: 3, src: 'abcdef012345' };
     expect(rowProblems(good, codes).map((f: { key: string }) => f.key)).toEqual(['id']);
     expect(rowProblems({ ...good, id: long.slice(0, 14) }, codes)).toEqual([]);
   });
@@ -1253,7 +1270,7 @@ describe('ids, overrides and pictures', () => {
 });
 
 describe('the write takes only what a dry run left', () => {
-  const good = { id: 'cato', name: 'Cato Vale', star: 1, race: 'human', class: 'sword', accent: '#334455', talent: 'a', artStar: 1, src: 'abcdef012345' };
+  const good = { id: 'cato', name: 'Cato Vale', star: 3, race: 'human', class: 'sword', accent: '#334455', talent: 'a', artStar: 3, src: 'abcdef012345' };
 
   it.each([['signature', { signature: 'Big Blast' }], ['retired', { retired: true }]])('a new hero with %s in the pending plan is refused', (key, change) => {
     // Kill line: rows.mjs checkPending, the "signature" and "retired" check on a row not in the roster.
@@ -1410,7 +1427,7 @@ describe.skipIf(!hasFfmpeg)('the write takes only the plan on the approved sheet
     mkdirSync(path.join(dir, 'cards'));
     ids.forEach((id) => makeJpeg(path.join(dir, 'cards', `${id}.jpg`), '832x1248'));
     const manifest = ids.map((id, i) => ({
-      id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: i + 1, race: 'elf', class: 'sword', role: 'front', accent: '#123456',
+      id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: [3, 3, 3, 4, 5][i], race: 'elf', class: 'sword', role: 'front', accent: '#123456',
       file: `cards/${id}.jpg`, status: 'done',
     }));
     put(path.join(dir, 'cast-manifest.json'), JSON.stringify(manifest));
@@ -1444,7 +1461,7 @@ describe.skipIf(!hasFfmpeg)('the write takes only the plan on the approved sheet
 
     // The roster moved since the sheet was made, so the sheet is not the one for this write.
     writeFileSync(planFile, planText);
-    put(path.join(dir, 'roster.json'), JSON.stringify([{ id: 'old', name: 'Old Vale', star: 1, race: 'elf', class: 'sword', accent: '#123456', talent: 'a', artStar: 1, src: '000000000000' }]));
+    put(path.join(dir, 'roster.json'), JSON.stringify([{ id: 'old', name: 'Old Vale', star: 3, race: 'elf', class: 'sword', accent: '#123456', talent: 'a', artStar: 3, src: '000000000000' }]));
     const moved = runCli(dir, '--write');
     expect(moved.status).toBe(1);
     expect(moved.stdout).toContain('not the one on the approved sheet');

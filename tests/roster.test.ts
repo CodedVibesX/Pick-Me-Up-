@@ -19,7 +19,7 @@ const skillIds = (id: string): string[] => castById(id)!.skills.map((s) => s.id)
 
 describe('the fixture is fed in', () => {
   it('covers every star, every role, several races and classes, and one retired row', () => {
-    expect(new Set(rows.map((r) => r.star))).toEqual(new Set([1, 2, 3, 4, 5]));
+    expect(new Set(rows.map((r) => r.star))).toEqual(new Set([3, 4, 5]));
     expect(new Set(rows.map((r) => fromRoster(r).role))).toEqual(new Set(['front', 'back', 'medic', 'scout', 'caster']));
     expect(new Set(rows.map((r) => r.race)).size).toBeGreaterThanOrEqual(5);
     expect(new Set(rows.map((r) => r.class)).size).toBeGreaterThanOrEqual(10);
@@ -39,6 +39,11 @@ describe('the fixture is fed in', () => {
     expect(rowProblems({ ...good, class: 'priest' }, taken, new Set())).not.toEqual([]);
     expect(rowProblems({ ...good, accent: 'red' }, taken, new Set())).not.toEqual([]);
     expect(rowProblems({ ...good, star: 6 }, taken, new Set())).not.toEqual([]);
+    // Kill line: starProblem in src/data/roster.ts, called by rowProblems in tests/fixtures/rosterChecks.ts.
+    for (const star of [0, 1, 2]) {
+      expect(rowProblems({ ...good, star }, taken, new Set())).toEqual([`star of orrin is ${star}: a hero is 3, 4 or 5 star. Set the star in the row to 3, 4 or 5.`]);
+    }
+    for (const star of [3, 4, 5]) expect(rowProblems({ ...good, star }, taken, new Set())).toEqual([]);
     expect(rowProblems({ ...good, name: ['Or', 'rin'].join('-') }, taken, new Set())).not.toEqual([]);
     // Kill line: the SPARE_GIVEN check in rowProblems in tests/fixtures/rosterChecks.ts.
     expect(rowProblems({ ...good, name: 'Quill' }, taken, new Set())).toEqual(["name of orrin is a spare hand's given name"]);
@@ -97,20 +102,25 @@ describe('the cast with roster heroes', () => {
 describe('the ladder', () => {
   it('gives the right number of skills for each star', () => {
     // Kill line: the star branches in ladderOf in src/data/roster.ts.
-    const want: Record<number, number> = { 1: 1, 2: 2, 3: 2, 4: 3, 5: 3 };
+    const want: Record<number, number> = { 3: 2, 4: 3, 5: 3 };
     for (const r of rows) expect(castById(r.id)!.skills, r.id).toHaveLength(want[r.star]);
   });
 
-  it('one star: the talent only', () => {
-    expect(skillIds('orrin')).toEqual(['cls_sword_a']);
-    expect(skillIds('brin')).toEqual(['cls_healer_b']);
+  it('a star under three is refused: the ladder throws with the fix line', () => {
+    // Kill line: the throw at the top of ladderOf in src/data/roster.ts.
+    for (const star of [0, 1, 2]) {
+      expect(() => fromRoster({ ...row('orrin'), star })).toThrow(`Roster row orrin: star of orrin is ${star}: a hero is 3, 4 or 5 star. Set the star in the row to 3, 4 or 5.`);
+    }
+    expect(skillIds('orrin')).toEqual(['cls_sword_a', 'cls_sword_B']);
   });
 
-  it('two star: the talent and the shared passive for the role', () => {
-    // Kill line: PASSIVE_FOR_ROLE in the two star branch of ladderOf in src/data/roster.ts.
-    expect(skillIds('edda')).toEqual(['cls_knight_a', 'cls_p_knot']);
-    expect(skillIds('hollis')).toEqual(['cls_ranger_b', 'cls_p_knot']);
-    expect(skillIds('dalia')).toEqual(['cls_mage_b', 'cls_p_save']);
+  it('nobody is born with a shared passive, and both stay in the kits as data', () => {
+    // Kill line: the ladder in src/data/roster.ts, which no longer hands out PASSIVE_FOR_ROLE.
+    for (const h of CAST) for (const s of h.skills) expect(['cls_p_knot', 'cls_p_save'], h.id).not.toContain(s.id);
+    expect(skillIds('edda')).toEqual(['cls_knight_a', 'cls_knight_B']);
+    expect(skillIds('hollis')).toEqual(['cls_ranger_b', 'cls_ranger_B']);
+    expect(KITS.cls_p_knot.def.kind).toBe('passive');
+    expect(KITS.cls_p_save.def.kind).toBe('passive');
   });
 
   it('three star: the talent and B', () => {
@@ -164,7 +174,9 @@ describe('shared ids and counts', () => {
     // Kill line: skillOf in src/data/roster.ts, which copies the one def from KITS.
     const seen = new Map<string, unknown>();
     let shared = 0;
-    for (const h of CAST) {
+    // Each class appears once in the fixture, so a twin of each row under another id makes every kit id shared.
+    const twins = rows.map((r) => fromRoster({ ...r, id: r.id + 'x' }));
+    for (const h of [...CAST, ...twins]) {
       for (const s of h.skills) {
         if (!s.id.startsWith('cls_')) continue;
         if (seen.has(s.id)) shared += 1;
@@ -178,8 +190,10 @@ describe('shared ids and counts', () => {
 
   it('a hero cannot change a shared skill for everyone else', () => {
     // Kill line: the copy in skillOf in src/data/roster.ts.
-    expect(castById('edda')!.skills[1]).not.toBe(castById('hollis')!.skills[1]);
-    expect(castById('edda')!.skills[1]).not.toBe(KITS.cls_p_knot.def);
+    const twin = fromRoster({ ...row('edda'), id: 'eddax' });
+    expect(twin.skills[1]).toEqual(castById('edda')!.skills[1]);
+    expect(castById('edda')!.skills[1]).not.toBe(twin.skills[1]);
+    expect(castById('edda')!.skills[1]).not.toBe(KITS.cls_knight_B.def);
   });
 
   it('SKILL_PLAY holds the 18 written entries, the 54 kit entries and one per signature', () => {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CAST, castById } from '../data/cast';
 import { refusalReason } from '../engine/bonds';
-import { BINDING_FLOOR, DINING_FLOOR, DORM_CAP, TRACK_FLOOR, TRACK_PLACES, WARDEN_SAID, beds, climberBunks, dormUpgrade, isDead, jobRefusal, newGame, saveGame, step } from '../engine/game';
+import { BINDING_FLOOR, DINING_FLOOR, DORM_CAP, TRACK_FLOOR, TRACK_PLACES, WARDEN_SAID, beds, climberBunks, dormUpgrade, firstOffer, isDead, jobRefusal, newGame, saveGame, step } from '../engine/game';
 import { LEVEL_CAP, xpToNext } from '../engine/leveling';
 import { COST, PITY_AT, RATES, canPull, poolLeft } from '../engine/summon';
 import type { Action, Banner, GameState, HeroDef, HeroState, Job, SummonResult } from '../engine/types';
@@ -571,9 +571,12 @@ function Reveal(props: { reveal: { results: SummonResult[]; index: number }; onN
 
 function Offer({ game, onAnswer }: { game: GameState; onAnswer: (accept: boolean, offered: boolean) => void }) {
   const host = game.roster.find((h) => h.id === game.tutorialHero);
-  const arrivals = game.lastSummon.filter((r) => r.named && r.heroId !== game.tutorialHero && game.roster.some((h) => h.id === r.heroId));
-  const best = [...arrivals].sort((a, b) => b.star - a.star)[0];
-  if (!host || !best) {
+  // The same rule as answerOffer, so the screen offers who the rule would bind.
+  const offered = firstOffer(game);
+  const best = offered ? game.lastSummon.find((r) => r.heroId === offered) : undefined;
+  // The picture follows the hero on the roster: an older save can hold a result at one or two stars.
+  const pictured = offered ? game.roster.find((h) => h.id === offered) : undefined;
+  if (!host || !best || !pictured) {
     return (
       <Panel title="Warden" backdrop="plaza">
         <WardenSays text={WARDEN.noOffer} />
@@ -593,7 +596,7 @@ function Offer({ game, onAnswer }: { game: GameState; onAnswer: (accept: boolean
         </figure>
         <span class="offer-arrow">takes in</span>
         <figure>
-          <Portrait hero={{ id: best.heroId, name: best.name, star: best.star, named: true }} />
+          <Portrait hero={{ id: best.heroId, name: best.name, star: pictured.star, named: true }} />
           <figcaption>{best.name}</figcaption>
         </figure>
       </div>
@@ -680,7 +683,7 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
             <Stars star={hero.star} birth={hero.birthStar} /> <span class="muted">born {hero.birthStar} star</span>
           </p>
           <p>
-            <strong>{hero.star >= 3 ? ROLE_WORD[hero.role] : 'Novice'}</strong> · Level {hero.level} of {LEVEL_CAP[hero.star]}
+            <strong>{ROLE_WORD[hero.role]}</strong> · Level {hero.level} of {LEVEL_CAP[hero.star]}
           </p>
           {def && def.trade && kindWords(def) && <p class="muted">{kindWords(def)}</p>}
           {def && heroFacts(def) && <p class="muted">{heroFacts(def)}</p>}

@@ -88,9 +88,11 @@ function ResultCard({ report, onDone }: { report: ClimbReport; onDone: () => voi
         {dead.map((c) => {
           const m = member(c.id);
           const others = party.filter((p) => p.id !== c.id).map((p) => p.name);
+          // A result card saved by an older build can hold a named hero at one or two stars: it names no count then.
+          const rank = m && !m.named ? 'Spare hand. ' : m && m.star >= 3 ? `${m.star} notches. ` : '';
           return (
             <p key={c.id} class="plain death-line">
-              {nameOf(c.id)}. {m?.star ?? 1} {m?.star === 1 ? 'notch' : 'notches'}. Killed on floor {outcome.floor}, climbing {others.length ? 'with ' + others.join(', ') : 'alone'}. Dead.
+              {nameOf(c.id)}. {rank}Killed on floor {outcome.floor}, climbing {others.length ? 'with ' + others.join(', ') : 'alone'}. Dead.
             </p>
           );
         })}

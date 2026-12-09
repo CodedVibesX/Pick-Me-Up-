@@ -1,7 +1,7 @@
 ---
 id: vida
 name: Vida Crane
-star: 1
+star: 3
 role: scout
 ---
 

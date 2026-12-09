@@ -1,7 +1,7 @@
 ---
 id: ambrose
 name: Ambrose Dunmore
-star: 2
+star: 3
 role: front
 ---
 
@@ -41,7 +41,7 @@ Ambrose Dunmore is sixty one, a miller from Brackwell who has run the feast day 
 - [after a binding] They have bound {dead} into you, young sir, and {dead} is dead. You carry a comrade now. Walk like it.
 - [refusing] With respect, I will not. I will hold any line you give me, but I will not leave a wounded comrade behind to hold it for me.
 - [glad] Every soul home, every foot dry. That, young madam, is a good day's soldiering.
-- [to the Master] Sir. Dunmore, Brackwell militia, reporting. Two notches, fit for duty, and awaiting your orders.
+- [to the Master] Sir. Dunmore, Brackwell militia, reporting. Three notches, fit for duty, and awaiting your orders.
 - [to the Master] Sir, with respect, the line holds better with neighbours side by side than sorted by notch. I offer it as an old drill master, nothing more.
 
 ## Why they think they are here

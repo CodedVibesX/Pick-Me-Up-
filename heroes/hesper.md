@@ -1,7 +1,7 @@
 ---
 id: hesper
 name: Hesper Callow
-star: 1
+star: 3
 role: medic
 ---
 

@@ -961,8 +961,9 @@ describe('old, empty and saved climbs', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const roster = [
         // A four star holds every one of its skills, as the game hands them out, so the load repair has nothing to add.
-        makeHero('tobin', 'front'), makeHero('fergus', 'front', 4, { skillRanks: { fergus_gate_shove: 2, fergus_next_watch: 1, fergus_hold_the_door: 1 } }),
-        makeHero('joss', 'scout', 2), makeHero('hesper', 'medic'), makeHero('vida', 'scout'),
+        // The three stars hold none of theirs: each has a first use line, so it starts unseen and a load adds nothing.
+        makeHero('tobin', 'front', 3), makeHero('fergus', 'front', 4, { skillRanks: { fergus_gate_shove: 2, fergus_next_watch: 1, fergus_hold_the_door: 1 } }),
+        makeHero('joss', 'scout', 3), makeHero('hesper', 'medic', 3), makeHero('vida', 'scout', 3),
       ];
       const mid = play(hall(roster, seed), [
         { type: 'enterClimb', setup: setupOf(1, ['tobin', 'fergus', 'joss', 'hesper', 'vida'], 'tobin') },

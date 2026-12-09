@@ -31,9 +31,10 @@ describe('rates and prices', () => {
     }
   });
 
-  it('standard never offers four or five stars, premium never offers one or two', () => {
-    expect(RATES.standard.map((r) => r.star)).toEqual([1, 2, 3]);
-    expect(RATES.premium.map((r) => r.star)).toEqual([3, 4, 5]);
+  it('standard offers three and four stars at 90 and 10, premium three to five at 70, 25 and 5, and neither offers less than three', () => {
+    // Kill line: RATES in src/engine/summon.ts.
+    expect(RATES.standard).toEqual([{ star: 3, percent: 90 }, { star: 4, percent: 10 }]);
+    expect(RATES.premium).toEqual([{ star: 3, percent: 70 }, { star: 4, percent: 25 }, { star: 5, percent: 5 }]);
   });
 
   it('charges the stated prices', () => {
@@ -42,12 +43,13 @@ describe('rates and prices', () => {
   });
 
   it('rolls close to the stated standard rates', () => {
-    const seen: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
+    const seen: Record<number, number> = { 3: 0, 4: 0 };
     for (let seed = 1; seed <= 3000; seed++) seen[pullOnce(hall(seed), 'standard').result.rolledStar] += 1;
-    expect(seen[1] / 3000).toBeGreaterThan(0.55);
-    expect(seen[1] / 3000).toBeLessThan(0.65);
-    expect(seen[3] / 3000).toBeGreaterThan(0.07);
-    expect(seen[3] / 3000).toBeLessThan(0.13);
+    expect(Object.keys(seen)).toEqual(['3', '4']);
+    expect(seen[3] / 3000).toBeGreaterThan(0.87);
+    expect(seen[3] / 3000).toBeLessThan(0.93);
+    expect(seen[4] / 3000).toBeGreaterThan(0.07);
+    expect(seen[4] / 3000).toBeLessThan(0.13);
   });
 });
 
@@ -156,7 +158,8 @@ describe('the first session', () => {
     expect(state.roster).toHaveLength(11);
     expect(state.grit).toBe(1000);
     expect(state.phase).toBe('offer');
-    expect(state.roster.every((h) => h.star <= 3)).toBe(true);
+    // A named arrival from the standard call is three or four star. A spare hand keeps star 1 inside the save.
+    expect(state.roster.every((h) => (h.named ? h.star === 3 || h.star === 4 : h.star === 1))).toBe(true);
   });
 
   it('only lets a tutorial pick be picked', () => {

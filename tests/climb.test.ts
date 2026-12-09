@@ -54,7 +54,8 @@ function afterADeath(extra: Partial<GameState> = {}): GameState {
 
 describe('a climb lives in the saved game', () => {
   it('stores the fight, moves the dice, and plays on the same after a save and a load', () => {
-    const s0 = hall(trio(), 41);
+    // Three stars, as every named hero is, so a load has nobody to bring up and gives back the same game.
+    const s0 = hall([makeHero('ana', 'front', 3), makeHero('bo', 'back', 3), makeHero('cy', 'medic', 3)], 41);
     const s1 = step(s0, { type: 'enterClimb', setup: setupOf(1, trioSlots, 'ana') });
     expect(s1.climb).not.toBeNull();
     expect(s1.climb!.round).toBe(0);
@@ -74,7 +75,7 @@ describe('a climb lives in the saved game', () => {
   it('a reload cannot undo a death', () => {
     let checked = false;
     for (let seed = 1; seed < 200 && !checked; seed++) {
-      const entered = step(hall([makeHero('ana', 'front'), makeHero('bo', 'back')], seed), { type: 'enterClimb', setup: setupOf(1, ['ana'], 'ana') });
+      const entered = step(hall([makeHero('ana', 'front', 3), makeHero('bo', 'back', 3)], seed), { type: 'enterClimb', setup: setupOf(1, ['ana'], 'ana') });
       const ended = step(entered, { type: 'climbSkip' });
       const told = step(ended, { type: 'climbConclude' });
       if (told.ossuary.length === 0) continue;
@@ -261,10 +262,11 @@ describe('ranks on the island', () => {
     expect(climberBunks({ ...s, dormLevel: 1 }).total).toBe(4);
   });
 
-  it('hands over the first hero as a climber and everyone under three stars as a trainee', () => {
+  it('hands over the first hero as a climber, every three star after it as a trainee and a four star as a climber', () => {
+    // Kill line: the climber line in freshHero in src/engine/summon.ts.
     let low = 0;
     let high = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 30; seed++) {
       const s = play(newGame(seed), [{ type: 'begin' }, { type: 'pickTutorial', id: 'tobin' }, { type: 'pull', banner: 'standard', count: 10 }]);
       expect(s.roster[0].id).toBe('tobin');
       expect(s.roster[0].climber).toBe(true);
@@ -273,8 +275,8 @@ describe('ranks on the island', () => {
           expect(h.climber).toBe(false);
           continue;
         }
-        expect(h.climber).toBe(h.star >= 3);
-        if (h.star >= 3) high += 1;
+        expect(h.climber).toBe(h.star >= 4);
+        if (h.star >= 4) high += 1;
         else low += 1;
       }
     }
@@ -282,12 +284,12 @@ describe('ranks on the island', () => {
     expect(high).toBeGreaterThan(0);
   });
 
-  it('gives a three star arrival no climber rank when every bunk is taken', () => {
+  it('gives a four or five star arrival no climber rank when every bunk is taken', () => {
     const six = ['a', 'b', 'c', 'd', 'e', 'f'].map((x) => makeHero('h' + x, 'front'));
     const full = step(hall(six, 3, { keystones: 1000 }), { type: 'pull', banner: 'premium', count: 1 });
     const arrival = full.roster[full.roster.length - 1];
     expect(arrival.named).toBe(true);
-    expect(arrival.star).toBeGreaterThanOrEqual(3);
+    expect(arrival.star).toBeGreaterThanOrEqual(4);
     expect(arrival.climber).toBe(false);
     const roomy = step(hall(six.slice(0, 5), 3, { keystones: 1000 }), { type: 'pull', banner: 'premium', count: 1 });
     expect(roomy.roster[roomy.roster.length - 1].climber).toBe(true);

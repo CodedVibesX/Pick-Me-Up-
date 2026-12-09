@@ -19,7 +19,7 @@ export interface SkillPlay {
 }
 
 export const SKILL_PLAY: Record<string, SkillPlay> = {
-  // ----- one star -----
+  // ----- with a first use line: a hero born at three stars starts with these unseen -----
   hesper_warm_broth: {
     effect: { kind: 'heal', power: 1.5 },
     line: '{name} cleans and dresses {target} and gets something hot into them. {n} back.',
@@ -40,7 +40,6 @@ export const SKILL_PLAY: Record<string, SkillPlay> = {
     line: '{name} watches {target} like a liar\'s hands and cuts it for {n}. Its weak place is plain to everyone now.',
     first: '{name} knew what it would do next.',
   },
-  // ----- two star -----
   ambrose_form_the_line: {
     effect: { kind: 'guard', cut: 0.2 },
     line: '{name} calls the front row into step. They take less for a while.',
@@ -61,7 +60,7 @@ export const SKILL_PLAY: Record<string, SkillPlay> = {
     line: '{name} puts a bolt in the weak joint of {target} for {n}.',
     first: '{name} shot into the murk where nobody else could see.',
   },
-  // ----- three star and up: shown from the start -----
+  // ----- no first use line: shown from the start -----
   noemi_strap_and_stick: { effect: { kind: 'save' }, line: '{name} splints {target} where they lie.' },
   noemi_lift_the_weight: { effect: { kind: 'heal', power: 1.6 }, line: '{name} takes the weight off {target}. {n} back.' },
   pella_dead_weight: { effect: { kind: 'strike', power: 2.6 }, line: '{name} doubles the weight on {target} for {n}.' },

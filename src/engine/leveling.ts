@@ -13,7 +13,8 @@ export function xpToNext(level: number, birthStar: number): number {
   return Math.round(100 * level * (1 + 0.25 * (birthStar - 1)));
 }
 
-const BASE_BY_STAR: Record<number, number> = { 1: 10, 2: 12, 3: 14, 4: 17, 5: 20 };
+/** The four numbers of a fresh hero by birth star, before the role tilt. 1 and 2 stay for spare hands and old records. */
+export const BASE_BY_STAR: Record<number, number> = { 1: 10, 2: 12, 3: 14, 4: 17, 5: 20 };
 
 const ROLE_TILT: Record<Role, Partial<Stats>> = {
   front: { stamina: 2, intelligence: -1 },

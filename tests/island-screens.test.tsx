@@ -270,7 +270,7 @@ describe('the party screen', () => {
 
 describe('the Binding House on screen', () => {
   // Kit Crane and Vida Crane are in the cast. Vida is tied to Kit from before the Plinth.
-  const house = () => hall([makeHero('host', 'front'), makeHero('kit', 'back', 2), makeHero('vida', 'scout', 1, { job: 'rest' }), spare()], 6, { highestFloor: 3 });
+  const house = () => hall([makeHero('host', 'front', 3), makeHero('kit', 'back', 3), makeHero('vida', 'scout', 3, { job: 'rest' }), spare()], 6, { highestFloor: 3 });
 
   it('is a sealed door until floor 3 is cleared', async () => {
     const el = await open({ ...house(), highestFloor: 2 });
@@ -280,8 +280,8 @@ describe('the Binding House on screen', () => {
   });
 
   it('does not name a skill nobody has seen, and gives a seen passive its real chance', async () => {
-    // Joss Callender is in the cast, born at two stars. His skill and his passive both start hidden.
-    const withJoss = (extra: Partial<HeroState>) => hall([makeHero('host', 'front'), makeHero('joss', 'scout', 2, extra)], 6, { highestFloor: 3 });
+    // Joss Callender is in the cast, born at three stars. His skill and his passive both have a first use line, so both start hidden.
+    const withJoss = (extra: Partial<HeroState>) => hall([makeHero('host', 'front', 3), makeHero('joss', 'scout', 3, extra)], 6, { highestFloor: 3 });
     let el = await open(withJoss({}));
     await press(el, '.doors button', 'Enhancement');
     await press(el, '.tile', 'Host');
@@ -328,14 +328,18 @@ describe('the Binding House on screen', () => {
     expect(page.indexOf('Spare hands')).toBeLessThan(page.indexOf('Named heroes'));
 
     await press(el, '.tile', 'Odo the carter');
-    expect(find(el, '.bind-preview')!.textContent).toContain('Host gains 40 EXP! Level 1 to 1.');
+    // A spare hand is star 1, so it is always halved into a named host, and the warning names no rarity gap.
+    // Kill line: the spare hand line under halved in src/ui/Binding.tsx.
+    expect(find(el, '.bind-preview')!.textContent).toContain('Host gains 20 EXP! Level 1 to 1.');
+    expect(el.textContent).toContain('Spare hand: half EXP.');
+    expect(el.textContent).not.toContain('Rarity gap');
     expect(find(el, '.bind-preview')!.textContent).toContain('Stress +1. Now 1 of 5.');
     expect(find(el, '.bind-preview')!.textContent).toContain('Odo the carter: nothing to inherit.');
     await press(el, '.tile', 'Kit');
     // Kit has shown nothing yet, so the House cannot say what he might pass on.
     expect(find(el, '.bind-preview')!.textContent).toContain('Inherit chance from Kit: unknown. Not every skill has been seen.');
-    // 40 for the spare hand and 80 for Kit, split between the two.
-    expect(find(el, '.bind-preview')!.textContent).toContain('Host gains 60 EXP!');
+    // 20 for the spare hand and 120 for Kit, split between the two.
+    expect(find(el, '.bind-preview')!.textContent).toContain('Host gains 70 EXP!');
     expect(find(el, '.bind-preview')!.textContent).toContain('EXP is split among 2 heroes.');
 
     await press(el, 'button', 'Enhance');
@@ -350,10 +354,12 @@ describe('the Binding House on screen', () => {
     await press(el, 'button', 'Confirm');
 
     expect(el.textContent).toContain('Enhancement complete!');
-    expect(el.textContent).toContain('+60 EXP! Host is now Level 1.');
+    expect(el.textContent).toContain('+70 EXP! Host is now Level 1.');
     // Under the app's line, the plain ones.
-    expect(el.textContent).toContain('Kit. 2 notches. Bound into Host. Dead.');
-    expect(el.textContent).toContain('Odo the carter. 1 notch. Bound into Host. Dead.');
+    expect(el.textContent).toContain('Kit. 3 notches. Bound into Host. Dead.');
+    // Kill line: the spare hand branch of the death line in src/ui/Binding.tsx.
+    expect(el.textContent).toContain('Odo the carter. Spare hand. Bound into Host. Dead.');
+    expect(el.textContent).not.toContain('1 notch');
     // The one who was tied to Kit speaks, and will not go up.
     expect(find(el, '.said')!.textContent).toContain('Vida:');
     expect(saved().ossuary.map((d) => d.id)).toEqual(['spare-0001', 'kit']);

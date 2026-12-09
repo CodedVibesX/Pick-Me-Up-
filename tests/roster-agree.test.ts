@@ -32,7 +32,7 @@ interface Failure {
 }
 
 function entry(id: string, extra: Entry = {}): Entry {
-  return { id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: 1, race: 'human', class: 'sword', role: 'front', accent: '#334455', status: 'done', ...extra };
+  return { id, name: `${id[0].toUpperCase()}${id.slice(1)} Vale`, star: 3, race: 'human', class: 'sword', role: 'front', accent: '#334455', status: 'done', ...extra };
 }
 
 function plan(entries: Entry[]) {
@@ -107,7 +107,7 @@ describe('a row the importer takes passes the game\'s own check', () => {
     const id = `hero${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`;
     many.push(entry(id, {
       name: [`${id[0].toUpperCase()}${id.slice(1)} Vale`, `${id} of the reeds`, `${id.toUpperCase()}`][i % 3],
-      star: 1 + (i % 5), race: races[i % races.length], class: cls, role: (codes.classes as Record<string, string>)[cls],
+      star: 3 + (i % 3), race: races[i % races.length], class: cls, role: (codes.classes as Record<string, string>)[cls],
       accent: ['#334455', '#ABCDEF', 'abcdef'][i % 3], ...(i % 4 === 0 ? { age: 20 + i } : {}),
     }));
   }
@@ -127,7 +127,7 @@ describe('a row the importer takes passes the game\'s own check', () => {
 });
 
 describe('a name the game keeps is refused by both', () => {
-  const good: RosterRow = { id: 'cato', name: 'Cato Vale', star: 1, race: 'human', class: 'sword', accent: '#334455', talent: 'a', artStar: 1, src: 'abcdef012345' };
+  const good: RosterRow = { id: 'cato', name: 'Cato Vale', star: 3, race: 'human', class: 'sword', accent: '#334455', talent: 'a', artStar: 3, src: 'abcdef012345' };
 
   it.each([
     ['Bryn Vale', 'spare hands'], ['quill', 'spare hands'], ['Tam of the Oak', 'spare hands'], ['Sorrel Vane', 'the warden'], ['sorrel', 'the warden'],

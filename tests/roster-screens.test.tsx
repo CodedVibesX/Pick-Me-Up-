@@ -112,8 +112,8 @@ describe('the fixture on the screens', () => {
     expect(starWords(1)).toBe('one star');
     expect(starWords(3)).toBe('three stars');
     expect(builtLine(castById('brannoc')!)).toBe('Dwarf rune smith, three stars.');
-    expect(builtLine(castById('orrin')!)).toBe('Human sword, one star.');
-    expect(builtLine({ ...castById('orrin')!, race: undefined, heroClass: undefined, id: 'nobody' })).toBe('One star.');
+    expect(builtLine(castById('quinn')!)).toBe('Dragon kin crossbow, four stars.');
+    expect(builtLine({ ...castById('orrin')!, race: undefined, heroClass: undefined, id: 'nobody' })).toBe('Three stars.');
     // Kill line: placeLine in src/ui/content.ts. The 12 keep "trade, town", a roster hero gets the words in the trade's place.
     const tobin = castById('tobin')!;
     expect(placeLine(tobin)).toBe(`${tobin.trade}, ${tobin.town}`);
@@ -159,13 +159,14 @@ describe('a roster hero\'s page', () => {
     const skill = castById('orrin')!.skills[0];
     expect(skill.id).toBe('cls_sword_a');
     let el = await open(owning(['orrin']));
-    expect(saved().roster[0].skillRanks).toEqual({});
+    // A three star arrives with the talent unseen and the class skill B shown.
+    expect(saved().roster[0].skillRanks).toEqual({ cls_sword_B: 1 });
     await heroPage(el, 'Orrin');
-    expect(el.textContent).toContain('Nothing shown yet.');
+    expect(el.textContent).toContain(KITS.cls_sword_B.def.name);
     expect(el.textContent).not.toContain(skill.name);
     expect(el.textContent).not.toContain(skill.what);
     await tidy();
-    el = await open(owning(['orrin'], {}, (h) => ({ ...h, skillRanks: { cls_sword_a: 1 } })));
+    el = await open(owning(['orrin'], {}, (h) => ({ ...h, skillRanks: { cls_sword_a: 1, cls_sword_B: 1 } })));
     await heroPage(el, 'Orrin');
     const list = el.querySelector<HTMLElement>('ul.skills')!;
     expect(list.textContent).toContain(skill.name);
@@ -480,7 +481,7 @@ describe('the island screens with roster heroes', () => {
     await wait(1100);
     await press(el, 'button', 'Confirm');
     expect(el.textContent).toContain('Enhancement complete!');
-    expect(el.textContent).toContain('Orrin. 1 notch. Bound into Tavish. Dead.');
+    expect(el.textContent).toContain('Orrin. 3 notches. Bound into Tavish. Dead.');
     clean(el, 'binding done');
     expect(saved().ossuary.map((d) => d.id)).toEqual(['orrin']);
   });

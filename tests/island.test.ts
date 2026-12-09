@@ -502,7 +502,7 @@ describe('the hall report', () => {
 // ----- older saves, and the daily summon ----------------------------------------------
 
 describe('saves and dates', () => {
-  it('hides a low star\'s free skills again and shows a high star all of theirs, once', () => {
+  it('hides a low star\'s free skills again, brings it up to three stars, and shows a high star all of theirs, once', () => {
     const before = hall([
       makeHero('tobin', 'front', 1, { skillRanks: { tobin_set_wedge: 1 } }),
       makeHero('kit', 'back', 2, { skillRanks: { kit_dark_shot: 2 } }),
@@ -516,8 +516,10 @@ describe('saves and dates', () => {
     const loaded = loadGame(JSON.stringify(old))!;
     expect(loaded).toMatchObject({ day: 1, lastSeenDate: null, meal: false, reports: [] });
     expect(hero(loaded, 'tobin')).toMatchObject({ skillRanks: {}, inherited: [], skillProgress: {}, hurt: false, climbed: false, refusing: [], push: false });
-    // A rank that was earned is kept.
-    expect(hero(loaded, 'kit').skillRanks).toEqual({ kit_dark_shot: 2 });
+    expect(hero(loaded, 'tobin')).toMatchObject({ star: 3, birthStar: 3 });
+    // A rank that was earned is kept, and a skill with no first use line is shown once Kit is a three star.
+    expect(hero(loaded, 'kit').skillRanks).toEqual({ kit_dark_shot: 2, kit_spring_hand: 1 });
+    expect(hero(loaded, 'spare-0001')).toMatchObject({ star: 1, birthStar: 1, skillRanks: {} });
     // The exclusive that older saves left out is shown now. Ranks already held are kept.
     expect(hero(loaded, 'fergus').skillRanks).toEqual({ fergus_gate_shove: 3, fergus_next_watch: 1, fergus_hold_the_door: 1 });
     // A save that already has the new fields is left as it is.

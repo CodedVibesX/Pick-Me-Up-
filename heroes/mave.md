@@ -1,7 +1,7 @@
 ---
 id: mave
 name: Mave Fenwick
-star: 1
+star: 3
 role: back
 ---
 

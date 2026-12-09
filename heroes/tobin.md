@@ -1,7 +1,7 @@
 ---
 id: tobin
 name: Tobin Rudd
-star: 1
+star: 3
 role: front
 ---
 

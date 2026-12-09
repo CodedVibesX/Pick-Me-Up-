@@ -8,13 +8,13 @@ The cast waits for the owner's sign off. Until then nothing here is locked.
 
 | Hero | Stars | Leans toward | Age | From | Trade | First pick |
 |---|---|---|---|---|---|---|
-| Hesper Callow | 1 | Medic | 52 | Brackwell | Cookhouse keeper by the mill | yes |
-| Tobin Rudd | 1 | Front | 23 | Dripstone | Quarryman and wedge setter | yes |
-| Mave Fenwick | 1 | Back | 29 | Saltreach | Eel catcher | yes |
-| Vida Crane | 1 | Scout | 57 | Footing | Fixer |  |
-| Ambrose Dunmore | 2 | Front | 61 | Brackwell | Miller and militia drill master |  |
-| Joss Callender | 2 | Scout | 33 | Keelrow | Rope walker and former cart guard |  |
-| Kit Crane | 2 | Back | 21 | Footing | Caravan guard with a crossbow |  |
+| Hesper Callow | 3 | Medic | 52 | Brackwell | Cookhouse keeper by the mill | yes |
+| Tobin Rudd | 3 | Front | 23 | Dripstone | Quarryman and wedge setter | yes |
+| Mave Fenwick | 3 | Back | 29 | Saltreach | Eel catcher | yes |
+| Vida Crane | 3 | Scout | 57 | Footing | Fixer |  |
+| Ambrose Dunmore | 3 | Front | 61 | Brackwell | Miller and militia drill master |  |
+| Joss Callender | 3 | Scout | 33 | Keelrow | Rope walker and former cart guard |  |
+| Kit Crane | 3 | Back | 21 | Footing | Caravan guard with a crossbow |  |
 | Noemi Fallow | 3 | Medic | 36 | Lantern Fen | Field medic |  |
 | Pella Gault | 3 | Measurer | 38 | Dripstone | Working measurer for hire at the quarries |  |
 | Everard Coyle | 4 | Measurer | 66 | Ashlar | High measurer and keeper of the load tables |  |
@@ -39,7 +39,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 ## Hesper Callow
 
 - Id: `hesper`. Voice file: `heroes/hesper.md`.
-- 1 star. Leans toward: medic. Class shown at three stars: medic.
+- 3 stars. Leans toward: medic. Class shown at three stars: medic.
 - Age 52. Cookhouse keeper by the mill, Brackwell.
 
 **Who they are.** Hesper ran the cookhouse by the Brackwell mill for twenty six years and fed half the militia on feast days. Her son Aled was called in the spring draw and has not come home, and she half believes she has been lifted to the same work site and will find him over the next hill. She mothers everyone because a full plate is the only kind of control she has ever had. She is kind, loud, and terrible at being helped.
@@ -102,7 +102,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 ## Tobin Rudd
 
 - Id: `tobin`. Voice file: `heroes/tobin.md`.
-- 1 star. Leans toward: front. Class shown at three stars: front.
+- 3 stars. Leans toward: front. Class shown at three stars: front.
 - Age 23. Quarryman and wedge setter, Dripstone.
 
 **Who they are.** Tobin has cut stone in the Dripstone pits since he was twelve, in the same pit where his father died under a fallen face three years ago. He is huge, quiet and careful, a young man who trusts what he can lift and distrusts what he cannot see. He wants someone to tell him plainly what the work is and how long it lasts. He blames the pit's hired measurer for his father's death so loudly that nobody hears the doubt underneath.
@@ -164,7 +164,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 ## Mave Fenwick
 
 - Id: `mave`. Voice file: `heroes/mave.md`.
-- 1 star. Leans toward: back. Class shown at three stars: spear.
+- 3 stars. Leans toward: back. Class shown at three stars: spear.
 - Age 29. Eel catcher, Saltreach.
 
 **Who they are.** Mave catches eels in the fen channels with gig and trap, and she can put a barbed gig into a ripple at twenty paces. Saltreach is the first town the sea will touch, and she grew up laughing at the water line on the salt shed because the other choice was crying. She is blunt, quick, generous with her last coin and hopeless at being serious when she should be. She wants her mother's debts paid and her town given somewhere dry to go.
@@ -226,7 +226,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 ## Vida Crane
 
 - Id: `vida`. Voice file: `heroes/vida.md`.
-- 1 star. Leans toward: scout. Class shown at three stars: scout.
+- 3 stars. Leans toward: scout. Class shown at three stars: scout.
 - Age 57. Fixer, Footing.
 
 **Who they are.** Vida has lived at the foot of the Prop all her life and made her living there as a fixer: papers, introductions, lodgings, quiet favours. For twenty years the best paid favour was moving a name off the town rolls and another name on to fill the gap. She raised her brother's boy Kit after her brother went up and never came down, and she bought Kit off the roll three times before this draw caught them both. She is clever, dry and lonely, and she has never once said sorry.
@@ -289,7 +289,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 ## Ambrose Dunmore
 
 - Id: `ambrose`. Voice file: `heroes/ambrose.md`.
-- 2 stars. Leans toward: front. Class shown at three stars: spear.
+- 3 stars. Leans toward: front. Class shown at three stars: spear.
 - Age 61. Miller and militia drill master, Brackwell.
 
 **Who they are.** Ambrose has run the feast day drills of the Brackwell militia for forty years, with a polished coat, a pike and a voice that carries across three fields. He is courteous, old fashioned and completely sincere about duty. He knows he was taken to fight and believes that at last his drills will mean something. He has never once struck a person in anger, and he is quietly afraid he will freeze when it counts.
@@ -353,7 +353,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 ## Joss Callender
 
 - Id: `joss`. Voice file: `heroes/joss.md`.
-- 2 stars. Leans toward: scout. Class shown at three stars: scout.
+- 3 stars. Leans toward: scout. Class shown at three stars: scout.
 - Age 33. Rope walker and former cart guard, Keelrow.
 
 **Who they are.** A Keelrow rope walker who spent his twenties laying hawser for hulls that may never float, and two seasons riding guard on the rope carts to Footing, which is how he came onto the guild's rolls. He jokes about drowning the way other men talk about weather, and he likes people more than he lets on. Everyone assumes he is a rigger who climbs masts, and he lets them, though a rope walk is a long low shed and he has never been higher than a hayloft.
@@ -417,7 +417,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 ## Kit Crane
 
 - Id: `kit`. Voice file: `heroes/kit.md`.
-- 2 stars. Leans toward: back. Class shown at three stars: archer.
+- 3 stars. Leans toward: back. Class shown at three stars: archer.
 - Age 21. Caravan guard with a crossbow, Footing.
 
 **Who they are.** Kit grew up at the foot of the Prop watching people go up, and he has wanted to be a Prop guard since he could walk. Captain Roe turned him down twice, so he signed on guarding supply carts on the Footing road with a crossbow he rebuilt himself. He is quick, cheerful, cocky and badly wants to be taken seriously. His aunt raised him and he loves her, and he is beginning to understand what she does for money.

@@ -4,7 +4,7 @@
 
 import codes from '../../src/data/codes.json';
 import { SIGNATURE_EFFECTS, type Signature } from '../../src/data/kits';
-import { HERO_ID, type RosterRow } from '../../src/data/roster';
+import { HERO_ID, starProblem, type RosterRow } from '../../src/data/roster';
 import { SPARE_GIVEN } from '../../src/engine/summon';
 import { keptFirstName, rowProblems as importerRowProblems } from '../../scripts/import-cast/rows.mjs';
 
@@ -18,7 +18,8 @@ export function rowProblems(row: RosterRow, takenIds: Set<string>, takenNames: S
   // A spare hand with the same given name could stand in the Hall beside this hero.
   const given = row.name.split(' ')[0].toLowerCase();
   if (SPARE_GIVEN.some((g) => g.toLowerCase() === given)) out.push(`name of ${row.id} is a spare hand's given name`);
-  if (!Number.isInteger(row.star) || row.star < 1 || row.star > 5) out.push(`star of ${row.id} is not 1 to 5`);
+  const star = starProblem(row);
+  if (star) out.push(star);
   if (!(row.race in codes.races)) out.push(`race of ${row.id} is not a code`);
   if (!(row.class in codes.classes)) out.push(`class of ${row.id} is not a code`);
   if (!/^#[0-9a-f]{6}$/i.test(row.accent)) out.push(`accent of ${row.id} is not #rrggbb`);

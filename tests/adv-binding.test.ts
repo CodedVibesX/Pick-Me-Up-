@@ -615,7 +615,7 @@ describe('a save from before this pack', () => {
     spare(1, { skillRanks: {} }),
   ];
 
-  it('loads with every new field at its start, hides the free skills of low stars and shows high stars all of theirs', () => {
+  it('loads with every new field at its start, brings low stars up to three with their first skills unseen, and shows high stars all of theirs', () => {
     const old = oldSave(hall(oldRoster(), 6, { highestFloor: 2, lastDailyPull: '2026-12-01' }));
     expect(old.day).toBeUndefined();
     expect(old.roster[0].refusing).toBeUndefined();
@@ -623,17 +623,17 @@ describe('a save from before this pack', () => {
     expect(loaded).not.toBeNull();
     expect(loaded).toMatchObject({ day: 1, lastSeenDate: null, meal: false, reports: [], climb: null, lastDailyPull: '2026-12-01', highestFloor: 2 });
     for (const h of loaded.roster) expect(h, h.id).toMatchObject({ inherited: [], skillProgress: {}, hurt: false, climbed: false, refusing: [], push: false });
-    // Low stars: hidden again, so the track or a fight shows them.
+    // Low stars: hidden again, so the track or a fight shows them. A skill with no first use line is shown.
     expect(hero(loaded, 'hesper').skillRanks).toEqual({});
     expect(hero(loaded, 'joss').skillRanks).toEqual({});
-    expect(hero(loaded, 'kit').skillRanks).toEqual({});
+    expect(hero(loaded, 'kit').skillRanks).toEqual({ kit_spring_hand: 1 });
     // High stars: every native skill, at rank 1.
     for (const id of ['noemi', 'everard', 'wenna']) {
       const all = Object.fromEntries(castById(id)!.skills.map((s) => [s.id, 1]));
       expect(hero(loaded, id).skillRanks, id).toEqual(all);
     }
     // Everything else about a hero is kept.
-    expect(hero(loaded, 'kit')).toMatchObject({ climber: false, morale: 70, star: 2, birthStar: 2 });
+    expect(hero(loaded, 'kit')).toMatchObject({ climber: false, morale: 70, star: 3, birthStar: 3 });
     expect(hero(loaded, 'spare-0001')).toMatchObject({ named: false, skillRanks: {} });
   });
 

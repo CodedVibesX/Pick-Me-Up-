@@ -2,15 +2,15 @@
 // Numbers here come from the owner's brief. Change them only with the owner's word.
 
 import { CAST, castById } from '../data/cast';
+import { playOf } from '../data/skills';
 import { blankHero } from './hero';
 import { nextFloat, nextPick } from './rng';
 import type { Banner, GameState, HeroDef, HeroState, RngState, SummonResult } from './types';
 
 export const RATES: Record<Banner, { star: number; percent: number }[]> = {
   standard: [
-    { star: 1, percent: 60 },
-    { star: 2, percent: 30 },
-    { star: 3, percent: 10 },
+    { star: 3, percent: 90 },
+    { star: 4, percent: 10 },
   ],
   premium: [
     { star: 3, percent: 70 },
@@ -78,13 +78,25 @@ export function poolLeft(state: GameState, star?: number): HeroDef[] {
 export const SPARE_GIVEN = ['Odo', 'Bryn', 'Calla', 'Dunn', 'Effie', 'Garrick', 'Hale', 'Ilsa', 'Jory', 'Kerr', 'Lowen', 'Maud', 'Nell', 'Perrin', 'Quill', 'Reeve', 'Sorley', 'Tam', 'Una', 'Wick', 'Yarrow', 'Zell'];
 const SPARE_TRADE = ['carter', 'thatcher', 'reed cutter', 'washer', 'tinker', 'drover', 'net mender', 'potter', 'ditcher', 'stable hand', 'candle maker', 'gleaner'];
 
+/**
+ * The one rule for a skill that starts unseen: the hero was born at three stars or under, and the skill's own data
+ * has a first use line. Every other skill starts shown at rank 1. Everything that gives a hero skills calls this.
+ */
+export function startsUnseen(birthStar: number, skillId: string): boolean {
+  return birthStar <= 3 && playOf(skillId)?.first !== undefined;
+}
+
+/** The skills a hero born at this star holds from the start, each at rank 1. A skill that starts unseen is left out. */
+export function startingRanks(skills: { id: string }[], birthStar: number): Record<string, number> {
+  return Object.fromEntries(skills.filter((s) => !startsUnseen(birthStar, s.id)).map((s) => [s.id, 1]));
+}
+
 function freshHero(def: HeroDef): HeroState {
   return {
     ...blankHero({ id: def.id, name: def.name, named: true, star: def.star, role: def.role }),
-    // One and two star people arrive as trainees. The Master decides who climbs.
-    climber: def.star >= 3,
-    // A one or two star's skills are hidden until they are used. A three star or better arrives with all of theirs.
-    skillRanks: def.star >= 3 ? Object.fromEntries(def.skills.map((s) => [s.id, 1])) : {},
+    // Three star people arrive as trainees. The Master decides who climbs. A four or five star climbs while a bunk is free.
+    climber: def.star >= 4,
+    skillRanks: startingRanks(def.skills, def.star),
   };
 }
 

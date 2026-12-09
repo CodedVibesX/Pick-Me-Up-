@@ -19,10 +19,10 @@ function rich(seed: number): GameState {
 
 export function castRules(): void {
   describe('the cast, as rules for any size', () => {
-    it('every hero has a star from 1 to 5, a role, and an id of its own', () => {
+    it('every hero has a star from 3 to 5, a role, and an id of its own', () => {
       // Kill line: the CAST line in src/data/cast.ts and fromRoster in src/data/roster.ts.
       for (const h of CAST) {
-        expect(Number.isInteger(h.star) && h.star >= 1 && h.star <= 5, h.id).toBe(true);
+        expect(Number.isInteger(h.star) && h.star >= 3 && h.star <= 5, h.id).toBe(true);
         expect(ROLES, h.id).toContain(h.role);
       }
       expect(new Set(CAST.map((h) => h.id)).size).toBe(CAST.length);
@@ -33,10 +33,10 @@ export function castRules(): void {
       expect(CAST.slice(0, 12).map((h) => h.id)).toEqual(original.map((h) => h.id));
     });
 
-    it('offers exactly three one star tutorial picks', () => {
+    it('offers exactly three three star tutorial picks', () => {
       const picks = CAST.filter((h) => h.tutorialPick);
       expect(picks.map((h) => h.id)).toEqual(['hesper', 'tobin', 'mave']);
-      expect(picks.every((h) => h.star === 1)).toBe(true);
+      expect(picks.every((h) => h.star === 3)).toBe(true);
     });
   });
 
@@ -71,7 +71,7 @@ export function castRules(): void {
       // Kill line: the retired check in poolLeft in src/engine/summon.ts.
       const retired = CAST.filter((h) => h.retired).map((h) => h.id);
       const state = rich(3);
-      for (const star of [undefined, 1, 2, 3, 4, 5]) {
+      for (const star of [undefined, 3, 4, 5]) {
         for (const h of poolLeft(state, star)) expect(retired).not.toContain(h.id);
       }
       expect(poolLeft(state).length).toBe(CAST.length - retired.length);

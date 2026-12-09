@@ -1,6 +1,6 @@
 // The balance probe from the build contract, ruling 8. A party of kit heroes must be about as strong as
-// today's heroes of the same stars and roles. Today's four one stars are Tobin (front), Vida (scout),
-// Mave (back) and Hesper (medic). The fixture's four one stars in the same roles are Orrin (sword),
+// today's heroes of the same stars and roles. Four of the written three stars are Tobin (front), Vida (scout),
+// Mave (back) and Hesper (medic). The fixture's four three stars in the same roles are Orrin (sword),
 // Corra (rogue), Tamsin (archer) and Brin (healer). Both parties have the same levels and the same numbers,
 // so the only difference is the skills. Over 400 seeded climbs each of floors 1, 2 and 3, the kit party
 // must clear within 10 points of today's party and lose within 0.15 heroes a climb of it.
@@ -22,8 +22,8 @@ const ROLES: Role[] = ['front', 'scout', 'back', 'medic'];
 const TODAY: Record<string, string> = { front: 'tobin', scout: 'vida', back: 'mave', medic: 'hesper' };
 const KIT: Record<string, string> = { front: 'orrin', scout: 'corra', back: 'tamsin', medic: 'brin' };
 
-/** A fresh one star at level 1, with the numbers every one star of that role starts with. */
-const fresh = (id: string, role: Role): HeroState => ({ ...blankHero({ id, name: castById(id)!.name, named: true, star: 1, role }), climber: true, morale: 70 });
+/** A fresh three star at level 1, with the numbers every three star of that role starts with. */
+const fresh = (id: string, role: Role): HeroState => ({ ...blankHero({ id, name: castById(id)!.name, named: true, star: 3, role }), climber: true, morale: 70 });
 
 function probe(party: Record<string, string>, floor: number): { clear: number; deaths: number } {
   let clears = 0;
@@ -40,10 +40,10 @@ function probe(party: Record<string, string>, floor: number): { clear: number; d
 }
 
 describe('the balance probe', () => {
-  it('both parties are one stars of the same roles, and only the kit party fights with kit skills', () => {
+  it('both parties are three stars of the same roles, and only the kit party fights with kit skills', () => {
     for (const r of ROLES) {
-      expect(castById(TODAY[r])).toMatchObject({ star: 1, role: r });
-      expect(castById(KIT[r])).toMatchObject({ star: 1, role: r });
+      expect(castById(TODAY[r])).toMatchObject({ star: 3, role: r });
+      expect(castById(KIT[r])).toMatchObject({ star: 3, role: r });
       expect(castById(KIT[r])!.skills.every((s) => s.id.startsWith('cls_'))).toBe(true);
       expect(castById(TODAY[r])!.skills.some((s) => s.id.startsWith('cls_'))).toBe(false);
     }

@@ -1,7 +1,7 @@
 ---
 id: joss
 name: Joss Callender
-star: 2
+star: 3
 role: scout
 ---
 

@@ -1,7 +1,7 @@
 ---
 id: kit
 name: Kit Crane
-star: 2
+star: 3
 role: back
 ---
 

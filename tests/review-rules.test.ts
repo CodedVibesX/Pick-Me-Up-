@@ -7,6 +7,8 @@ import type { GameState, HeroState } from '../src/engine/types';
 import { away, giant, hall, makeHero, play, runClimb, setupOf, wall } from './helpers';
 
 const hero = (state: GameState, id: string) => state.roster.find((h) => h.id === id)!;
+/** Every named hero is born at three stars or more, so a save test uses one: a load then has nobody to bring up. */
+const three = (h: HeroState): HeroState => ({ ...h, star: 3, birthStar: 3 });
 const rester = (id: string, extra: Partial<HeroState> = {}) => makeHero(id, 'back', 1, { job: 'rest', ...extra });
 
 // ----- low mood follows the mood ---------------------------------------------------
@@ -73,7 +75,7 @@ describe('the day a clear began', () => {
   const setup = setupOf(1, ['ana', 'bo'], 'ana');
 
   it('is kept on the result, so the card can name it whatever turns afterwards', () => {
-    const first = runClimb(hall([giant('ana'), giant('bo', 'back')], 3), setup);
+    const first = runClimb(hall([three(giant('ana')), three(giant('bo', 'back'))], 3), setup);
     expect(first.lastResult!.outcome.firstClear).toBe(true);
     expect(first.day).toBe(2);
     expect(first.lastResult!.newDay).toBe(2);
@@ -111,7 +113,7 @@ describe('mood from a clear', () => {
 // ----- saves --------------------------------------------------------------------------
 
 describe('a damaged save', () => {
-  const sound = () => hall([makeHero('ana', 'front'), makeHero('bo', 'back')], 1, { lastSeenDate: '2026-12-05' });
+  const sound = () => hall([makeHero('ana', 'front', 3), makeHero('bo', 'back', 3)], 1, { lastSeenDate: '2026-12-05' });
 
   it('opens as a game: a field that makes no sense gets its starting value', () => {
     const bad = JSON.parse(saveGame(sound()));
@@ -138,7 +140,7 @@ describe('a damaged save', () => {
   });
 
   it('keeps a real climb, and drops only one that is not a climb', () => {
-    const going = step(hall([giant('ana'), giant('bo', 'back')], 3), { type: 'enterClimb', setup: setupOf(1, ['ana', 'bo'], 'ana') });
+    const going = step(hall([three(giant('ana')), three(giant('bo', 'back'))], 3), { type: 'enterClimb', setup: setupOf(1, ['ana', 'bo'], 'ana') });
     expect(loadGame(saveGame(going))).toEqual(going);
     for (const broken of [{ heroes: [] }, { setup: {}, heroes: [{}], enemies: [], log: [], scratch: {}, round: 0 }, 'climb', 7, []]) {
       const g = loadGame(JSON.stringify({ ...JSON.parse(saveGame(going)), climb: broken }))!;
@@ -155,8 +157,8 @@ describe('a damaged save', () => {
       meal: true,
       reports: [{ day: 4, cause: 'away', lines: [{ kind: 'rested', ids: ['ana'] }], complaint: { id: 'bo', about: 'beds' } }],
       roster: [
-        makeHero('ana', 'front', 1, { job: 'training', push: true, hurt: true, refusing: [{ why: 'grief', over: 'Cy' }, { why: 'low' }], morale: 12, skillRanks: { x: 2 }, skillProgress: { x: 1 } }),
-        makeHero('bo', 'back', 2, { job: 'cook', inherited: [{ id: 'joss_sure_knot', from: 'Joss' }] }),
+        makeHero('ana', 'front', 3, { job: 'training', push: true, hurt: true, refusing: [{ why: 'grief', over: 'Cy' }, { why: 'low' }], morale: 12, skillRanks: { x: 2 }, skillProgress: { x: 1 } }),
+        makeHero('bo', 'back', 4, { job: 'cook', inherited: [{ id: 'joss_sure_knot', from: 'Joss' }] }),
       ],
     };
     expect(loadGame(saveGame(full))).toEqual(full);
@@ -164,7 +166,7 @@ describe('a damaged save', () => {
 });
 
 describe('damage deeper in a save', () => {
-  const sound = () => hall([makeHero('ana', 'front'), makeHero('bo', 'back')], 1, { lastSeenDate: '2026-12-05' });
+  const sound = () => hall([makeHero('ana', 'front', 3), makeHero('bo', 'back', 3)], 1, { lastSeenDate: '2026-12-05' });
   const withField = (key: string, value: unknown) => loadGame(JSON.stringify({ ...JSON.parse(saveGame(sound())), [key]: value }))!;
 
   it('drops a report line the screens could not read, and keeps the rest of the report', () => {
@@ -187,7 +189,7 @@ describe('damage deeper in a save', () => {
   });
 
   it('drops a climb that only looks like one', () => {
-    const going = step(hall([giant('ana'), giant('bo', 'back')], 3), { type: 'enterClimb', setup: setupOf(1, ['ana', 'bo'], 'ana') });
+    const going = step(hall([three(giant('ana')), three(giant('bo', 'back'))], 3), { type: 'enterClimb', setup: setupOf(1, ['ana', 'bo'], 'ana') });
     const real = JSON.parse(saveGame(going));
     const broken: Record<string, unknown>[] = [
       { ...real.climb, heroes: [null] },

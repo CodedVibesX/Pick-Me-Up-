@@ -8,6 +8,7 @@ import { FLOORS, floorByNumber } from '../src/engine/floors';
 import { loadGame, newGame, saveGame, step } from '../src/engine/game';
 import { daysToNextRank, MAX_RANK, UNREAD_CAP } from '../src/engine/island';
 import { nextFloat, seedRng } from '../src/engine/rng';
+import { startingRanks } from '../src/engine/summon';
 import type { Action, ClimbSetup, GameState, HeroState, Job, Order, ReportLine, RngState, Tactic } from '../src/engine/types';
 import { away, giant, hall, makeHero, play, runClimb, setupOf, wall } from './helpers';
 
@@ -114,10 +115,11 @@ function handStart(seed: number, dice: Dice): GameState {
   for (const def of dice.shuffle(CAST).slice(0, dice.int(2, 7))) {
     const skillRanks: Record<string, number> = {};
     const skillProgress: Record<string, number> = {};
-    if (def.star >= 3) for (const s of def.skills) skillRanks[s.id] = 1;
-    else if (dice.chance(0.3)) skillRanks[def.skills[0].id] = dice.int(1, 3);
+    // What a hero of this birth star holds on arrival, by the one rule. A three star may have shown its first skill since.
+    Object.assign(skillRanks, startingRanks(def.skills, def.star));
+    if (def.star === 3 && dice.chance(0.3)) skillRanks[def.skills[0].id] = dice.int(1, 3);
     for (const [id, rank] of Object.entries(skillRanks)) if (rank < MAX_RANK && dice.chance(0.3)) skillProgress[id] = dice.int(0, daysToNextRank(rank) - 1);
-    const climber = climbers < 6 && (def.star >= 3 || dice.chance(0.6));
+    const climber = climbers < 6 && (def.star >= 4 || dice.chance(0.6));
     if (climber) climbers += 1;
     roster.push(makeHero(def.id, def.role, def.star, {
       ...statsFor(), climber, morale: moodFor(), refusing: refusalsFor(), skillRanks, skillProgress,
@@ -127,7 +129,8 @@ function handStart(seed: number, dice: Dice): GameState {
   for (const id of ['ana', 'bo', 'cy', 'dee'].slice(0, dice.int(1, 4))) {
     const climber = climbers < 6;
     if (climber) climbers += 1;
-    roster.push(makeHero(id, dice.pick(['front', 'back', 'medic', 'scout', 'caster'] as const), dice.int(1, 3), {
+    // A named hero is three to five star. The same draw as before, moved up by two.
+    roster.push(makeHero(id, dice.pick(['front', 'back', 'medic', 'scout', 'caster'] as const), dice.int(1, 3) + 2, {
       ...statsFor(), climber, morale: moodFor(), refusing: refusalsFor(), job: dice.chance(0.3) ? 'rest' : 'none',
     }));
   }

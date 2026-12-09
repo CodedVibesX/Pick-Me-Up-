@@ -15,7 +15,7 @@ import { startClimb, stepClimb } from '../src/engine/combat';
 import { BINDING_FLOOR, PASS_ON_CHANCE, bindPreview, loadGame, newGame, saveGame, step } from '../src/engine/game';
 import { MAX_RANK, hiddenSkills, topRank, trainingTarget } from '../src/engine/island';
 import { grantNamed, poolLeft, pullOnce } from '../src/engine/summon';
-import type { Action, ClimbSetup, ClimbState, GameState, HeroState, Stats } from '../src/engine/types';
+import type { Action, ClimbSetup, ClimbState, GameState, HeroState, Role, Stats } from '../src/engine/types';
 import { FIXTURE_ROWS } from './fixtures/rosterMock';
 import { away, hall, makeHero, play, setupOf } from './helpers';
 
@@ -26,6 +26,8 @@ const statsOf = (s: Partial<Stats> = {}): Stats => ({ strength: 10, intelligence
 const hero = (state: GameState, id: string) => state.roster.find((h) => h.id === id)!;
 const at = (c: ClimbState, id: string) => c.heroes.findIndex((h) => h.id === id);
 const fixtureIds = new Set(FIXTURE_ROWS.map((r) => r.id));
+/** A three star who took on the shared knot through a binding. Nobody is born with it. */
+const knotted = (id: string, role: Role) => makeHero(id, role, 3, { inherited: [{ id: 'cls_p_knot', from: 'Someone' }] });
 
 function begin(roster: HeroState[], floor: number, slots: string[], seed: number, extra: Partial<ClimbSetup> = {}): ClimbState {
   const leader = slots.find((id) => id && roster.find((h) => h.id === id)?.named)!;
@@ -69,16 +71,17 @@ function said(c: ClimbState, skillId: string, name: string): { text: string; tar
 // ----- once a climb, per party, by skill id ----------------------------------
 
 describe('a once a climb skill fires once for the whole party', () => {
-  // Edda (two star knight) and Hollis (two star ranger) both hold the shared passive cls_p_knot.
+  // Nobody is born with the shared passive cls_p_knot any more. Edda and Hollis both took it on through a binding.
+  const knot = [{ id: 'cls_p_knot', from: 'Someone' }];
   const knotters = () => [
-    makeHero('edda', 'front', 2, { stats: statsOf({ stamina: 400 }) }),
-    makeHero('hollis', 'scout', 2, { stats: statsOf({ stamina: 400 }) }),
+    makeHero('edda', 'front', 3, { stats: statsOf({ stamina: 400 }), inherited: knot }),
+    makeHero('hollis', 'scout', 3, { stats: statsOf({ stamina: 400 }), inherited: knot }),
   ];
 
   it('two heroes who both hold cls_p_knot tie one knot between them', () => {
     // Kill line: the party check in onceLeft in src/engine/combat.ts. Without it, Hollis ties a second knot.
-    expect(castById('edda')!.skills.map((s) => s.id)).toContain('cls_p_knot');
-    expect(castById('hollis')!.skills.map((s) => s.id)).toContain('cls_p_knot');
+    expect(castById('edda')!.skills.map((s) => s.id)).not.toContain('cls_p_knot');
+    expect(knotters().every((h) => h.inherited[0].id === 'cls_p_knot')).toBe(true);
     let secondFall = 0;
     for (let seed = 1; seed <= 8; seed++) {
       const roster = [makeHero('ana', 'back'), makeHero('bo', 'back'), ...knotters()];
@@ -102,8 +105,8 @@ describe('a once a climb skill fires once for the whole party', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const roster = [
         makeHero('ana', 'back'), makeHero('bo', 'back'), makeHero('cy', 'back'),
-        makeHero('joss', 'scout', 2, { stats: statsOf({ stamina: 400 }) }),
-        makeHero('edda', 'front', 2, { stats: statsOf({ stamina: 400 }) }),
+        makeHero('joss', 'scout', 3, { stats: statsOf({ stamina: 400 }) }),
+        makeHero('edda', 'front', 3, { stats: statsOf({ stamina: 400 }), inherited: [{ id: 'cls_p_knot', from: 'Someone' }] }),
       ];
       const c0 = craft(hardy(begin(roster, 1, ['edda', 'joss', 'ana', 'bo', 'cy'], seed)), (x) => {
         for (const id of ['ana', 'bo', 'cy']) x.heroes[at(x, id)].hp = 1;
@@ -120,11 +123,11 @@ describe('a once a climb skill fires once for the whole party', () => {
 
   it('the shared save reaches one fallen hero a climb, whoever holds it', () => {
     // Kill line: the party check in onceLeft, as the save search in knockDown in src/engine/combat.ts reads it.
-    // Dalia (two star mage) holds cls_p_save. A second holder gets it by binding, as a kit passive can be passed on.
+    // Dalia and Tess both took on cls_p_save by binding, as a kit passive can be passed on. Nobody is born with it.
     for (let seed = 1; seed <= 6; seed++) {
       const roster = [
         makeHero('ana', 'back'), makeHero('bo', 'back'),
-        makeHero('dalia', 'caster', 2, { stats: statsOf({ stamina: 400 }) }),
+        makeHero('dalia', 'caster', 3, { stats: statsOf({ stamina: 400 }), inherited: [{ id: 'cls_p_save', from: 'Someone' }] }),
         makeHero('tess', 'caster', 1, { stats: statsOf({ stamina: 400 }), inherited: [{ id: 'cls_p_save', from: 'Someone' }] }),
       ];
       const c0 = craft(hardy(begin(roster, 1, ['ana', 'bo', 'dalia', 'tess'], seed)), (x) => {
@@ -327,19 +330,23 @@ describe('the load repair', () => {
     expect(hero(loaded, 'brannoc').skillRanks).toEqual({ cls_rune_smith_b: 4, cls_rune_smith_B: 1 });
   });
 
-  it('a hero born under three stars keeps its hidden skills hidden', () => {
-    // Kill line: the birthStar check in withDataSkills in src/engine/game.ts.
-    const loaded = loadGame(saveGame(hall([makeHero('edda', 'front', 2), makeHero('orrin', 'front', 1)], 3)))!;
-    expect(hero(loaded, 'edda').skillRanks).toEqual({});
-    expect(hero(loaded, 'orrin').skillRanks).toEqual({});
+  it('a hero born at three stars is given a missing skill with no first use line, and a talent with one stays unseen', () => {
+    // Kill line: the startsUnseen filter in withDataSkills in src/engine/game.ts.
+    const loaded = loadGame(saveGame(hall([makeHero('edda', 'front', 3), makeHero('orrin', 'front', 3), makeHero('quinn', 'back', 4)], 3)))!;
+    expect(hero(loaded, 'edda').skillRanks).toEqual({ cls_knight_B: 1 });
+    expect(hero(loaded, 'orrin').skillRanks).toEqual({ cls_sword_B: 1 });
+    // A four star is given every missing skill, its talent too.
+    expect(hero(loaded, 'quinn').skillRanks).toEqual({ cls_crossbow_b: 1, cls_crossbow_B: 1, cls_crossbow_C: 1 });
+    // toEqual on the whole ranks, so a talent shown by mistake is caught.
+    expect(hiddenSkills(hero(loaded, 'orrin'))).toEqual(['cls_sword_a']);
   });
 
-  it('a hero born at two stars and bound up to three keeps its hidden skills hidden', () => {
-    // Kill line: hero.birthStar < 3 in withDataSkills in src/engine/game.ts. Reading star there would show them.
+  it('a hero born at two stars in an old save is brought up to three, and its talent stays unseen', () => {
+    // Kill line: broughtUp before withDataSkills in loadGame in src/engine/game.ts.
     const loaded = loadGame(saveGame(hall([makeHero('edda', 'front', 3, { birthStar: 2 })], 3)))!;
-    expect(hero(loaded, 'edda')).toMatchObject({ star: 3, birthStar: 2 });
+    expect(hero(loaded, 'edda')).toMatchObject({ star: 3, birthStar: 3 });
     // toMatchObject would let any ranks through, so the ranks are checked whole.
-    expect(hero(loaded, 'edda').skillRanks).toEqual({});
+    expect(hero(loaded, 'edda').skillRanks).toEqual({ cls_knight_B: 1 });
   });
 });
 
@@ -348,15 +355,15 @@ describe('the load repair', () => {
 describe('a retired hero', () => {
   it('stays in the cast, so a save that holds one loads with its skills', () => {
     expect(castById('corra')!.retired).toBe(true);
-    const loaded = loadGame(saveGame(hall([makeHero('corra', 'scout', 1, { skillRanks: { cls_rogue_b: 1 } })], 2)))!;
-    expect(hero(loaded, 'corra').skillRanks).toEqual({ cls_rogue_b: 1 });
+    const loaded = loadGame(saveGame(hall([makeHero('corra', 'scout', 3, { skillRanks: { cls_rogue_b: 1 } })], 2)))!;
+    expect(hero(loaded, 'corra').skillRanks).toEqual({ cls_rogue_b: 1, cls_rogue_B: 1 });
     const c = startClimb(loaded, setupOf(1, ['corra'], 'corra'));
-    expect(c.heroes[0].skills!.map((s) => s.id)).toEqual(['cls_rogue_b']);
+    expect(c.heroes[0].skills!.map((s) => s.id)).toEqual(['cls_rogue_b', 'cls_rogue_B']);
   });
 
   it('is never in the pool and never pulled', () => {
     // Kill line: the retired check in poolLeft in src/engine/summon.ts.
-    for (const star of [undefined, 1]) expect(poolLeft(newGame(1), star).map((h) => h.id)).not.toContain('corra');
+    for (const star of [undefined, 3]) expect(poolLeft(newGame(1), star).map((h) => h.id)).not.toContain('corra');
     for (let seed = 1; seed <= 40; seed++) {
       let s: GameState = { ...newGame(seed), phase: 'hall', dormLevel: 15, grit: 1_000_000_000 };
       for (let i = 0; i < 30; i++) {
@@ -374,8 +381,8 @@ describe('a retired hero', () => {
 const opening: Action[] = [{ type: 'begin' }, { type: 'pickTutorial', id: 'hesper' }, { type: 'pull', banner: 'standard', count: 10 }];
 
 describe('roster heroes through the whole game', () => {
-  it('the first ten can call fixture heroes, as trainees or climbers by star, with skills hidden or shown by star', () => {
-    // Kill line: freshHero in src/engine/summon.ts, which reads def.star and def.skills of a roster hero.
+  it('the first ten can call fixture heroes, as trainees or climbers by star, with skills unseen or shown by the one rule', () => {
+    // Kill line: freshHero and startingRanks in src/engine/summon.ts, which read def.star and def.skills of a roster hero.
     let met = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const s = play(newGame(seed), opening);
@@ -384,20 +391,27 @@ describe('roster heroes through the whole game', () => {
         const h = hero(s, r.heroId);
         const def = castById(r.heroId)!;
         expect(h).toMatchObject({ named: true, star: def.star, birthStar: def.star, role: def.role, name: def.name });
-        if (def.star >= 3) expect(h.skillRanks).toEqual(Object.fromEntries(def.skills.map((x) => [x.id, 1])));
-        else expect(h.skillRanks).toEqual({});
+        const shown = def.skills.filter((x) => def.star >= 4 || SKILL_PLAY[x.id].first === undefined);
+        expect(h.skillRanks).toEqual(Object.fromEntries(shown.map((x) => [x.id, 1])));
+        if (def.star === 3) expect(h.climber).toBe(false);
       }
     }
     expect(met).toBeGreaterThan(0);
   });
 
-  it('a three star arrives as a climber with its kit skills shown', () => {
+  it('a three star arrives as a trainee with its talent unseen, and a four star as a climber with every skill shown', () => {
+    // Kill line: the climber line and startingRanks in freshHero in src/engine/summon.ts.
     const s = grantNamed({ ...newGame(1), phase: 'hall', dormLevel: 2 }, 'brannoc');
-    expect(hero(s, 'brannoc')).toMatchObject({ climber: true, skillRanks: { cls_rune_smith_b: 1, cls_rune_smith_B: 1 } });
-    expect(hiddenSkills(hero(s, 'brannoc'))).toEqual([]);
+    expect(hero(s, 'brannoc')).toMatchObject({ climber: false, birthStar: 3 });
+    expect(hero(s, 'brannoc').skillRanks).toEqual({ cls_rune_smith_B: 1 });
+    expect(hiddenSkills(hero(s, 'brannoc'))).toEqual(['cls_rune_smith_b']);
+    const q = grantNamed({ ...newGame(1), phase: 'hall', dormLevel: 2 }, 'quinn');
+    expect(hero(q, 'quinn').climber).toBe(true);
+    expect(hero(q, 'quinn').skillRanks).toEqual({ cls_crossbow_b: 1, cls_crossbow_B: 1, cls_crossbow_C: 1 });
+    expect(hiddenSkills(hero(q, 'quinn'))).toEqual([]);
   });
 
-  it('a one star\'s kit talent is hidden until it is used in a fight, then it is shown', () => {
+  it('a three star\'s kit talent is hidden until it is used in a fight, then it is shown', () => {
     // Kill line: the shown list in concludeClimb and its use in applyClimb in src/engine/combat.ts.
     let shownAfterUse = 0;
     for (let seed = 1; seed <= 20 && shownAfterUse === 0; seed++) {
@@ -421,10 +435,11 @@ describe('roster heroes through the whole game', () => {
 
   it('the track shows a hidden kit talent, raises its rank and stops at its top', () => {
     // Kill line: trainDay and topRank in src/engine/island.ts, reading kit skills from the cast and SKILL_PLAY.
-    const orrin = makeHero('orrin', 'front', 1, { job: 'training', climber: false });
+    const orrin = makeHero('orrin', 'front', 3, { job: 'training', climber: false, skillRanks: { cls_sword_B: 1 } });
     let s = hall([orrin], 1, { highestFloor: 2 });
+    expect(hiddenSkills(hero(s, 'orrin'))).toEqual(['cls_sword_a']);
     s = away(s);
-    expect(hero(s, 'orrin').skillRanks).toEqual({ cls_sword_a: 1 });
+    expect(hero(s, 'orrin').skillRanks).toEqual({ cls_sword_B: 1, cls_sword_a: 1 });
     expect(trainingTarget(hero(s, 'orrin'))).toBe('cls_sword_a');
     s = away(s, 2);
     expect(hero(s, 'orrin').skillRanks.cls_sword_a).toBe(2);
@@ -435,18 +450,18 @@ describe('roster heroes through the whole game', () => {
     expect(trainingTarget(hero(s, 'orrin'))).toBeNull();
     // A watch has no number to grow, so it stops at rank 2.
     expect(topRank('cls_knight_B')).toBe(2);
-    let k = hall([makeHero('edda', 'front', 2, { job: 'training', climber: false, skillRanks: { cls_knight_a: 1, cls_p_knot: 1 } })], 1, { highestFloor: 2 });
+    let k = hall([makeHero('edda', 'front', 3, { job: 'training', climber: false, skillRanks: { cls_knight_a: 1, cls_knight_B: 1 } })], 1, { highestFloor: 2 });
     expect(trainingTarget(hero(k, 'edda'))).toBe('cls_knight_a');
-    k = away(k, 40);
-    expect(hero(k, 'edda').skillRanks).toEqual({ cls_knight_a: MAX_RANK, cls_p_knot: 1 });
+    k = away(k, 60);
+    expect(hero(k, 'edda').skillRanks).toEqual({ cls_knight_a: MAX_RANK, cls_knight_B: 2 });
   });
 
-  it('a binding passes cls_p_knot from a two star donor at the promised chance, and never stacks a second copy', () => {
+  it('a binding passes on a cls_p_knot the donor took on by binding, at the promised chance, and never stacks a second copy', () => {
     // Kill line: couldPassOn in src/engine/bonds.ts and the PASS_ON_CHANCE roll in bind in src/engine/game.ts.
     const trials = 400;
     let passed = 0;
     for (let seed = 1; seed <= trials; seed++) {
-      const s = hall([makeHero('orrin', 'front'), makeHero('edda', 'front', 2)], seed, { highestFloor: BINDING_FLOOR });
+      const s = hall([makeHero('orrin', 'front', 3), knotted('edda', 'front')], seed, { highestFloor: BINDING_FLOOR });
       expect(bindPreview(s, 'orrin', ['edda'])!.mayPassOn).toEqual([{ donorId: 'edda', passives: ['cls_p_knot'] }]);
       const after = step(s, { type: 'bind', hostId: 'orrin', donorIds: ['edda'] });
       const got = hero(after, 'orrin').inherited;
@@ -459,12 +474,12 @@ describe('roster heroes through the whole game', () => {
     expect(passed / trials).toBeGreaterThan(PASS_ON_CHANCE - 0.07);
     expect(passed / trials).toBeLessThan(PASS_ON_CHANCE + 0.07);
     // A host born with it, or one who took it on already, is offered nothing more from the same donor.
-    expect(couldPassOn(makeHero('hollis', 'scout', 2), makeHero('edda', 'front', 2))).toEqual([]);
-    expect(couldPassOn(makeHero('orrin', 'front', 1, { inherited: [{ id: 'cls_p_knot', from: 'Hollis' }] }), makeHero('edda', 'front', 2))).toEqual([]);
+    expect(couldPassOn(knotted('hollis', 'scout'), knotted('edda', 'front'))).toEqual([]);
+    expect(couldPassOn(makeHero('orrin', 'front', 3), makeHero('edda', 'front', 3))).toEqual([]);
     for (let seed = 1; seed <= 60; seed++) {
-      const s = hall([makeHero('hollis', 'scout', 2), makeHero('edda', 'front', 2), makeHero('dalia', 'caster', 2)], seed, { highestFloor: BINDING_FLOOR });
+      const s = hall([knotted('hollis', 'scout'), knotted('edda', 'front'), knotted('dalia', 'caster')], seed, { highestFloor: BINDING_FLOOR });
       const after = step(s, { type: 'bind', hostId: 'hollis', donorIds: ['edda', 'dalia'] });
-      expect(hero(after, 'hollis').inherited.filter((p) => p.id === 'cls_p_knot')).toEqual([]);
+      expect(hero(after, 'hollis').inherited.filter((p) => p.id === 'cls_p_knot')).toHaveLength(1);
     }
   });
 

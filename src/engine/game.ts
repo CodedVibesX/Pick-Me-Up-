@@ -8,9 +8,9 @@ import { applyClimb, concludeClimb, skipClimb, startClimb, stepClimb } from './c
 import { ENEMIES, floorByNumber } from './floors';
 import { withHeroDefaults } from './hero';
 import { MEAL_MOOD, UNREAD_CAP, passDay, topRank } from './island';
-import { gainXp, levelAfter } from './leveling';
+import { BASE_BY_STAR, gainXp, levelAfter, xpToNext } from './leveling';
 import { nextFloat, nextPick, seedRng } from './rng';
-import { DORM_CAP, bedsAt, climberBunks, dormUpgrade, grantNamed, pull } from './summon';
+import { DORM_CAP, bedsAt, climberBunks, dormUpgrade, grantNamed, pull, startsUnseen } from './summon';
 import type { Action, ClimbReport, ClimbSetup, ClimbState, DayReport, DeadRecord, GameState, HeroState, Job, Order, ReportLine } from './types';
 
 export { DORM_CAP, climberBunks, dormUpgrade };
@@ -246,6 +246,18 @@ export function bind(state: GameState, hostId: string, donorIds: string[]): Game
   return withGrief({ ...state, rng, roster, meal, ossuary: [...state.ossuary, ...dead] }, donors);
 }
 
+/**
+ * The hero the warden offers after the first ten: the first three star named arrival, in arrival order, who is
+ * still alive and is not the first pick. Never a four or five star. Null when no three star arrived.
+ * The star is read from the hero on the roster, not from the summon result: a save closed on this screen by an older
+ * build holds results at one or two stars for heroes that the load has since brought up to three.
+ * The rule and the Offer screen both ask this, so they cannot disagree.
+ */
+export function firstOffer(state: GameState): string | null {
+  const offered = state.lastSummon.find((r) => r.named && r.heroId !== state.tutorialHero && living(state, r.heroId)?.birthStar === 3);
+  return offered ? offered.heroId : null;
+}
+
 /** The one door into the game. After any action, a hero whose mood fell under the line will sit out a climb. */
 export function step(state: GameState, action: Action): GameState {
   const next = act(state, action);
@@ -285,11 +297,9 @@ function act(state: GameState, action: Action): GameState {
       if (state.phase !== 'offer') return state;
       const settled: GameState = { ...state, phase: 'hall' };
       if (!action.accept || !state.tutorialHero) return withFlag(settled, 'session1.refusedBinding');
-      // The best new arrival: the highest star named hero from the first ten.
-      const arrivals = state.lastSummon.filter((r) => r.named && r.heroId !== state.tutorialHero && living(state, r.heroId));
-      const best = arrivals.sort((a, b) => b.star - a.star)[0];
-      if (!best) return withFlag(settled, 'session1.refusedBinding');
-      return withFlag(bind(settled, state.tutorialHero, [best.heroId]), 'session1.acceptedBinding');
+      const offered = firstOffer(state);
+      if (!offered) return withFlag(settled, 'session1.refusedBinding');
+      return withFlag(bind(settled, state.tutorialHero, [offered]), 'session1.acceptedBinding');
     }
 
     case 'setClimber': {
@@ -454,15 +464,33 @@ function fromBeforeSkills(hero: HeroState): HeroState {
 }
 
 /**
- * Run on every load. A hero born at three stars or more holds every skill in its data from the start.
+ * A named hero born under three stars, from a save made before every named hero was three stars or more.
+ * Run on every load, after fromBeforeSkills and before withDataSkills. The hero becomes one born at three
+ * with the same levels: star and birth star 3, and each of the four numbers lifted by the gap between the
+ * two bases. Experience stays under the need for the next level at three stars, so nobody jumps a level.
+ * Everything else is kept. A spare hand is never touched, and a hero born at three or more is left as it is,
+ * so a second load changes nothing.
+ */
+export function broughtUp(hero: HeroState): HeroState {
+  if (!hero.named || typeof hero.birthStar !== 'number' || !(hero.birthStar < 3)) return hero;
+  const gap = BASE_BY_STAR[3] - BASE_BY_STAR[Math.min(5, Math.max(1, Math.round(hero.birthStar)))];
+  const s = hero.stats;
+  const stats = s && typeof s === 'object' ? { strength: s.strength + gap, intelligence: s.intelligence + gap, stamina: s.stamina + gap, agility: s.agility + gap } : s;
+  const xp = Number.isFinite(hero.xp) && Number.isFinite(hero.level) ? Math.min(hero.xp, xpToNext(hero.level, 3) - 1) : hero.xp;
+  return { ...hero, star: 3, birthStar: 3, stats, xp };
+}
+
+/**
+ * Run on every load. When the data holds a skill the hero does not, it is added, unless the one rule in
+ * startsUnseen keeps it unseen: then it waits to show itself in a fight or at the track. A shown skill is never hidden.
  * When the data has gained a skill since the save was made (a signature written in place of the kit's C),
  * the new skill takes the rank of the one it replaced, up to its own top rank, or rank 1, so it is neither hidden nor reset.
  * A skill the hero already holds is never touched, so a second load changes nothing.
  */
 function withDataSkills(hero: HeroState): HeroState {
   const def = castById(hero.id);
-  if (!hero.named || !def || hero.birthStar < 3) return hero;
-  const missing = def.skills.filter((s) => !(s.id in hero.skillRanks));
+  if (!hero.named || !def) return hero;
+  const missing = def.skills.filter((s) => !(s.id in hero.skillRanks) && !startsUnseen(hero.birthStar, s.id));
   if (missing.length === 0) return hero;
   const ranks = { ...hero.skillRanks };
   for (const s of missing) {
@@ -576,6 +604,7 @@ export function loadGame(text: string): GameState | null {
     const roster = data.roster
       .map(withHeroDefaults)
       .map((h) => (old ? fromBeforeSkills(h) : h))
+      .map(broughtUp)
       .map(withDataSkills)
       .map((h) => (out.has(h.id) ? { ...h, climbed: true } : h))
       // An old save knew no refusals. Anyone it holds under the line will not go up, as the rule says.

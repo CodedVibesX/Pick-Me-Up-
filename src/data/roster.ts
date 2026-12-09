@@ -5,7 +5,7 @@
 import type { HeroDef, Role, SkillDef } from '../engine/types';
 import codes from './codes.json';
 import signatureFile from './signatures.json';
-import { KITS, PASSIVE_FOR_ROLE, kitId, signatureEntry, type Signature } from './kits';
+import { KITS, kitId, signatureEntry, type Signature } from './kits';
 
 /** One hero as the importer writes it. */
 export interface RosterRow {
@@ -84,16 +84,20 @@ function skillOf(id: string): SkillDef {
   return { ...kit.def };
 }
 
+/** The plain line for a roster row whose star is not a hero's star, with how to fix it. */
+export function starProblem(row: { id: string; star: unknown }): string | null {
+  const star = row.star;
+  if (Number.isInteger(star) && (star as number) >= 3 && (star as number) <= 5) return null;
+  return `star of ${row.id} is ${String(star)}: a hero is 3, 4 or 5 star. Set the star in the row to 3, 4 or 5.`;
+}
+
 /**
- * The skills a roster hero holds, by star, with the same counts as the 12 today.
- * One star: the talent. Two star: the talent and the shared passive for its role.
- * Three star: the talent and B. Four and five star: the talent, B and an exclusive,
- * which is the hero's signature when one is written, else C.
+ * The skills a roster hero holds, by star. Three star: the talent and B. Four and five star: the talent, B and
+ * an exclusive, which is the hero's signature when one is written, else C. A star under 3 is no hero's star.
  */
-export function ladderOf(row: RosterRow, role: Role): SkillDef[] {
+export function ladderOf(row: RosterRow, _role?: Role): SkillDef[] {
+  if (!(row.star >= 3)) throw new Error(`Roster row ${row.id}: ${starProblem(row)}`);
   const talent = skillOf(kitId(row.class, row.talent));
-  if (row.star <= 1) return [talent];
-  if (row.star === 2) return [talent, skillOf(PASSIVE_FOR_ROLE[role])];
   const second = skillOf(kitId(row.class, 'B'));
   if (row.star === 3) return [talent, second];
   const sig = SIGNATURES.get(row.id);

@@ -107,7 +107,7 @@ export function Binding(props: { game: GameState; dispatch: Send; onBack: () => 
         ))}
         {done.donors.map((d) => (
           <p key={d.id} class="plain death-line">
-            {d.name}. {d.star} {d.star === 1 ? 'notch' : 'notches'}. Bound into {done.host.name}. Dead.
+            {d.name}. {d.named ? `${d.star} ${d.star === 1 ? 'notch' : 'notches'}.` : 'Spare hand.'} Bound into {done.host.name}. Dead.
           </p>
         ))}
         {done.hostLine && (
@@ -222,7 +222,8 @@ export function Binding(props: { game: GameState; dispatch: Send; onBack: () => 
                 {host.name} gains {preview.xp} EXP! Level {preview.levelBefore} to {preview.levelAfter}.
               </p>
               {donors.length > 1 && <p>EXP is split among {donors.length} heroes.</p>}
-              {halved.length > 0 && <p>Rarity gap: EXP halved for {halved.map((d) => d.name).join(', ')}.</p>}
+              {halved.some((d) => d.named) && <p>Rarity gap: EXP halved for {halved.filter((d) => d.named).map((d) => d.name).join(', ')}.</p>}
+              {halved.some((d) => !d.named) && <p>Spare hand: half EXP.</p>}
               {host.named && (
                 <p>
                   Stress +1. Now {preview.fractureAfter} of 5.{preview.fractureAfter >= 5 ? ' At maximum Stress a hero cannot climb!' : ''}

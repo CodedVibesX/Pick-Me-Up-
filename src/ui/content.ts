@@ -19,7 +19,8 @@ export const backgroundUrl = (id: string) => `${base}art/backgrounds/${id}.webp`
  * so a picture that keeps failing stops there. A spare hand has no file and goes straight to initials.
  */
 export function pictureChain(hero: { id: string; name: string; star: number; named: boolean }, size: 'thumb' | 'card'): string[] {
-  const initials = placeholder(hero.name, hero.star);
+  // A spare hand is no hero and gets no pips.
+  const initials = placeholder(hero.name, hero.named ? hero.star : 0);
   if (!hero.named) return [initials];
   return size === 'thumb' ? [thumbUrl(hero.id), cardUrl(hero.id), initials] : [cardUrl(hero.id), initials];
 }

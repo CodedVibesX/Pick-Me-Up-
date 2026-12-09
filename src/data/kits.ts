@@ -70,7 +70,7 @@ type Row = [name: string, preset: PresetName, line: string];
 
 /**
  * The line the first time a hidden skill is used. It only names the skill, because kit lines say what a move does
- * and nothing more. Only the talents and the shared passives get one, since only a one or two star hides a skill.
+ * and nothing more. Only the talents and the shared passives get one. A hero born at three stars starts with those unseen.
  */
 export function firstLine(skillName: string): string {
   return `{name} shows a skill nobody had seen: ${skillName}.`;
@@ -176,7 +176,7 @@ const PASSIVE_TABLE: Record<'knot' | 'save', Row> = {
   save: ['Quick Aid', 'save', '{name} gets to {target} in time.'],
 };
 
-/** Which shared passive a two star of each role gets. */
+/** Which shared passive each role was given at two stars. Nobody is born with one any more, but a save may hold one through a binding. */
 export const PASSIVE_FOR_ROLE: Record<Role, string> = {
   front: 'cls_p_knot',
   scout: 'cls_p_knot',

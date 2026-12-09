@@ -5,9 +5,12 @@
 
 import { CLASS_ALIASES, RACE_ALIASES, readAccent, readCode } from './aliases.mjs';
 
-export const STARS = [1, 2, 3, 4, 5];
+/** The stars a hero may have. A card may still have been drawn at any star from 1 to 5: see ART_STARS. */
+export const STARS = [3, 4, 5];
+/** The stars a card may have been drawn at. A card drawn at another star than the hero's is listed to redraw. */
+export const ART_STARS = [1, 2, 3, 4, 5];
 /** The planned number of heroes at each star, for a warning only. */
-export const STAR_PLAN = { 1: 80, 2: 40, 3: 45, 4: 25, 5: 10 };
+export const STAR_PLAN = { 3: 165, 4: 25, 5: 10 };
 export const ID_PATTERN = /^[a-z][a-z0-9]*$/;
 /** The longest id a row may take, so the id still fits under its thumb on the picture sheet. */
 export const ID_MAX = 14;
@@ -220,14 +223,14 @@ export function readEntry(entry, codes, override = {}) {
     fixes.push(`${id}, star: ${shown(star)} read as ${Number(star)}`);
     star = Number(star);
   }
-  if (!Number.isInteger(star) || star < 1 || star > 5) {
-    failures.push(fail('bad_star', id, 'star', `${shown(merged.star)} is not a star from 1 to 5`, 'set star to a whole number from 1 to 5'));
+  if (!isStar(star)) {
+    failures.push(fail('bad_star', id, 'star', `${shown(merged.star)} is not a star of 3, 4 or 5`, 'set star to 3, 4 or 5'));
   } else out.star = star;
 
   // The star the card was drawn at is Grok's star, before any owner override.
   let drawn = entry.star;
   if (typeof drawn === 'string' && /^\s*[1-5]\s*$/.test(drawn)) drawn = Number(drawn);
-  out.artStar = Number.isInteger(drawn) && drawn >= 1 && drawn <= 5 ? drawn : out.star;
+  out.artStar = isArtStar(drawn) ? drawn : out.star;
 
   const race = readCode(merged.race, codes.races, RACE_ALIASES, codes.races);
   if (!race) {
@@ -314,7 +317,10 @@ function firstNameMap(cast) {
   return out;
 }
 
-const isStar = (n) => Number.isInteger(n) && n >= 1 && n <= 5;
+/** A hero's star: 3, 4 or 5. */
+const isStar = (n) => STARS.includes(n);
+/** The star a card was drawn at: 1 to 5. */
+const isArtStar = (n) => ART_STARS.includes(n);
 
 /**
  * Every way a stored row breaks the shape of a roster row. Used on the pending
@@ -327,8 +333,8 @@ export function rowProblems(row, codes) {
   const out = [];
   if (typeof row.id !== 'string' || !ID_PATTERN.test(row.id) || row.id.length > ID_MAX || RESERVED_IDS.includes(row.id)) out.push(bad('bad_id', 'id', `${shown(row.id)} is not an id a row may take`));
   if (!isNameOk(row.name)) out.push(bad('bad_name', 'name', `${shown(row.name)} is not a name of capitalised words`));
-  if (!isStar(row.star)) out.push(bad('bad_star', 'star', `${shown(row.star)} is not a star from 1 to 5`));
-  if (!isStar(row.artStar)) out.push(bad('bad_star', 'artStar', `${shown(row.artStar)} is not a star from 1 to 5`));
+  if (!isStar(row.star)) out.push(bad('bad_star', 'star', `${shown(row.star)} is not a star of 3, 4 or 5`));
+  if (!isArtStar(row.artStar)) out.push(bad('bad_star', 'artStar', `${shown(row.artStar)} is not a star from 1 to 5`));
   if (typeof row.race !== 'string' || !Object.hasOwn(codes.races, row.race)) out.push(bad('unknown_race', 'race', `${shown(row.race)} is not a race code`));
   if (typeof row.class !== 'string' || !Object.hasOwn(codes.classes, row.class)) out.push(bad('unknown_class', 'class', `${shown(row.class)} is not a class code`));
   if (typeof row.accent !== 'string' || !ACCENT_PATTERN.test(row.accent)) out.push(bad('bad_accent', 'accent', `${shown(row.accent)} is not a hex color`));
