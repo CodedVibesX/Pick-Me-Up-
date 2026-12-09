@@ -12,9 +12,13 @@ import { CHAPTERS, ENEMIES, FLOORS, MISSION_TYPES, RULE_LINES, floorByNumber, ty
 import { climbRefusal, loadGame, saveGame, step } from '../src/engine/game';
 import { levelAfter, maxHpOf } from '../src/engine/leveling';
 import { seedRng } from '../src/engine/rng';
-import type { ClimbState, GameState, HeroState } from '../src/engine/types';
+import type { ClimbState, GameState, HeroState, Role } from '../src/engine/types';
 import { readSave } from '../src/ports/saves';
-import { hall, makeHero, play, setupOf, wall } from './helpers';
+import { hall, makeHero, play, setupOf, wall as wallAtOne } from './helpers';
+
+// A named hero is three star or more since the cast lost its one and two stars, and a save that holds a lower one
+// is changed as it loads. The walls of these tests are three star, so a save of them reads back as it was.
+const wall = (id: string, role: Role = 'front'): HeroState => ({ ...wallAtOne(id, role), star: 3, birthStar: 3 });
 
 // ----- test Press and test floors --------------------------------------------------
 
