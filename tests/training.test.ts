@@ -130,7 +130,8 @@ describe('a day at the track', () => {
 
   it('does nothing on a day the hero climbed', () => {
     const strong = [giant('ana'), giant('bo'), giant('cy', 'back'), giant('dee', 'back')];
-    const s0 = hall([...strong, tobin({ climber: true, skillRanks: { tobin_set_wedge: 1 } })], 4, { highestFloor: 2 });
+    // Tobin climbs among giants and is made as sturdy as they are, so the floor cannot take him.
+    const s0 = hall([...strong, tobin({ climber: true, skillRanks: { tobin_set_wedge: 1 }, stats: { strength: 90, intelligence: 90, stamina: 200, agility: 30 } })], 4, { highestFloor: 2 });
     const won = runClimb(s0, setupOf(3, ['ana', 'tobin', 'cy', 'dee', 'bo'], 'ana'));
     expect(won.lastResult!.outcome.firstClear).toBe(true);
     expect(won.day).toBe(2);

@@ -191,7 +191,7 @@ describe('turning back', () => {
     const c = finish(1, [wall('ana')], 1);
     expect(c.cleared).toBe(false);
     expect(c.retreated).toBe(false);
-    expect(c.round).toBe(30);
+    expect(c.round).toBe(floorByNumber(1)!.maxRounds);
     expect(endText(c)).toBe('The Press does not tire. The party has to fall back.');
     const out = concludeClimb(state, c);
     expect(out.revealsFloor).toBe(true);
@@ -203,10 +203,13 @@ describe('turning back', () => {
 // ----- scout runs ------------------------------------------------------------
 
 describe('scout runs', () => {
+  // Walls, so nobody falls in the two rounds a scout run lasts.
+  const walls = () => [wall('ana'), wall('bo', 'back'), wall('cy', 'medic')];
+
   it('come home by themselves after two rounds, skipped or watched', () => {
     let checked = 0;
     for (let seed = 1; seed <= 20; seed++) {
-      const s1 = step(hall(trio(), seed), { type: 'enterClimb', setup: setupOf(1, trioSlots, 'ana', { scout: true }) });
+      const s1 = step(hall(walls(), seed), { type: 'enterClimb', setup: setupOf(1, trioSlots, 'ana', { scout: true }) });
       const s3 = play(s1, [{ type: 'climbRound' }, { type: 'climbRound' }]);
       if (s3.climb!.done) continue;
       checked += 1;
@@ -223,7 +226,7 @@ describe('scout runs', () => {
   });
 
   it('stay when the Master gives another order instead', () => {
-    const s1 = step(hall(trio(), 2), { type: 'enterClimb', setup: setupOf(1, trioSlots, 'ana', { scout: true }) });
+    const s1 = step(hall(walls(), 2), { type: 'enterClimb', setup: setupOf(1, trioSlots, 'ana', { scout: true }) });
     const s3 = play(s1, [{ type: 'climbRound' }, { type: 'climbRound' }]);
     expect(s3.climb!.done).toBe(false);
     const stayed = step(s3, { type: 'climbRound', order: { type: 'cover', ally: 'bo' } });
@@ -447,7 +450,9 @@ describe('how each kind of floor ends', () => {
     let met = 0;
     let missed = 0;
     for (let seed = 1; seed <= 30; seed++) {
-      for (const startWard of [81, 160]) {
+      // Just above half the post's strength, and full strength.
+      const full = floorByNumber(3)!.wardHp!;
+      for (const startWard of [Math.floor(full / 2) + 1, full]) {
         const state = hall([wall('ana')], seed, { highestFloor: 2 });
         const c = stepClimb(sturdy(startClimb(state, setupOf(3, ['ana'], 'ana')), 7, { ward: startWard }));
         expect(c.done).toBe(true);
@@ -458,7 +463,7 @@ describe('how each kind of floor ends', () => {
         }
         expect(endText(c)).toBe('The brace post still stands. The Press falls back.');
         const hidden = concludeClimb(state, c).hiddenFlag;
-        if (c.scratch.ward > 80) {
+        if (c.scratch.ward > full / 2) {
           met += 1;
           expect(hidden).toBe('floor3.hidden.carvedNames');
         } else {

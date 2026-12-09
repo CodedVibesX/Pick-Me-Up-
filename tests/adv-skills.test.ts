@@ -2,19 +2,31 @@
 // Most tests go through step() or the combat functions with a climb set up by hand after startClimb,
 // the same way tests/climb.test.ts sets up a moment with its sturdy() helper.
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CAST } from '../src/data/cast';
 import { KITS, signatureId, type Signature } from '../src/data/kits';
 import signatureFile from '../src/data/signatures.json';
 import { SKILL_PLAY, fillLine } from '../src/data/skills';
 import { MOVES, applyClimb, concludeClimb, rollDeathCheck, saveChance, startClimb, stepClimb } from '../src/engine/combat';
-import { ENEMIES } from '../src/engine/floors';
+import { ENEMIES, floorByNumber } from '../src/engine/floors';
 import { loadGame, saveGame, step } from '../src/engine/game';
 import { seedRng } from '../src/engine/rng';
 import type { ClimbOutcome, ClimbSetup, ClimbState, GameState, HeroState, LogLine, SkillEffect, Stats } from '../src/engine/types';
 import { giant, hall, makeHero, play, setupOf } from './helpers';
 
 // ----- helpers ---------------------------------------------------------------
+
+// Many tests here let a fight on floor 1 run thirty rounds against enemies that never break, to count what a skill
+// does. The round limit of floor 1 is a balance number, so it is set to thirty for this file and put back after.
+// A test seam, not a rule change: no rule under test reads the limit.
+const FLOOR_ONE = floorByNumber(1)!;
+const KEEP_LIMIT = FLOOR_ONE.maxRounds;
+beforeAll(() => {
+  FLOOR_ONE.maxRounds = 30;
+});
+afterAll(() => {
+  FLOOR_ONE.maxRounds = KEEP_LIMIT;
+});
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
@@ -509,8 +521,9 @@ describe('heal', () => {
     let broth = 0;
     for (let seed = 1; seed <= 10; seed++) {
       const hesper = makeHero('hesper', 'medic', 1, { stats: statsOf({ intelligence: 20, stamina: 400 }) });
+      // Ana starts well under the line and deep enough to stand all thirty rounds, so every heal turn has her to mend.
       const c0 = craft(hardy(begin([makeHero('ana', 'front'), hesper], 1, ['ana', '', 'hesper'], seed)), (x) => {
-        x.heroes[at(x, 'ana')].hp = 1000;
+        x.heroes[at(x, 'ana')].hp = 5000;
       });
       const c = rounds(c0, 30);
       mends += c.log.filter((l) => l.text.startsWith('Hesper mends Ana for ')).length;

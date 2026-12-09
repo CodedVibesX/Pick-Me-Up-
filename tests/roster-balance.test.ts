@@ -3,7 +3,9 @@
 // Mave (back) and Hesper (medic). The fixture's four three stars in the same roles are Orrin (sword),
 // Corra (rogue), Tamsin (archer) and Brin (healer). Both parties have the same levels and the same numbers,
 // so the only difference is the skills. Over 400 seeded climbs each of floors 1, 2 and 3, the kit party
-// must clear within 10 points of today's party and lose within 0.15 heroes a climb of it.
+// must clear within 10 points of today's party and lose within 0.15 heroes a climb of it. Both parties climb at the
+// floor's level line, levelled with the same dice, so a party of four meets real danger there and is not simply
+// wiped out, which would hide any difference in the skills.
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +14,11 @@ vi.mock('../src/data/signatures.json', async () => (await import('./fixtures/ros
 
 import { castById } from '../src/data/cast';
 import { concludeClimb, skipClimb, startClimb } from '../src/engine/combat';
+import { floorByNumber } from '../src/engine/floors';
 import { blankHero } from '../src/engine/hero';
+import { gainXp } from '../src/engine/leveling';
+import { seedRng } from '../src/engine/rng';
+import { xpForLevel } from './probe';
 import type { HeroState, Role } from '../src/engine/types';
 import { hall, setupOf } from './helpers';
 
@@ -25,11 +31,15 @@ const KIT: Record<string, string> = { front: 'orrin', scout: 'corra', back: 'tam
 /** A fresh three star at level 1, with the numbers every three star of that role starts with. */
 const fresh = (id: string, role: Role): HeroState => ({ ...blankHero({ id, name: castById(id)!.name, named: true, star: 3, role }), climber: true, morale: 70 });
 
+/** The same hero grown to this level. The dice depend on the seed and the seat only, so both parties grow alike. */
+const grown = (id: string, role: Role, level: number, seed: number): HeroState => gainXp(fresh(id, role), xpForLevel(level), seedRng(seed))[0];
+
 function probe(party: Record<string, string>, floor: number): { clear: number; deaths: number } {
   let clears = 0;
   let deaths = 0;
   for (let seed = 1; seed <= CLIMBS; seed++) {
-    const roster = ROLES.map((r) => fresh(party[r], r));
+    const level = floorByNumber(floor)!.levelLine;
+    const roster = ROLES.map((r, k) => grown(party[r], r, level, seed * 31 + k));
     const state = hall(roster, seed, { highestFloor: floor - 1 });
     const climb = skipClimb(startClimb(state, setupOf(floor, roster.map((h) => h.id), roster[0].id)));
     const outcome = concludeClimb(state, climb);

@@ -51,7 +51,9 @@ describe('the warden\'s first offer', () => {
 
 describe('a climb on the screen', () => {
   it('is still there after the page is closed, at every stage', async () => {
-    let el = await open(settled());
+    // Tobin goes alone, so he is made sturdy enough to live through the first round and the fight has a middle.
+    const s0 = settled();
+    let el = await open({ ...s0, roster: s0.roster.map((h) => (h.id === 'tobin' ? { ...h, stats: { ...h.stats, stamina: 200 } } : h)) });
     await press(el, '.door.open');
     // Tobin was handed over as a climber, so he can be picked. Send him alone.
     await press(el, '.pickable-roster .tile', 'Tobin Rudd');

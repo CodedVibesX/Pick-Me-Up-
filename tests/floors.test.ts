@@ -130,16 +130,17 @@ describe('rule 1: chapters and beats', () => {
   });
 
   it('keeps floors 1 to 6 as they were, and floors 3 and 6 are gates with one stage and no keeper', () => {
-    // Kill line: a mission, enemy kind, number or hidden goal of floors 1 to 6 in src/engine/floors.ts.
-    // Names and sentences are the owner's to change, so no test pins them.
-    const old = FLOORS.slice(0, 6).map((f) => [f.mission, f.roundsTarget, f.enemies, f.rewards, f.hidden.flag, f.hidden.condition, f.wardHp, f.maxRounds]);
+    // Kill line: a mission, enemy kind, task length, reward or hidden goal of floors 1 to 6 in src/engine/floors.ts.
+    // Names and sentences are the owner's to change, so no test pins them. The counts of enemies, the strength of
+    // the brace post or the surveyor and the round limit are balance numbers: tests/balance.test.ts holds them to the bands.
+    const old = FLOORS.slice(0, 6).map((f) => [f.mission, f.roundsTarget, f.enemies.map((g) => g.kind), f.rewards, f.hidden.flag, f.hidden.condition, f.wardHp !== undefined]);
     expect(old).toEqual([
-      ['subjugate', null, [{ kind: 'drips', count: 6 }, { kind: 'sounders', count: 1 }], { grit: 400, keystones: 10, xp: 80 }, 'floor1.hidden.quarryMark', 'noneDowned', undefined, 30],
-      ['explore', 9, [{ kind: 'drips', count: 6 }, { kind: 'slackwater', count: 1 }], { grit: 600, keystones: 10, xp: 120 }, 'floor2.hidden.surveyStake', 'twoStanding', undefined, 30],
-      ['defend', 8, [{ kind: 'drips', count: 6 }, { kind: 'sounders', count: 2 }], { grit: 800, keystones: 15, xp: 170 }, 'floor3.hidden.carvedNames', 'postAboveHalf', 160, 30],
-      ['escort', 6, [{ kind: 'drips', count: 6 }, { kind: 'keelCrabs', count: 2 }], { grit: 1000, keystones: 15, xp: 230 }, 'floor4.hidden.surveySlate', 'escortUnhurt', 100, 30],
-      ['survive', 8, [{ kind: 'undertow', count: 1 }, { kind: 'weighmen', count: 3 }], { grit: 1400, keystones: 20, xp: 300 }, 'floor5.hidden.heardItSettle', 'noneDowned', undefined, 30],
-      ['seize', 5, [{ kind: 'keelCrabs', count: 2 }, { kind: 'sounders', count: 2 }, { kind: 'weighmen', count: 2 }, { kind: 'tolling', count: 1 }], { grit: 1800, keystones: 25, xp: 380 }, 'floor6.hidden.quarryTally', 'coverUsed', undefined, 30],
+      ['subjugate', null, ['drips', 'sounders'], { grit: 400, keystones: 10, xp: 80 }, 'floor1.hidden.quarryMark', 'noneDowned', false],
+      ['explore', 9, ['drips', 'slackwater'], { grit: 600, keystones: 10, xp: 120 }, 'floor2.hidden.surveyStake', 'twoStanding', false],
+      ['defend', 8, ['drips', 'sounders'], { grit: 800, keystones: 15, xp: 170 }, 'floor3.hidden.carvedNames', 'postAboveHalf', true],
+      ['escort', 6, ['drips', 'keelCrabs'], { grit: 1000, keystones: 15, xp: 230 }, 'floor4.hidden.surveySlate', 'escortUnhurt', true],
+      ['survive', 8, ['undertow', 'weighmen'], { grit: 1400, keystones: 20, xp: 300 }, 'floor5.hidden.heardItSettle', 'noneDowned', false],
+      ['seize', 5, ['keelCrabs', 'sounders', 'weighmen', 'tolling'], { grit: 1800, keystones: 25, xp: 380 }, 'floor6.hidden.quarryTally', 'coverUsed', false],
     ]);
     for (const f of FLOORS.slice(0, 6)) {
       expect(f.rule).toBeUndefined();

@@ -23,11 +23,12 @@ function setupOf(floor: number, slots: string[], leader: string, tactic: Tactic 
   return { floor, slots: s, leader, tactic, scout: false };
 }
 
-const trio = () => [makeHero('ana', 'front'), makeHero('bo', 'back'), makeHero('cy', 'medic')];
+// Three stars, as every named hero is now.
+const trio = () => [makeHero('ana', 'front', 3), makeHero('bo', 'back', 3), makeHero('cy', 'medic', 3)];
 const trioSlots = ['ana', '', 'bo', 'cy', ''];
 
 const five = () => [
-  makeHero('ana', 'front'), makeHero('dee', 'front'), makeHero('bo', 'back'), makeHero('cy', 'medic'), makeHero('eli', 'scout'),
+  makeHero('ana', 'front', 3), makeHero('dee', 'front', 3), makeHero('bo', 'back', 3), makeHero('cy', 'medic', 3), makeHero('eli', 'scout', 3),
 ];
 const fiveSlots = ['ana', 'dee', 'bo', 'cy', 'eli'];
 
@@ -78,15 +79,11 @@ describe('floor data', () => {
 // ----- balance ---------------------------------------------------------------
 
 describe('balance', () => {
-  it('floor 1 with three fresh star 1 heroes clears 55 to 90 percent of the time', () => {
-    const rate = clearRate(1, trio, trioSlots);
-    console.log(`floor 1, trio: ${(rate * 100).toFixed(1)} percent`);
-    expect(rate).toBeGreaterThanOrEqual(0.55);
-    expect(rate).toBeLessThanOrEqual(0.9);
-  });
+  // The bands of the floors for a party of five and a party of three live in tests/balance.test.ts. They replace
+  // the tests that pinned floors 1 and 5 for parties of one star heroes, since a named hero is born at three stars now.
 
-  it('floor 1 with one fresh front hero alone clears at most 10 percent of the time', () => {
-    const rate = clearRate(1, () => [makeHero('ana', 'front')], ['ana']);
+  it('floor 1 with one fresh three star front hero alone clears at most 10 percent of the time', () => {
+    const rate = clearRate(1, () => [makeHero('ana', 'front', 3)], ['ana']);
     console.log(`floor 1, solo: ${(rate * 100).toFixed(1)} percent`);
     expect(rate).toBeLessThanOrEqual(0.1);
   });
@@ -102,12 +99,6 @@ describe('balance', () => {
     for (let s = 1; s <= seeds; s++) if (duel(vet, rookie, seedRng(s)).winner === 'vet') wins += 1;
     console.log(`duel, level 20 star 1 over fresh star 3: ${((wins / seeds) * 100).toFixed(1)} percent`);
     expect(wins / seeds).toBeGreaterThanOrEqual(0.7);
-  });
-
-  it('floor 5 with five fresh star 1 heroes clears under 35 percent of the time', () => {
-    const rate = clearRate(5, five, fiveSlots);
-    console.log(`floor 5, five: ${(rate * 100).toFixed(1)} percent`);
-    expect(rate).toBeLessThan(0.35);
   });
 });
 
@@ -379,18 +370,18 @@ describe('outcomes', () => {
 
   it('pays a first clear in full and a second clear no grit and no keystones', () => {
     let out;
-    let state: GameState = makeState(trio(), 1);
+    let state: GameState = makeState(five(), 1);
     // A seed hunt always has a bound, and says when it found nothing.
     for (let seed = 1; seed <= 500 && !out; seed++) {
-      state = makeState(trio(), seed);
-      const c = skipClimb(startClimb(state, setupOf(1, trioSlots, 'ana')));
+      state = makeState(five(), seed);
+      const c = skipClimb(startClimb(state, setupOf(1, fiveSlots, 'ana')));
       if (c.cleared) out = concludeClimb(state, c);
     }
     if (!out) throw new Error('no seed clears floor 1');
     expect(out.firstClear).toBe(true);
     expect(out.grit).toBe(400);
     expect(out.keystones).toBe(10);
-    const after = applyClimb(state, out, ['Ana', 'Bo', 'Cy']);
+    const after = applyClimb(state, out, ['Ana', 'Dee', 'Bo', 'Cy', 'Eli']);
     expect(after.highestFloor).toBe(1);
     expect(after.grit).toBe(400);
     expect(after.keystones).toBe(10);
@@ -404,7 +395,8 @@ describe('outcomes', () => {
     let found = false;
     for (let s2 = 1; s2 <= 500 && !found; s2++) {
       const st = { ...after, rng: seedRng(s2) };
-      const c = skipClimb(startClimb(st, setupOf(1, after.roster.slice(0, 1).map((h) => h.id).concat(['', ...after.roster.slice(1).map((h) => h.id)]), after.roster[0].id)));
+      const slots = fiveSlots.map((id) => (after.roster.some((h) => h.id === id) ? id : ''));
+      const c = skipClimb(startClimb(st, setupOf(1, slots, slots.find((id) => id !== '')!)));
       if (!c.cleared) continue;
       found = true;
       const again = concludeClimb(st, c);
