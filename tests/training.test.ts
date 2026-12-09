@@ -69,6 +69,18 @@ describe('a day at the track', () => {
     expect(trainingTarget(hero(s, 'noemi'))).toBe('noemi_lift_the_weight');
   });
 
+  it('works on the lowest ranked of two skills that both grow', () => {
+    // Everard Coyle is in the cast, born at four stars. True Eye and Measured Press both grow with rank.
+    const everard = makeHero('everard', 'caster', 4, { job: 'training', skillRanks: { everard_true_eye: 2, everard_measured_press: 1, everard_ruled_brace: 2 } });
+    let s = track([everard]);
+    // Kill line: if the track picked the highest ranked skill, it would work on True Eye here.
+    expect(trainingTarget(hero(s, 'everard'))).toBe('everard_measured_press');
+    s = away(s, 2);
+    expect(hero(s, 'everard').skillRanks).toEqual({ everard_true_eye: 2, everard_measured_press: 2, everard_ruled_brace: 2 });
+    // Level again, so the cast's own order decides: True Eye comes first.
+    expect(trainingTarget(hero(s, 'everard'))).toBe('everard_true_eye');
+  });
+
   it('stops at the top rank, and then there is nothing to strain over', () => {
     expect(MAX_RANK).toBe(5);
     const top = track([noemi({ skillRanks: { noemi_strap_and_stick: 5, noemi_lift_the_weight: 5 }, push: true })]);

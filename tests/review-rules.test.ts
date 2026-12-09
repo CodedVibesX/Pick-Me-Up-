@@ -223,6 +223,16 @@ describe('the mercy rule', () => {
     expect([hero(s, 'ana').morale, hero(s, 'ana').refusing]).toEqual([18, [{ why: 'low' }]]);
   });
 
+  it('counts someone who was hurt before the day as unable to lead before it', () => {
+    // A lone trainee with a trained skill, hurt since yesterday, with no refusal. The strain mends, the day gives no rest,
+    // and being left a trainee takes 2: from 21 to 19. Nobody could lead before (hurt) and nobody could after (worn down),
+    // so the rule lifts him. Kill line: if a hurt hero counted as fit, he would be left at 19 and refusing.
+    const tobin = makeHero('tobin', 'front', 1, { climber: false, job: 'rest', hurt: true, morale: 21, skillRanks: { tobin_set_wedge: 2 } });
+    const s = away(hall([tobin], 1, { highestFloor: 2 }));
+    expect(hero(s, 'tobin')).toMatchObject({ hurt: false, morale: 20, refusing: [] });
+    expect(s.reports[s.reports.length - 1].lines).toContainEqual({ kind: 'lifted', ids: ['tobin'] });
+  });
+
   it('never mends a strain made by that very day, and never mends Stress', () => {
     // A lone grieving hero is pushed at the track. Nobody could lead before the day. On a day he strains, the strain stands.
     let found = false;

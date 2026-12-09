@@ -48,12 +48,12 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 - Island life, first pass by the reviewer: 78, clear. Top issue: the Binding House named a skill nobody had seen. Fixed, along with four sentences on the screens that the rules did not honour.
 - Between the passes, two rounds of agents played the game with scripts in their own copies, since the reviewer can only read. The first round found a mercy rule that cancelled low mood for small rosters, a refusal that outlived its cause, a wrong date that could stop time, and saves that could not open. The second round reran those scripts against the fixes and attacked the fixes. Everything they found is fixed, with one known choice left open: changing the device clock gives days and free summons, and the decision log says so.
 - Before the build, five reviewers attacked the design, and their notes changed it. After the build, three more wrote 149 tests against the finished rules without having built them, and five real faults came out and were fixed.
-- 157 deliberate breaks were made in the rules and the screens, one at a time, to see whether a test would notice. A test noticed each one when it was made, except 2 that no play can reach.
+- About 160 deliberate breaks were made in the rules and the screens, one at a time, to see whether a test would notice. After the last rewrite the first list was run again against the final code. That found two rules no test was watching any more, and both have tests now. Every break is noticed, except 2 that no play can reach.
 - Earlier rounds, on the first build: 54 blocked, then 82 and 87 clear.
 
 ## Done
 
-- 2026-12-08: Island life. Days, jobs, mood, refusals, the training track, the cook, the Binding House, and skills in the fight. 431 tests.
+- 2026-12-08: Island life. Days, jobs, mood, refusals, the training track, the cook, the Binding House, and skills in the fight. 433 tests.
 - 2026-12-05: Review fixes. Climbs live in the save, ranks are real, the result card always shows, the dormitory can be upgraded, and the screens have tests. 168 tests.
 - 2026-12-05: First build of the new game. Engine, screens, voice files, art. The village test world and its engine package were removed with the owner's approval.
 - 2026-12-05: Story bible, cast of 12, 12 voice files and art prompts written.

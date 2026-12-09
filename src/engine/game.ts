@@ -246,9 +246,7 @@ export function bind(state: GameState, hostId: string, donorIds: string[]): Game
 /** The one door into the game. After any action, a hero whose mood fell under the line will sit out a climb. */
 export function step(state: GameState, action: Action): GameState {
   const next = act(state, action);
-  if (next === state) return state;
-  // A day that turned has settled for itself who will not go up, and may have freed a save where nobody could lead.
-  return next.day !== state.day ? next : withLowMood(state, next);
+  return next === state ? state : withLowMood(state, next);
 }
 
 function act(state: GameState, action: Action): GameState {
