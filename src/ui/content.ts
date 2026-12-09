@@ -39,6 +39,20 @@ export const WARDEN = {
   noBeds: 'No free beds, Master! Upgrade the dormitory to summon more.',
   noGrit: 'Not enough Grit, Master!',
   noKeystones: 'Not enough Keystones, Master!',
+  /** Said in the hall report on the day a place opens. */
+  opened: {
+    track: 'The Training Ground is open, Master! Assign heroes and watch their skills grow!',
+    binding: 'Good news, Master! Enhancement is open. Efficient growth, one tap away!',
+    dining: 'The Dining Hall is open, Master! Assign a Chef. Climbers eat first!',
+  },
+  /** His answer to the day's feedback. He only ever sells what is on his board. */
+  feedbackTip: {
+    beds: 'Upgrade the Dormitory, Master! More beds, more bunks, more heroes!',
+    idle: 'Idle heroes are wasted heroes, Master! Assign a job, or Enhance your extras!',
+    death: 'They are at rest now! A new Summon will fill that bunk, Master!',
+  },
+  /** At the top of the Enhancement screen. */
+  bindingPitch: 'Efficient growth, Master! One strong hero is worth two weak ones.',
   tips: ['Enhance your extras for fast growth!', 'Do not get attached to one star heroes.', 'Scout with heroes you can spare.', 'Spend Keystones for better summons!'],
   rumors: [
     'They say the Dripstone crews climbed in threes and never lost a three.',
@@ -61,7 +75,7 @@ export interface Place {
   y: number;
   w: number;
   h: number;
-  opens?: 'summon' | 'roster' | 'wall' | 'warden' | 'climb' | 'binding' | 'tempering' | 'locked';
+  opens?: 'summon' | 'roster' | 'wall' | 'warden' | 'climb' | 'binding' | 'track' | 'dining' | 'tempering' | 'locked';
   /** What the sign says while the place is shut. */
   note?: string;
   /** The floor that has to be cleared before the place opens. */
@@ -79,11 +93,11 @@ export const PLACES: Place[] = [
   { id: 'tempering', label: 'Promotion', plain: 'the Tempering House', x: 804, y: 178, w: 88, h: 86, opens: 'tempering' },
   { id: 'pavilion', label: 'Warden', x: 502, y: 212, w: 60, h: 80, opens: 'warden' },
   { id: 'dormitory', label: 'Dormitory', x: 244, y: 214, w: 150, h: 96, opens: 'roster' },
-  { id: 'dining', label: 'Dining Hall', x: 396, y: 244, w: 92, h: 84, opens: 'locked', note: 'Opens after floor 4.', opensAfter: 4 },
+  { id: 'dining', label: 'Dining Hall', x: 396, y: 244, w: 92, h: 84, opens: 'dining', note: 'Opens after floor 4.', opensAfter: 4 },
   { id: 'wall', label: 'Hall of Rest', plain: 'the Plumb Wall', x: 902, y: 226, w: 160, h: 34, opens: 'wall' },
   { id: 'craft', label: 'Craft Row', x: 742, y: 262, w: 340, h: 118, opens: 'locked', note: 'Opens after floor 6.', opensAfter: 6 },
   { id: 'recovery', label: 'Recovery House', x: 288, y: 344, w: 156, h: 100, opens: 'locked', note: 'Opens after floor 8.', opensAfter: 8 },
-  { id: 'training', label: 'Training Ground', x: 512, y: 366, w: 246, h: 108, opens: 'locked', note: 'Opens after floor 2.', opensAfter: 2 },
+  { id: 'training', label: 'Training Ground', x: 512, y: 366, w: 246, h: 108, opens: 'track', note: 'Opens after floor 2.', opensAfter: 2 },
   { id: 'scaffold', label: 'Second Ring', x: 918, y: 372, w: 110, h: 100, opens: 'locked', note: 'Tier 2. Opens after floor 10, for a price.', opensAfter: 10 },
 ];
 

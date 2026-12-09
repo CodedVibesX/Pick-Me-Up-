@@ -12,6 +12,9 @@ The title is a working title.
 - Look down on the island. Everyone on your roster stands on it as a small pixel figure. Hover over one to see their full art.
 - Open the roster and a hero's page, and talk to them. For now a stand in voice answers with lines from that hero's own file.
 - Choose who is a climber, then send a party through the gate. Watch the climb as a log, give up to three orders, and read the result. A climb is saved round by round, so closing the page does not undo it.
+- Give people jobs: rest, the training track, the kitchen. A day turns when you clear a new floor or come back on a later date, and a hall report says what it did.
+- Watch a low star show a skill nobody knew they had.
+- Open the Binding House after floor 3. It shows the real numbers first.
 - Visit the wall where the dead are named.
 
 ## Run it

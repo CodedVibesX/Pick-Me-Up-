@@ -2,7 +2,7 @@
 // Numbers here come from the owner's brief. Change them only with the owner's word.
 
 import { CAST, castById } from '../data/cast';
-import { baseStats } from './leveling';
+import { blankHero } from './hero';
 import { nextFloat, nextPick } from './rng';
 import type { Banner, GameState, HeroDef, HeroState, RngState, SummonResult } from './types';
 
@@ -76,26 +76,11 @@ const SPARE_TRADE = ['carter', 'thatcher', 'reed cutter', 'washer', 'tinker', 'd
 
 function freshHero(def: HeroDef): HeroState {
   return {
-    id: def.id,
-    name: def.name,
-    named: true,
-    birthStar: def.star,
-    star: def.star,
-    level: 1,
-    xp: 0,
-    stats: baseStats(def.star, def.role),
-    role: def.role,
-    morale: 60,
-    bond: 0,
-    fracture: 0,
+    ...blankHero({ id: def.id, name: def.name, named: true, star: def.star, role: def.role }),
     // One and two star people arrive as trainees. The Master decides who climbs.
     climber: def.star >= 3,
-    scars: 0,
-    survivedClimbs: 0,
-    skillRanks: Object.fromEntries(def.skills.filter((s) => s.kind !== 'passive').slice(0, def.star >= 3 ? 2 : 1).map((s) => [s.id, 1])),
-    job: 'none',
-    memory: [],
-    sawEditedVision: false,
+    // A one or two star's skills are hidden until they are used. A three star or better arrives with all of theirs.
+    skillRanks: def.star >= 3 ? Object.fromEntries(def.skills.map((s) => [s.id, 1])) : {},
   };
 }
 
@@ -105,27 +90,7 @@ function spareHand(index: number, rng: RngState): [HeroState, RngState] {
   const [roleRoll, r3] = nextFloat(r2);
   const role = roleRoll < 0.5 ? 'front' : 'back';
   return [
-    {
-      id: 'spare-' + String(index).padStart(4, '0'),
-      name: given + ' the ' + trade,
-      named: false,
-      birthStar: 1,
-      star: 1,
-      level: 1,
-      xp: 0,
-      stats: baseStats(1, role),
-      role,
-      morale: 50,
-      bond: 0,
-      fracture: 0,
-      climber: false,
-      scars: 0,
-      survivedClimbs: 0,
-      skillRanks: {},
-      job: 'none',
-      memory: [],
-      sawEditedVision: false,
-    },
+    { ...blankHero({ id: 'spare-' + String(index).padStart(4, '0'), name: given + ' the ' + trade, named: false, star: 1, role }), morale: 50 },
     r3,
   ];
 }

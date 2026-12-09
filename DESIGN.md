@@ -45,16 +45,22 @@ These eight come from the owner's brief and outrank everything else.
 - Climbs on floors 1 to 6: who goes, front and back rows, a leader, a tactic, three orders, death checks and the result card. A climb in progress is part of the save, so closing the page cannot undo it.
 - Ranks: only climbers and spare hands can be sent up, and climber bunks are limited to one for every two beds.
 - The dormitory can be upgraded for more beds.
+- Days on the island. A day turns on a first clear, or when the player comes back on a later date. A hall report says what the day did.
+- Jobs: rest, the training track and the cook. Mood moves with them.
+- Refusals: a hero in grief or in low mood will not go up, and the party screen says who and why.
+- The Binding House, with real numbers before the choice and plain words after it.
+- Skills: 18 of the cast's skills work in the fight. A low star's skill stays hidden until it is used.
 - The Plumb Wall, where the dead are named.
 - One save in the browser, written after every action, each round of a climb included.
 
 ## Not built yet
 
+- Floors past 6. Once floor 6 is cleared the gate has nothing to offer.
 - The chapter beats as scenes, and overheard talk between heroes.
-- Jobs on the island: training and cooking. Upgrades for every building except the dormitory.
-- The Binding House beyond the warden's first offer. Tempering and the stone run.
-- Requests, gifts, refusals shown on the party screen, and the scout rule beyond a first draft.
-- Rest, the dining hall buff, and a salve for the Item order.
+- Upgrades for every building except the dormitory.
+- Tempering and the stone run.
+- Requests and gifts. An order refused at 3 Stress. The scout rule beyond a first draft.
+- A salve for the Item order. Five skills that are written and not yet in the fight. A use for rank in the skills that have no number to grow.
 - Three save slots with export. Live voices. The hosted page.
 
 ## Not decided yet

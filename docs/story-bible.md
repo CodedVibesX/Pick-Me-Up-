@@ -66,6 +66,8 @@ A hero's birth star never changes. A tempered one star is still treated by the o
 
 The app and the people do not use the same words. System text uses the middle column. Heroes, the Plumb Wall, the empty bunk and chat use the right column. Code uses the left column.
 
+Which is which: screens, buttons, toasts, the hall report and the warden use the app's words. The scrying log, the plain lines on cards, memory lines, the Plumb Wall and hero lines use the people's words.
+
 | In the data | What the app says | What the people say |
 |---|---|---|
 | tower | the Tower | the Prop |
@@ -87,6 +89,25 @@ The app and the people do not use the same words. System text uses the middle co
 | weekday door | Daily Expedition | the stone run |
 | hall | your Hall | the Plinth |
 | player | Master | the Master |
+| day | Day 4 | the day |
+| training job | Training | the track |
+| pushed training | Intensive Training | pushed |
+| strain | "Needs a rest!" | hurt at the track |
+| a strain mended | "Rested up!" | mended |
+| the worn down lifted to the line | "Feeling better!" | found a little heart |
+| cook | Chef | the cook |
+| meal | Climbers' Meal | supper |
+| morale | Mood | not said |
+| refusal | "Taking a break!" | will not go up |
+| those kept out of a party | "Staying behind!" | not said |
+| low mood | Mood under 20 | worn down |
+| no job | Idle | sat about |
+| a trained trainee | "Would like a Climber bunk!" | left down |
+| skill rank | Rank 2 | not said |
+| a skill first shown | "New skill discovered!" | said plainly |
+| a passive taken on | "Inherited!" | carried from a name |
+| hall report | Hall Report | not said |
+| complaint | Feedback | a complaint |
 
 Grit is pale stone dust that the Prop sheds when a floor settles. Keystones are cut wedges from the old pillars, which the guild owns. In the owner's brief these two were placeholders called Ash and Cinder. The three tempering stones keep their names: Ember for heat, Tide for the quench, Gale for the cooling draught.
 
@@ -150,6 +171,17 @@ Benedek Sorrel. Tall, grey, patient and cheerful. He stands in the lantern pavil
 - "The sea was a hand higher last feast day. Someone measured."
 - "Trainees who eat with climbers last longer. Nobody knows why."
 
+**His other fixed lines.** All of them are data in `src/ui/content.ts`. None may speak of climbing in groups, of trust, of eating together, of bonds, or of anyone holding anyone. He sells only what is on his board.
+
+- When the training track opens: "The Training Ground is open, Master! Assign heroes and watch their skills grow!"
+- When the Binding House opens: "Good news, Master! Enhancement is open. Efficient growth, one tap away!"
+- When the dining hall opens: "The Dining Hall is open, Master! Assign a Chef. Climbers eat first!"
+- At the top of the Enhancement screen: "Efficient growth, Master! One strong hero is worth two weak ones."
+- When the first offer is refused: "Of course, Master! Maybe later!"
+- To feedback about the beds: "Upgrade the Dormitory, Master! More beds, more bunks, more heroes!"
+- To feedback about idleness: "Idle heroes are wasted heroes, Master! Assign a job, or Enhance your extras!"
+- To feedback about a death: "They are at rest now! A new Summon will fill that bunk, Master!"
+
 **The sentences that sound wrong.** One per chapter. They are fixed here. He says each one once, in the same bright voice, and then goes straight on.
 
 - Chapter 1, after the first death the player causes: "They are at rest now! I knew a man who held a whole floor alone, Master. Nobody wrote down who was holding him."
@@ -163,7 +195,10 @@ These restate the owner's brief so that writers do not have to open it.
 - Enemy names, counts and habits stay hidden until someone from a party returns alive from that floor. A total wipe teaches nothing except that the floor was lethal. There is a scout toggle. The app praises a scout run that dies. The Plumb Wall does not.
 - The first floors may kill the people the player started with.
 - New one and two star heroes arrive as trainees. They sleep worse, they do not get the dining hall's buff, and they still take a bed. The player chooses who becomes a climber. Only a climber can be sent through the Leak, and there is one climber bunk for every two beds. Spare hands can always be sent. Heroes know which row they are in.
-- If a named hero dies, every living hero with a pair bond to them may refuse the next climb. The party screen shows the refusal.
+- If a named hero dies, every living hero who is tied to them will not go up until a day has turned. A hero whose mood falls under 20 will not go up either, until a day ends with their mood at 20 or more. The party screen shows who and why, and never fills the place.
+- A day turns on the Plinth when a floor is cleared for the first time, and when the Master comes back on a later date. Rest, training and the cook are counted when the day turns. The hall report says what the day did.
+- A named hero can hold one job: rest, the training track after floor 2, or cook after floor 4. A hero with no job loses a little mood each day. The cook does not climb.
+- A one or two star's skills are hidden until they are used in a fight or seen at the track. A three star or better arrives with theirs shown.
 - The result card names the best of those who came back. If nobody came back, it says there is no one to name, then lists the dead.
 - Dead is dead. Nothing returns a dead hero: no item, no banner, no late promise.
 - Binding and careless scouting are temptations. The game allows them and never requires them.
@@ -327,10 +362,33 @@ Dated. Newest at the bottom. A later session continues from here and does not re
 | 2026-12-05 | An independent review scored the first build 54 out of 100 and blocked the push. The rows below are the rule choices made while fixing what it found. | Builder |
 | 2026-12-05 | Provisional: only climbers and spare hands can be sent through the Leak. A named trainee stays on the Plinth until given a climber bunk, and there is one climber bunk for every two beds. The tutorial hero is handed over as a climber. A three star or better arrives as a climber while a bunk is free. The brief says the player chooses who becomes a climber and gives no limit. | Builder, waiting on the owner |
 | 2026-12-05 | Provisional: experience is paid only for a cleared floor, and only a cleared floor counts as a climb survived. A party cannot turn back before the first round. This closes a way to collect rewards by going in and coming straight out. | Builder, waiting on the owner |
-| 2026-12-05 | Provisional: the best of the climb gains 5 mood only when the floor was cleared, and one step of bond with the Master the first time that floor is cleared. The brief says a little morale and bond and gives no numbers. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: the best of the climb gains 5 mood and one step of bond with the Master the first time a floor is cleared. A repeat clear gives neither. The brief says a little morale and bond and gives no numbers. | Builder, waiting on the owner |
 | 2026-12-05 | Provisional: an Item order with nothing to use is not spent. Nobody carries a salve in this build, so the Item button is shut. | Builder, waiting on the owner |
 | 2026-12-05 | Provisional: a climb in progress is part of the save. Closing the page in the middle of a fight leaves it exactly where it was, and the result card stays in front until it is read. Skipping a scout run brings the scouts home after their two rounds, the same as watching it. | Builder, waiting on the owner |
 | 2026-12-05 | Provisional: the warden says his chapter 1 sentence on the first result card that lists a death. If the first death came by binding, he says it at his pavilion on the next visit. Either way he says it once. | Builder, waiting on the owner |
 | 2026-12-05 | Provisional: a place that has opened but has nothing inside it yet shows the sign "Unlocked! Coming soon, Master!". | Builder, waiting on the owner |
 | 2026-12-05 | Provisional: the dormitory can be upgraded from its own screen. A level costs 500 Grit times the new level through level 5, and 10 Keystones times the new level from level 6. The brief says beds are bought and which currency pays, and gives no prices. | Builder, waiting on the owner |
 | 2026-12-05 | Provisional: a save with no named hero alive and nobody left to call cannot go on, and the gate says so. Spare hands will not climb without a named leader. The brief gives no rule for this. | Builder, waiting on the owner |
+| 2026-12-05 | The owner said yes to the island life pack: the Binding House screen, refusals, training, a cook and hidden talents. | Owner |
+| 2026-12-05 | The owner split the work. The owner makes the characters with Grok. The builder makes the game and the floors. | Owner |
+| 2026-12-05 | Five reviewers attacked the island life design before it was built. Their notes changed the day, rest, refusals, the rule for trained trainees and the list of skills. The rows below are the choices that came out of it. | Builder |
+| 2026-12-05 | Provisional: a day turns on the first clear of a floor, and when the Master returns on a later date. It is one day however long the absence. If the clock is found to have gone back, the game follows it and turns no day, so one wrong date cannot stop time. A free summon date that is ahead of the clock is pulled back to today on any visit. A return waits while a climb is under way or a result card is unread. A player who winds the clock back and forth gains a day and a free summon each time round. Winding it forward always did the same, and it is left alone: it is their own game. Failed climbs, retreats and repeats do not turn it. A scout run turns it only when it clears a floor for the first time. The brief says time inside runs faster and gives no rule for the tick. A day for every climb was not taken: a throwaway climb with one leader and spare hands is free of risk, so days could be farmed. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: rest gives a climber 8 mood a day and a trainee 4. No job costs 2 a day. A trainee with a skill at rank 2 or higher loses 2 a day for as long as they are still a trainee. The track has 3 places. The meal gives each named climber in the next party 5, and any climb eats it. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: being called home after a round costs 5 mood. A floor that outlasts the party costs 5. A witness tied to someone who is bound loses 10 more. Being moved back to the trainees costs 10. The brief asks for these costs and gives no numbers. The cost to an older climber when a trainee is promoted past them waits for tempering. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: a skill takes 2 days at the track to reach rank 2, then 4, 6 and 8, up to rank 5. Each rank above the first adds a tenth to a skill's numbers. A skill with no number to grow, such as Lifeline, stops at rank 2, which still counts toward tempering. A skill that is not in the fight yet cannot be trained. Pushed training doubles progress, with a 1 in 10 chance each day of a strain: that day and the next bring no progress, 5 mood is lost, and the hero cannot climb until the next day. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: a refusal is certain, not a chance. Only a day turning can end one, never a climb, so a throwaway climb cannot clear it. A hero holds at most one for grief and one for low mood. A grief ends with the first day that turns after it. Low mood lasts for as long as the mood is under 20 when a day turns. The brief says a hero under 20 may refuse the next climb, once. When the Master returns and a day turns: if no named hero was free of refusals and strains just before it, and none would be just after it, every named hero under 20 comes up to 20, and the hall report says who. So low mood alone cannot keep a save shut across two returns. A strain or a grief made by that very day stands. A trainee or the cook counts as free, because the Master can give them a bunk or relieve them. Stress is never mended this way: a roster where every named hero is at 5 Stress stays shut, and the gate says so. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: grief, and the extra cost of a binding, reach those with a pair bond from a floor cleared together and those with an old tie listed in `src/data/ties.ts`. Old ties run one way. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: with more than one donor, the experience from a binding is the total divided by the number of donors. The brief says "split if multiple donors". | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: a hero's own skills share the weight of their role's special move, so a party is about as strong as before. Eighteen of the cast's skills do something in a fight, through nine kinds of effect. A heal is in the pool only while somebody is hurt. Every number is data in `src/data/skills.ts`, and every one is new. Five are written and not yet in the fight, because as first designed they did nothing or did harm: Dry Feet, Spring Hand, Slow Fall, Hold the Door and Taste the Drip. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: a skill that reaches a fallen ally makes that ally's death check count a living medic. It never adds to a real medic, so it stays inside the brief's formula. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: Sure Knot keeps one ally a climb on their feet. Measured over 1000 climbs of floor 5 with five heroes, it takes deaths from 0.11 to 0.02 a run. Every other party measured stays within 5 points of its old clear rate. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: a save from before skills were in the fight hides the free skill of each one and two star hero again, and shows a three star or better all of theirs. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: the hall report has no overheard line yet. Three new moments exist for hero files: grieving, worn down and carrying. No file has lines for them yet, so the screens show only the plain reason. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: ten skill descriptions were changed to say only what the skills do in a fight: Warm Broth, Form the Line, Lifeline, Sure Knot, Strap and Stick, Lift the Weight, Dead Weight, Ruled Brace, Next Watch and Long Night. Strap and Stick and Lifeline only matter when no medic is standing at the end, which leaves Strap and Stick weak on a hero who is the medic. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: everyone who comes home from the first clear of a floor with nobody dead gains 5 mood. A repeat clear gives no mood to anybody, so a floor already cleared cannot be used to mend mood. The brief does not ask for this bonus. It has been in the game since the first build. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: the Hall keeps the last 5 unread reports, and the report screen says so when 5 are waiting. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: a save that holds something the rules cannot read is repaired as it loads. The bad field gets its starting value. A climb that is not a climb is dropped, and so is a report line or a result card that the screens could not draw. A save from before days gives a low mood refusal at once to anyone it holds under 20. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: a climber at 5 Stress stays on the party screen among those who are out, with the plain word for it. Nothing brings them back yet. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: in a binding, only a passive that does something in a fight can be passed on, and only one the host does not hold. Today that is Sure Knot alone. Dry Feet and Spring Hand are written and do nothing yet. The screen lists what could be passed on before the choice. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: a meal belongs to the cook who made it. It is thrown away when the cook is changed, relieved or bound. | Builder, waiting on the owner |
+| 2026-12-05 | Provisional: the Binding House does not name a skill nobody has seen. For a donor who has not shown everything, it says the chance to inherit is unknown. What was passed on is named after the binding, when the donor is dead. | Builder, waiting on the owner |

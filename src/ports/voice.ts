@@ -4,7 +4,10 @@
 
 const files = import.meta.glob('../../heroes/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
-export type Moment = 'any' | 'old life' | 'why here' | 'after a death' | 'after a binding' | 'refusing' | 'glad' | 'to the Master';
+export type Moment =
+  | 'any' | 'old life' | 'why here' | 'after a death' | 'after a binding' | 'refusing' | 'glad' | 'to the Master'
+  // A hero file may also hold lines for these three. Nothing else is ever said in their place.
+  | 'grieving' | 'worn down' | 'carrying';
 
 export interface VoiceRequest {
   heroId: string;
@@ -39,6 +42,17 @@ export function sampleLines(heroId: string): { moment: string; text: string }[] 
 
 export function hasVoice(heroId: string): boolean {
   return sampleLines(heroId).length > 0;
+}
+
+/**
+ * One line for exactly this moment, or nothing. Used where an everyday line would be wrong,
+ * such as the hour after a death. A hero whose file has no line for the moment stays silent.
+ */
+export function speakOnly(request: VoiceRequest): string | null {
+  const pool = sampleLines(request.heroId).filter((l) => l.moment === request.moment);
+  if (pool.length === 0) return null;
+  const line = pool[Math.abs(request.turn) % pool.length].text;
+  return line.split('{dead}').join(request.dead ?? 'They');
 }
 
 /** The stand in voice: one line, in character, from that hero's own file. */

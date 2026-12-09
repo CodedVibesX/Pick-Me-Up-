@@ -18,7 +18,7 @@ export const CAST: HeroDef[] = [
         "id": "hesper_warm_broth",
         "name": "Warm Broth",
         "kind": "skill",
-        "what": "She cleans and binds the worst wound in the party and puts something hot in them, healing the most hurt ally a little and steadying their nerve."
+        "what": "She cleans and binds the worst wound in the party and puts something hot in them, healing the most hurt ally a little."
       }
     ]
   },
@@ -98,7 +98,7 @@ export const CAST: HeroDef[] = [
         "id": "ambrose_form_the_line",
         "name": "Form the Line",
         "kind": "skill",
-        "what": "He calls the front row into step with his parade voice, and for a few turns each of them takes less harm and none of them breaks in panic."
+        "what": "He calls the front row into step with his parade voice, and until the end of the next round each of them takes less harm."
       },
       {
         "id": "ambrose_dry_feet",
@@ -124,13 +124,13 @@ export const CAST: HeroDef[] = [
         "id": "joss_lifeline",
         "name": "Lifeline",
         "kind": "skill",
-        "what": "He throws a line to a fallen or cornered ally and hauls them back out of reach of the shape that was on them."
+        "what": "Once a climb he throws a line to an ally who goes down and hauls them clear of the shape that was on them. If no medic is on their feet when the climb ends, that ally is as likely to come home as if one were."
       },
       {
         "id": "joss_sure_knot",
         "name": "Sure Knot",
         "kind": "passive",
-        "what": "Allies he has roped hold their footing on wet stone and are hard to knock down."
+        "what": "Once a climb, while he is on his own feet, an ally he has roped keeps theirs when a blow should have put them down."
       }
     ]
   },
@@ -176,13 +176,13 @@ export const CAST: HeroDef[] = [
         "id": "noemi_strap_and_stick",
         "name": "Strap and Stick",
         "kind": "skill",
-        "what": "She splints a fallen ally where they lie, so they rise and keep fighting with part of their strength back."
+        "what": "Once a climb she splints a fallen ally where they lie. If no medic is on their feet when the climb ends, that ally is as likely to come home as if one were."
       },
       {
         "id": "noemi_lift_the_weight",
         "name": "Lift the Weight",
         "kind": "skill",
-        "what": "With gentle measure she takes the weight off one ally's wounds, healing them steadily over the next few moments."
+        "what": "With gentle measure she takes the weight off the most hurt ally's wounds and heals them."
       }
     ]
   },
@@ -208,7 +208,7 @@ export const CAST: HeroDef[] = [
         "id": "pella_dead_weight",
         "name": "Dead Weight",
         "kind": "skill",
-        "what": "She doubles the weight on one shape of the Press so it is pinned to the floor and crushed by its own load."
+        "what": "She doubles the weight on one shape of the Press so it is crushed by its own load."
       }
     ]
   },
@@ -240,7 +240,7 @@ export const CAST: HeroDef[] = [
         "id": "everard_ruled_brace",
         "name": "Ruled Brace",
         "kind": "exclusive",
-        "what": "He lays a ruled line of measure across a cracking floor and holds it true, so nobody in the party can be dropped for a short while."
+        "what": "He lays a ruled line of measure across a cracking floor and holds it true, so nobody in the party can be dropped until the round ends."
       }
     ]
   },
@@ -266,7 +266,7 @@ export const CAST: HeroDef[] = [
         "id": "fergus_next_watch",
         "name": "Next Watch",
         "kind": "skill",
-        "what": "He steps in front of a hurt companion and takes the blows meant for them for a short while."
+        "what": "He steps in front of the companion who is worst off and takes the single blows meant for them until the end of the next round."
       },
       {
         "id": "fergus_hold_the_door",
@@ -304,7 +304,7 @@ export const CAST: HeroDef[] = [
         "id": "wenna_long_night",
         "name": "Long Night",
         "kind": "exclusive",
-        "what": "She holds a falling ceiling or a heavy shape still with measure for a long time, and is spent when she lets go."
+        "what": "She holds a heavy shape still with measure, so it loses its next two turns."
       }
     ]
   }

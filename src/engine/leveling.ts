@@ -84,6 +84,18 @@ export function gainXp(hero: HeroState, amount: number, rng: RngState): [HeroSta
   return [{ ...hero, stats, level, xp }, r, gained];
 }
 
+/** The level a hero would reach with this much more XP. No dice: only the count of levels. */
+export function levelAfter(hero: HeroState, amount: number): number {
+  let level = hero.level;
+  let xp = hero.xp + Math.max(0, Math.floor(amount));
+  const cap = LEVEL_CAP[hero.star] ?? LEVEL_CAP[1];
+  while (level < cap && xp >= xpToNext(level, hero.birthStar)) {
+    xp -= xpToNext(level, hero.birthStar);
+    level += 1;
+  }
+  return level;
+}
+
 export function maxHpOf(hero: HeroState): number {
   return 30 + hero.stats.stamina * 3;
 }

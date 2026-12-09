@@ -26,6 +26,40 @@ export interface SkillDef {
   what: string;
 }
 
+/**
+ * What a skill does in a fight. This is data, kept beside the cast in src/data/skills.ts.
+ * A skill with no effect is only words on the page.
+ */
+export type SkillEffect =
+  /** One target. A sure strike cannot miss. */
+  | { kind: 'strike'; power: number; sure?: boolean }
+  /** A strike. If it lands, the target loses its next turns. With power 0 it does no damage and is used once a climb, when an ally is under half health. */
+  | { kind: 'stagger'; power: number; turns: number }
+  /** A strike. The target then takes more from every hero until the end of the next round. */
+  | { kind: 'mark'; power: number; bonus: number }
+  /** Heals the most hurt ally. */
+  | { kind: 'heal'; power: number }
+  /** The front row takes less until the end of the next round. */
+  | { kind: 'guard'; cut: number }
+  /** Hits aimed at the most hurt other ally land on the user until the end of the next round. */
+  | { kind: 'watch' }
+  /** Once a climb, when an ally is under 35% health: nobody can be knocked down until the round ends. */
+  | { kind: 'brace' }
+  /** Once a climb, when another ally is knocked down: their death check counts a living medic. */
+  | { kind: 'save' }
+  /** Passive. Once a climb, the first other ally who would be knocked down stays up at 1 health. */
+  | { kind: 'knot' };
+
+/** A skill as it stands inside one climb. Copied in when the climb starts, so nothing outside can change a fight under way. */
+export interface ClimbSkill {
+  id: string;
+  rank: number;
+  /** True if the Master has not seen this skill yet. */
+  hidden: boolean;
+  /** How many times it has been used in this climb. */
+  used: number;
+}
+
 /** A named member of the cast, as written. Never changes during play. */
 export interface HeroDef {
   id: string;
@@ -39,6 +73,21 @@ export interface HeroDef {
   concept: string;
   sampleLine: string;
   skills: SkillDef[];
+}
+
+export type Job = 'none' | 'rest' | 'training' | 'cook';
+
+/** A passive taken on through binding, and whose it was. */
+export interface Inherited {
+  id: string;
+  from: string;
+}
+
+/** A climb a hero will sit out, and why. */
+export interface Refusal {
+  why: 'low' | 'grief';
+  /** For grief: the name of the one who died. */
+  over?: string;
 }
 
 /** A living person on the roster. */
@@ -65,10 +114,23 @@ export interface HeroState {
   scars: number;
   survivedClimbs: number;
   skillRanks: Record<string, number>;
-  job: 'none' | 'training' | 'cook';
+  /** A named hero can hold one job. The cook stays off the Prop. */
+  job: Job;
+  /** Works harder at the track: learns twice as fast and can strain. Only matters while training. */
+  push: boolean;
   /** Durable facts this person carries. Never a transcript. */
   memory: string[];
   sawEditedVision: boolean;
+  /** Passives taken on through binding, oldest first. */
+  inherited: Inherited[];
+  /** Days of training toward the next rank of each shown skill. */
+  skillProgress: Record<string, number>;
+  /** Strained at the track. Cannot be sent up, train or rest until the next day turn. */
+  hurt: boolean;
+  /** Went through the Leak since the last day turn. */
+  climbed: boolean;
+  /** Climbs they will sit out, in the order they will sit them out. */
+  refusing: Refusal[];
 }
 
 export interface DeadRecord {
@@ -130,6 +192,14 @@ export interface GameState {
   /** The most recent pulls, for the reveal screen. */
   lastSummon: SummonResult[];
   tutorialHero: string | null;
+  /** The day on the island, starting at 1. It turns on the first clear of a floor and on a return on a later date. */
+  day: number;
+  /** The local date of the last visit to the Hall, such as 2026-12-05, or null before the first. */
+  lastSeenDate: string | null;
+  /** True if the cook has a meal ready for the next climb. */
+  meal: boolean;
+  /** Hall reports not yet read, oldest first. */
+  reports: DayReport[];
   /** A climb in progress. It lives in the save, so closing the page cannot undo it. */
   climb: ClimbState | null;
   /** The last finished climb, for the result card. */
@@ -172,6 +242,8 @@ export interface ClimbHero {
   maxHp: number;
   downed: boolean;
   damageDealt: number;
+  /** The hero's own skills for this climb. Missing in a climb saved before skills were in the fight. */
+  skills?: ClimbSkill[];
 }
 
 export interface ClimbEnemy {
@@ -218,11 +290,45 @@ export interface ClimbOutcome {
   xp: Record<string, number>;
   grit: number;
   keystones: number;
+  /** True if the Master called the party home. A scouting party's own return does not count. */
+  calledBack: boolean;
+  /** True if the floor outlasted the party and it had to fall back. */
+  outOfTime: boolean;
+  /** Skills that showed themselves for the first time on this climb. */
+  shown: { heroId: string; skillId: string }[];
   /** True if someone came home alive, so the floor's enemy facts are now known. */
   revealsFloor: boolean;
   /** A hidden objective flag that was met, or null. */
   hiddenFlag: string | null;
   firstClear: boolean;
+}
+
+// ----- the island day -----------------------------------------------------------
+
+/** One thing the hall report says. The screens turn these into words. */
+export type ReportLine =
+  | { kind: 'opened'; place: 'track' | 'binding' | 'dining' }
+  | { kind: 'rested'; ids: string[] }
+  | { kind: 'idle'; ids: string[] }
+  | { kind: 'trained'; id: string; skillId: string; progress: number; need: number }
+  | { kind: 'rankUp'; id: string; skillId: string; rank: number }
+  | { kind: 'shown'; id: string; skillId: string }
+  | { kind: 'strained'; id: string }
+  | { kind: 'mended'; ids: string[] }
+  | { kind: 'lifted'; ids: string[] }
+  | { kind: 'leftDown'; ids: string[] }
+  | { kind: 'meal' }
+  | { kind: 'refusing'; ids: string[] };
+
+/** What the lowest hero minds most. */
+export type Grievance = 'death' | 'idle' | 'beds';
+
+export interface DayReport {
+  day: number;
+  cause: 'away' | 'clear';
+  lines: ReportLine[];
+  /** Always one: the named hero with the lowest mood, and what they mind. Null only if nobody named is alive. */
+  complaint: { id: string; about: Grievance; other?: string } | null;
 }
 
 /** What the result card needs once the climb has been folded into the game. */
@@ -233,6 +339,10 @@ export interface ClimbReport {
   scout: boolean;
   /** True on the one card where the warden says his chapter 1 sentence. */
   wardenAside: boolean;
+  /** True if the party ate the cook's meal before it went. */
+  ate: boolean;
+  /** The day that began with this clear, if it turned one. */
+  newDay?: number;
 }
 
 // ----- actions ---------------------------------------------------------------
@@ -244,7 +354,10 @@ export type Action =
   | { type: 'dailyPull'; today: string }
   | { type: 'answerOffer'; accept: boolean }
   | { type: 'setClimber'; id: string; climber: boolean }
-  | { type: 'setJob'; id: string; job: HeroState['job'] }
+  | { type: 'setJob'; id: string; job: Job; push?: boolean }
+  | { type: 'restTheIdle' }
+  | { type: 'returnTo'; today: string }
+  | { type: 'readReports' }
   | { type: 'bind'; hostId: string; donorIds: string[] }
   | { type: 'upgradeDormitory' }
   | { type: 'enterClimb'; setup: ClimbSetup }

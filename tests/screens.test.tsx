@@ -2,74 +2,15 @@
 // The screens, driven the way a player drives them: by pressing what is on the page.
 // Each test starts from a saved game, so the result does not hang on the clock.
 
-import { render } from 'preact';
-import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { WARDEN_SAID, firstTalkFlag, loadGame, newGame, saveGame, step } from '../src/engine/game';
 import { CAST } from '../src/data/cast';
-import { baseStats } from '../src/engine/leveling';
-import type { Action, GameState, HeroState, Role } from '../src/engine/types';
-import { App } from '../src/ui/App';
+import { WARDEN_SAID, firstTalkFlag, newGame } from '../src/engine/game';
+import type { GameState, HeroState } from '../src/engine/types';
 import { WARDEN } from '../src/ui/content';
+import { find, open, press, reopen, saved, settled, tidy } from './dom';
+import { giant, play } from './helpers';
 
-const STORE = 'everyone-holds.autosave';
-
-const play = (state: GameState, actions: Action[]): GameState => actions.reduce((s, a) => step(s, a), state);
-
-/** A game that has finished the first session with the warden's offer refused, or accepted. */
-const settled = (accept = false) =>
-  play(newGame(7), [{ type: 'begin' }, { type: 'pickTutorial', id: 'tobin' }, { type: 'pull', banner: 'standard', count: 10 }, { type: 'answerOffer', accept }]);
-
-function giant(id: string, role: Role): HeroState {
-  return {
-    id, name: id[0].toUpperCase() + id.slice(1), named: true, birthStar: 1, star: 1, level: 1, xp: 0,
-    stats: { ...baseStats(1, role), strength: 90, intelligence: 90, stamina: 200, agility: 30 }, role, morale: 70, bond: 0, fracture: 0, climber: true,
-    scars: 0, survivedClimbs: 0, skillRanks: {}, job: 'none', memory: [], sawEditedVision: false,
-  };
-}
-
-let host: HTMLElement | null = null;
-
-async function open(state: GameState): Promise<HTMLElement> {
-  localStorage.setItem(STORE, saveGame(state));
-  return reopen();
-}
-
-/** Close the page and open it again, the way a reload does. Only the save survives. */
-async function reopen(): Promise<HTMLElement> {
-  await close();
-  const el = document.createElement('div');
-  document.body.appendChild(el);
-  await act(() => render(<App />, el));
-  host = el;
-  return el;
-}
-
-async function close(): Promise<void> {
-  if (!host) return;
-  const el = host;
-  host = null;
-  await act(() => render(null, el));
-  el.remove();
-}
-
-const saved = (): GameState => loadGame(localStorage.getItem(STORE) ?? '')!;
-
-function find(el: HTMLElement, selector: string, text?: string): HTMLElement | undefined {
-  return [...el.querySelectorAll<HTMLElement>(selector)].find((n) => text === undefined || (n.textContent ?? '').includes(text));
-}
-
-async function press(el: HTMLElement, selector: string, text?: string): Promise<void> {
-  const target = find(el, selector, text);
-  if (!target) throw new Error(`Nothing to press: ${selector}${text ? ' with "' + text + '"' : ''}`);
-  if ((target as HTMLButtonElement).disabled) throw new Error(`It is disabled: ${selector}${text ? ' with "' + text + '"' : ''}`);
-  await act(() => target.click());
-}
-
-afterEach(async () => {
-  await close();
-  localStorage.clear();
-});
+afterEach(tidy);
 
 describe('the first session', () => {
   it('goes from the title card to the island with eleven people on it', async () => {
@@ -249,12 +190,12 @@ describe('the Hall', () => {
 
   it('opens a place once its floor is cleared', async () => {
     let el = await open(settled());
-    await press(el, 'button.place', 'Training Ground');
-    expect(el.textContent).toContain('Opens after floor 2.');
-    el = await open({ ...settled(), highestFloor: 2 });
-    await press(el, 'button.place', 'Training Ground');
+    await press(el, 'button.place', 'Craft Row');
+    expect(el.textContent).toContain('Opens after floor 6.');
+    el = await open({ ...settled(), highestFloor: 6 });
+    await press(el, 'button.place', 'Craft Row');
     expect(el.textContent).toContain('Unlocked! Coming soon, Master!');
-    expect(el.textContent).not.toContain('Opens after floor 2.');
+    expect(el.textContent).not.toContain('Opens after floor 6.');
   });
 });
 
@@ -313,7 +254,8 @@ describe('nobody to lead', () => {
     const strained: HeroState = { ...giant('ana', 'front'), fracture: 5 };
     const el = await open({ ...newGame(1), phase: 'hall', dormLevel: 2, roster: [spare, strained], fillerCount: 1, everOwned: CAST.map((h) => h.id) });
     await press(el, '.door.open');
-    expect(el.textContent).toContain('Nobody named is fit to lead.');
+    expect(el.textContent).toContain('No climber can lead. The reasons are below. Spare hands will not go up alone.');
+    expect(el.textContent).toContain('Ana has sheared and cannot climb.');
     expect(el.textContent).not.toContain('Every named hero is dead');
   });
 
@@ -321,7 +263,7 @@ describe('nobody to lead', () => {
     const trainee: HeroState = { ...giant('tia', 'back'), climber: false };
     const el = await open({ ...newGame(1), phase: 'hall', dormLevel: 2, roster: [spare, trainee], fillerCount: 1, everOwned: ['tia'] });
     await press(el, '.door.open');
-    expect(el.textContent).toContain('Give a trainee a bunk first.');
+    expect(el.textContent).toContain('No climber is here to lead. A trainee given a bunk could lead.');
   });
 });
 

@@ -93,7 +93,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 
 **Skills.**
 
-- Warm Broth (skill): She cleans and binds the worst wound in the party and puts something hot in them, healing the most hurt ally a little and steadying their nerve.
+- Warm Broth (skill): She cleans and binds the worst wound in the party and puts something hot in them, healing the most hurt ally a little.
 
 **Gifts.** Glad of: A good sharp paring knife; A bunch of fresh herbs from the plot, for the smell. Stung by: A box of fine Ashlar sweets she cannot taste.
 
@@ -343,7 +343,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 
 **Skills.**
 
-- Form the Line (skill): He calls the front row into step with his parade voice, and for a few turns each of them takes less harm and none of them breaks in panic.
+- Form the Line (skill): He calls the front row into step with his parade voice, and until the end of the next round each of them takes less harm.
 - Dry Feet (passive): His foot care and marching pace mean the party tires more slowly on long floors.
 
 **Gifts.** Glad of: A pair of thick wool socks; A tin of polish for his brass buttons. Stung by: A medal or token for a battle he never fought.
@@ -407,8 +407,8 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 
 **Skills.**
 
-- Lifeline (skill): He throws a line to a fallen or cornered ally and hauls them back out of reach of the shape that was on them.
-- Sure Knot (passive): Allies he has roped hold their footing on wet stone and are hard to knock down.
+- Lifeline (skill): Once a climb he throws a line to an ally who goes down and hauls them clear of the shape that was on them. If no medic is on their feet when the climb ends, that ally is as likely to come home as if one were.
+- Sure Knot (passive): Once a climb, while he is on his own feet, an ally he has roped keeps theirs when a blow should have put them down.
 
 **Gifts.** Glad of: A hank of good, tight laid hemp; A pot of pine tar for his hands and his lines. Stung by: A pair of climbing irons, which says everyone expects him to go high..
 
@@ -535,8 +535,8 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 
 **Skills.**
 
-- Strap and Stick (skill): She splints a fallen ally where they lie, so they rise and keep fighting with part of their strength back.
-- Lift the Weight (skill): With gentle measure she takes the weight off one ally's wounds, healing them steadily over the next few moments.
+- Strap and Stick (skill): Once a climb she splints a fallen ally where they lie. If no medic is on their feet when the climb ends, that ally is as likely to come home as if one were.
+- Lift the Weight (skill): With gentle measure she takes the weight off the most hurt ally's wounds and heals them.
 
 **Gifts.** Glad of: A sprig of fresh glow weed from a damp corner; A roll of clean boiled linen. Stung by: A printed guild commendation, which reads to her as the guild thanking itself for spending people cheaply..
 
@@ -599,7 +599,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 **Skills.**
 
 - Slow Fall (skill): She catches the weight of a falling block or a struck companion and slows it, taking most of the force out of one heavy blow.
-- Dead Weight (skill): She doubles the weight on one shape of the Press so it is pinned to the floor and crushed by its own load.
+- Dead Weight (skill): She doubles the weight on one shape of the Press so it is crushed by its own load.
 
 **Gifts.** Glad of: A fresh box of good white chalk; A clean dark linen handkerchief. Stung by: A tonic for tired measure, because it means someone has noticed..
 
@@ -664,7 +664,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 
 - True Eye (skill): He reads a shape or a wall by eye and marks its flaw, so the party's next blows on it land harder.
 - Measured Press (skill): He crushes one shape with measure, the weight figured to the exact stone.
-- Ruled Brace (exclusive): He lays a ruled line of measure across a cracking floor and holds it true, so nobody in the party can be dropped for a short while.
+- Ruled Brace (exclusive): He lays a ruled line of measure across a cracking floor and holds it true, so nobody in the party can be dropped until the round ends.
 
 **Gifts.** Glad of: A good steel nib; A twist of proper Ashlar tea. Stung by: A cheap brass tag stamped with three notches, given as a joke..
 
@@ -728,7 +728,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 **Skills.**
 
 - Gate Shove (skill): He drives his tall shield forward and knocks a shape back off its feet.
-- Next Watch (skill): He steps in front of a hurt companion and takes the blows meant for them for a short while.
+- Next Watch (skill): He steps in front of the companion who is worst off and takes the single blows meant for them until the end of the next round.
 - Hold the Door (exclusive): He plants his shield in a doorway or gap, and nothing passes him for a long time, though he tires badly after.
 
 **Gifts.** Glad of: A mug of strong black tea at the change of watch; Someone else taking his night watch without being asked. Stung by: A coin pressed into his hand..
@@ -794,7 +794,7 @@ Every hero carries one piece of ordinary home knowledge, the kind of thing said 
 
 - Salt Poultice (skill): She packs a wound with salt, stopping the bleeding and keeping the rot out.
 - Taste the Drip (exclusive): She tastes the seep on a floor and names where the Press will rise next, so the party strikes first.
-- Long Night (exclusive): She holds a falling ceiling or a heavy shape still with measure for a long time, and is spent when she lets go.
+- Long Night (exclusive): She holds a heavy shape still with measure, so it loses its next two turns.
 
 **Gifts.** Glad of: A pinch of good coarse salt from the fens; A warm stone wrapped in cloth for her feet. Stung by: A song or a painted picture of the night at Saltreach..
 

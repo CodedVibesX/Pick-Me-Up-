@@ -2,14 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LEVEL_CAP, baseStats, gainXp, growStats, maxHpOf, xpToNext } from '../src/engine/leveling';
 import { seedRng } from '../src/engine/rng';
 import type { HeroState, Role, Stats } from '../src/engine/types';
-
-function makeHero(id: string, role: Role, birthStar = 1): HeroState {
-  return {
-    id, name: id, named: true, birthStar, star: birthStar, level: 1, xp: 0,
-    stats: baseStats(birthStar, role), role, morale: 70, bond: 0, fracture: 0, climber: true,
-    scars: 0, survivedClimbs: 0, skillRanks: {}, job: 'none', memory: [], sawEditedVision: false,
-  };
-}
+import { makeHero } from './helpers';
 
 const ROLES: Role[] = ['front', 'back', 'medic', 'scout', 'caster'];
 const KEYS: (keyof Stats)[] = ['strength', 'intelligence', 'stamina', 'agility'];

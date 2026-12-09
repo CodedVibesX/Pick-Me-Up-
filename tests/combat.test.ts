@@ -3,27 +3,18 @@ import {
   MOVES, applyClimb, concludeClimb, duel, rollDeathCheck, saveChance, skipClimb, startClimb, stepClimb,
 } from '../src/engine/combat';
 import { ENEMIES, FLOORS, MISSION_TYPES, floorByNumber } from '../src/engine/floors';
+import { newGame } from '../src/engine/game';
 import { baseStats, gainXp } from '../src/engine/leveling';
 import { seedRng } from '../src/engine/rng';
 import type { ClimbSetup, ClimbState, GameState, HeroState, Role, Tactic } from '../src/engine/types';
+import { makeHero } from './helpers';
 
 // ----- helpers ---------------------------------------------------------------
 
-function makeHero(id: string, role: Role, birthStar = 1, extra: Partial<HeroState> = {}): HeroState {
-  return {
-    id, name: id[0].toUpperCase() + id.slice(1), named: true, birthStar, star: birthStar, level: 1, xp: 0,
-    stats: baseStats(birthStar, role), role, morale: 70, bond: 0, fracture: 0, climber: true,
-    scars: 0, survivedClimbs: 0, skillRanks: {}, job: 'none', memory: [], sawEditedVision: false,
-    ...extra,
-  };
-}
-
 function makeState(roster: HeroState[], seed: number, extra: Partial<GameState> = {}): GameState {
   return {
-    version: 1, rng: seedRng(seed), phase: 'hall', grit: 0, keystones: 0, pity: 0, dormLevel: 1,
-    buildings: {}, tier: 1, roster, ossuary: [], everOwned: roster.filter((h) => h.named).map((h) => h.id),
-    fillerCount: 0, pairBonds: {}, flags: [], highestFloor: 0, floorsKnown: [], lastDailyPull: null,
-    lastSummon: [], tutorialHero: null, climb: null, lastResult: null, ...extra,
+    ...newGame(seed), phase: 'hall', grit: 0, keystones: 0, dormLevel: 1, buildings: {},
+    roster, everOwned: roster.filter((h) => h.named).map((h) => h.id), ...extra,
   };
 }
 

@@ -33,7 +33,10 @@ Judge the game by running it. Do not ask the owner to check anything that can be
    ```
 
 7. Open a hero's page and talk to them. The reply must come from that hero's own file.
-8. Take a screenshot with the browser tool. The tool reports where it saved the image. Copy that file into `scratch/` with a dated name.
+8. Clear a floor for the first time. The result card should say that a new day has come, and the Hall should show a report strip. Open the report and read it. Each line must match what happened.
+9. On a hero's page, give a job. On the roster, every named hero shows a status word, and "Rest the idle" gives every idle hero the rest job.
+10. After floor 2, open the Training Ground and put someone on the track. After floor 3, open Enhancement: pick a host and a donor, read the numbers, and check that the Confirm button sleeps for a second before it can be pressed. After floor 4, open the Dining Hall and name a Chef.
+11. Take a screenshot with the browser tool. The tool reports where it saved the image. Copy that file into `scratch/` with a dated name.
 
 To start again from nothing, use the "Start a new game" button at the bottom of the island screen.
 

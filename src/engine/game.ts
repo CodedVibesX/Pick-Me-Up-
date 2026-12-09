@@ -2,11 +2,15 @@
 // Nothing here reads the clock, the screen or the network.
 
 import { castById } from '../data/cast';
+import { LOW_MOOD, PASSIVE_CAP, couldPassOn, isTiedTo, nativePassives, pairKey, withGrief, withLowMood } from './bonds';
 import { applyClimb, concludeClimb, skipClimb, startClimb, stepClimb } from './combat';
-import { gainXp } from './leveling';
-import { nextFloat, seedRng } from './rng';
+import { floorByNumber } from './floors';
+import { withHeroDefaults } from './hero';
+import { MEAL_MOOD, UNREAD_CAP, passDay } from './island';
+import { gainXp, levelAfter } from './leveling';
+import { nextFloat, nextPick, seedRng } from './rng';
 import { DORM_CAP, bedsAt, climberBunks, dormUpgrade, grantNamed, pull } from './summon';
-import type { Action, ClimbSetup, ClimbState, DeadRecord, GameState, HeroState, Order } from './types';
+import type { Action, ClimbReport, ClimbSetup, ClimbState, DayReport, DeadRecord, GameState, HeroState, Job, Order, ReportLine } from './types';
 
 export { DORM_CAP, climberBunks, dormUpgrade };
 
@@ -38,12 +42,26 @@ export function newGame(seed: number): GameState {
     lastDailyPull: null,
     lastSummon: [],
     tutorialHero: null,
+    day: 1,
+    lastSeenDate: null,
+    meal: false,
+    reports: [],
     climb: null,
     lastResult: null,
   };
 }
 
-export const pairKey = (a: string, b: string) => [a, b].sort().join('|');
+/** A local date as the screens send it: 2026-12-05. Dates in this shape sort the way the calendar does. A date that cannot be is no date. */
+function isDate(text: unknown): text is string {
+  const m = typeof text === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(text) : null;
+  if (!m) return false;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (month < 1 || month > 12 || day < 1) return false;
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+export { pairKey };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -69,6 +87,27 @@ function advanceClimb(climb: ClimbState, order?: Order): ClimbState {
   return stepClimb(climb, order);
 }
 
+/** How many can train at the track at once. */
+export const TRACK_PLACES = 3;
+/** The floor that opens the training track, and the floor that opens the dining hall. */
+export const TRACK_FLOOR = 2;
+export const DINING_FLOOR = 4;
+
+/** Why this hero cannot be given this job, in plain words. Null means they can. */
+export function jobRefusal(state: GameState, id: string, job: Job): string | null {
+  const hero = living(state, id);
+  if (!hero) return 'Nobody by that name lives here.';
+  if (!hero.named) return 'A spare hand holds no job.';
+  if (state.climb) return 'Nobody changes jobs while a climb is under way.';
+  if (job === 'training') {
+    if (state.highestFloor < TRACK_FLOOR) return `The training track opens after floor ${TRACK_FLOOR}.`;
+    const others = state.roster.filter((h) => h.id !== id && h.job === 'training').length;
+    if (others >= TRACK_PLACES) return `The track has ${TRACK_PLACES} places and all are taken.`;
+  }
+  if (job === 'cook' && state.highestFloor < DINING_FLOOR) return `The dining hall opens after floor ${DINING_FLOOR}.`;
+  return null;
+}
+
 /** Why this party cannot go through the Leak, in plain words. Null means it can. */
 export function climbRefusal(state: GameState, setup: ClimbSetup): string | null {
   if (state.phase !== 'hall') return 'The Hall is not open yet.';
@@ -86,23 +125,90 @@ export function isDead(state: GameState, id: string): boolean {
   return state.ossuary.some((d) => d.id === id);
 }
 
-/**
- * Binding: donors are bound into a host and are dead.
- * XP is 40 times donor star times donor level, halved when the donor is two or more stars below the host.
- */
-export function bind(state: GameState, hostId: string, donorIds: string[]): GameState {
-  const host = living(state, hostId);
-  const donors = donorIds.map((id) => living(state, id)).filter((h): h is HeroState => !!h && h.id !== hostId);
-  if (!host || donors.length === 0 || donors.length > 3 || donors.length !== new Set(donorIds).size) return state;
-  if (host.fracture >= 5 || state.climb) return state;
+/** The floor that unseals the Binding House. */
+export const BINDING_FLOOR = 3;
+/** The chance that one donor passes on one passive. */
+export const PASS_ON_CHANCE = 0.25;
 
+/**
+ * XP a host takes from these donors: 40 times star times level for each, halved for a donor
+ * two or more stars below the host. With more than one donor the total is split by their number.
+ */
+export function bindXp(host: HeroState, donors: HeroState[]): number {
+  if (donors.length === 0) return 0;
   let xp = 0;
   for (const d of donors) xp += 40 * d.star * d.level * (host.star - d.star >= 2 ? 0.5 : 1);
+  return Math.round(xp / donors.length);
+}
+
+/** Why this binding cannot be done, in plain words. Null means it can. */
+export function bindRefusal(state: GameState, hostId: string, donorIds: string[]): string | null {
+  if (state.climb) return 'Nobody is bound while a climb is under way.';
+  const host = living(state, hostId);
+  if (!host) return 'Nobody by that name lives here.';
+  if (donorIds.length < 1 || donorIds.length > 3) return 'A binding takes one to three people.';
+  if (new Set(donorIds).size !== donorIds.length || donorIds.includes(hostId)) return 'Each person can be picked once.';
+  if (donorIds.some((id) => !living(state, id))) return 'Nobody by that name lives here.';
+  if (host.fracture >= 5) return `${host.name} can take no more.`;
+  return null;
+}
+
+/** What a binding would do, worked out without doing it. The screen shows this before the player commits. */
+export interface BindPreview {
+  xp: number;
+  levelBefore: number;
+  levelAfter: number;
+  fractureBefore: number;
+  fractureAfter: number;
+  /** For each donor, the passives the host could take from them. Each donor has one chance in four to pass one on. */
+  mayPassOn: { donorId: string; passives: string[] }[];
+}
+
+export function bindPreview(state: GameState, hostId: string, donorIds: string[]): BindPreview | null {
+  if (bindRefusal(state, hostId, donorIds)) return null;
+  const host = living(state, hostId)!;
+  const donors = donorIds.map((id) => living(state, id)!);
+  const xp = bindXp(host, donors);
+  return {
+    xp,
+    levelBefore: host.level,
+    levelAfter: levelAfter(host, xp),
+    fractureBefore: host.fracture,
+    fractureAfter: host.named ? Math.min(5, host.fracture + 1) : host.fracture,
+    mayPassOn: donors.map((d) => ({ donorId: d.id, passives: couldPassOn(host, d) })),
+  };
+}
+
+/**
+ * Binding: donors are bound into a host and are dead.
+ */
+export function bind(state: GameState, hostId: string, donorIds: string[]): GameState {
+  if (bindRefusal(state, hostId, donorIds)) return state;
+  const host = living(state, hostId)!;
+  const donors = donorIds.map((id) => living(state, id)!);
+
   let rng = state.rng;
   let grown: HeroState;
-  [grown, rng] = gainXp(host, Math.round(xp), rng);
+  [grown, rng] = gainXp(host, bindXp(host, donors), rng);
   // Each binding act strains a named host by one point.
   if (grown.named) grown = { ...grown, fracture: Math.min(5, grown.fracture + 1) };
+
+  // Each donor who holds a passive the host could take has one chance in four to pass one on.
+  // The host keeps at most three, and one they were born with is never pushed out.
+  const room = PASSIVE_CAP - nativePassives(host).length;
+  let inherited = [...host.inherited];
+  for (const d of donors) {
+    const pool = couldPassOn(host, d, inherited);
+    if (pool.length === 0) continue;
+    let roll: number;
+    [roll, rng] = nextFloat(rng);
+    if (roll >= PASS_ON_CHANCE) continue;
+    let pick: string;
+    [pick, rng] = nextPick(rng, pool);
+    if (inherited.length >= room) inherited = inherited.slice(1);
+    inherited.push({ id: pick, from: d.name });
+  }
+  grown = { ...grown, inherited };
 
   const dead: DeadRecord[] = donors.map((d, i) => ({
     id: d.id,
@@ -124,17 +230,28 @@ export function bind(state: GameState, hostId: string, donorIds: string[]): Game
         return { ...grown, memory: [...grown.memory, ...donors.map((d) => d.name + ' was bound into me. ' + d.name + ' is dead.')] };
       }
       if (!h.named || namedDonors.length === 0) return h;
-      // Everyone who knew them remembers, and it costs them.
+      // Everyone who knew them remembers, and it costs them. It costs a friend twice.
+      const friends = namedDonors.filter((d) => isTiedTo(state, h.id, d.id)).length;
       return {
         ...h,
-        morale: clamp(h.morale - 10 * namedDonors.length, 0, 100),
+        morale: clamp(h.morale - 10 * namedDonors.length - 10 * friends, 0, 100),
         memory: [...h.memory, ...namedDonors.map((d) => d.name + ' was bound into ' + host.name + '. ' + d.name + ' is dead.')],
       };
     });
-  return { ...state, rng, roster, ossuary: [...state.ossuary, ...dead] };
+  // A meal belongs to the cook who made it. If the cook is bound, it is thrown away.
+  const meal = donors.some((d) => d.job === 'cook') ? false : state.meal;
+  return withGrief({ ...state, rng, roster, meal, ossuary: [...state.ossuary, ...dead] }, donors);
 }
 
+/** The one door into the game. After any action, a hero whose mood fell under the line will sit out a climb. */
 export function step(state: GameState, action: Action): GameState {
+  const next = act(state, action);
+  if (next === state) return state;
+  // A day that turned has settled for itself who will not go up, and may have freed a save where nobody could lead.
+  return next.day !== state.day ? next : withLowMood(state, next);
+}
+
+function act(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'begin':
       return state.phase === 'title' ? { ...state, phase: 'pickTutorial' } : state;
@@ -157,7 +274,8 @@ export function step(state: GameState, action: Action): GameState {
     }
 
     case 'dailyPull': {
-      if (state.phase !== 'hall' || state.lastDailyPull === action.today) return state;
+      // Only a later date counts, so setting the clock back gives nothing.
+      if (state.phase !== 'hall' || !isDate(action.today) || (state.lastDailyPull !== null && action.today <= state.lastDailyPull)) return state;
       const next = pull(state, 'standard', 1, true);
       return next === state ? state : { ...next, lastDailyPull: action.today };
     }
@@ -180,15 +298,48 @@ export function step(state: GameState, action: Action): GameState {
       if (state.climb) return state;
       const bunks = climberBunks(state);
       if (action.climber && bunks.used >= bunks.total) return state;
-      return mapHero(state, action.id, (h) => ({ ...h, climber: action.climber }));
+      // Being moved back to the trainees is felt. Heroes know which row they are in.
+      return mapHero(state, action.id, (h) => ({ ...h, climber: action.climber, morale: action.climber ? h.morale : clamp(h.morale - 10, 0, 100) }));
     }
 
-    case 'setJob':
-      return mapHero(state, action.id, (h) => (h.named ? { ...h, job: action.job } : h));
+    case 'setJob': {
+      const hero = living(state, action.id);
+      if (!hero || jobRefusal(state, action.id, action.job)) return state;
+      const push = action.job === 'training' ? (action.push ?? hero.push) : false;
+      if (hero.job === action.job && hero.push === push) return state;
+      // There is one cook. Naming a new one sends the old one back to no job.
+      const cleared = action.job === 'cook' ? { ...state, roster: state.roster.map((h) => (h.job === 'cook' ? { ...h, job: 'none' as Job } : h)) } : state;
+      // A meal belongs to the cook who made it. If the cook changes or leaves the kitchen, it is thrown away.
+      const meal = hero.job === 'cook' || action.job === 'cook' ? false : state.meal;
+      return mapHero({ ...cleared, meal }, action.id, (h) => ({ ...h, job: action.job, push }));
+    }
+
+    case 'restTheIdle': {
+      if (state.climb || !state.roster.some((h) => h.named && h.job === 'none')) return state;
+      return { ...state, roster: state.roster.map((h) => (h.named && h.job === 'none' ? { ...h, job: 'rest' as Job } : h)) };
+    }
+
+    case 'returnTo': {
+      // Not while a climb is under way, and not while its result card is unread: the card comes first.
+      if (state.phase !== 'hall' || state.climb || state.lastResult || !isDate(action.today)) return state;
+      // A free summon date that is ahead of the clock would lock the summon. Pull it back to today, whatever else this visit does.
+      // The free summon then waits for the day after.
+      const s = state.lastDailyPull !== null && state.lastDailyPull > action.today ? { ...state, lastDailyPull: action.today } : state;
+      if (s.lastSeenDate === null) return { ...s, lastSeenDate: action.today };
+      // The same date changes nothing more.
+      if (action.today === s.lastSeenDate) return s;
+      // The clock has gone back. Follow it, so that one wrong date cannot stop time for good. No day turns for it.
+      if (action.today < s.lastSeenDate) return { ...s, lastSeenDate: action.today };
+      // However long the Master was away, one day turns.
+      return passDay({ ...s, lastSeenDate: action.today }, 'away', s);
+    }
+
+    case 'readReports':
+      return state.reports.length ? { ...state, reports: [] } : state;
 
     case 'bind':
-      // The Binding House is sealed until floor 3 is cleared.
-      return state.highestFloor >= 3 ? bind(state, action.hostId, action.donorIds) : state;
+      // The Binding House is sealed until its floor is cleared.
+      return state.highestFloor >= BINDING_FLOOR ? bind(state, action.hostId, action.donorIds) : state;
 
     case 'upgradeDormitory': {
       const next = dormUpgrade(state);
@@ -201,7 +352,16 @@ export function step(state: GameState, action: Action): GameState {
       const climb = startClimb(state, action.setup);
       // Move the game's dice on, so the next climb is not a copy of this one.
       const [, rng] = nextFloat(state.rng);
-      return { ...state, rng, climb, lastResult: null };
+      const going = new Set(climb.heroes.map((h) => h.id));
+      // The cook's meal goes to the climbers in the party, and it is eaten whether or not they turn back.
+      const ate = state.meal;
+      if (ate) climb.scratch.ate = 1;
+      const roster = state.roster.map((h) => {
+        if (!going.has(h.id)) return h;
+        const fed = ate && h.named && h.climber;
+        return { ...h, climbed: true, morale: fed ? clamp(h.morale + MEAL_MOOD, 0, 100) : h.morale };
+      });
+      return { ...state, rng, roster, meal: false, climb, lastResult: null };
     }
 
     case 'climbRound': {
@@ -229,11 +389,18 @@ export function step(state: GameState, action: Action): GameState {
         const hero = state.roster.find((r) => r.id === h.id);
         return { id: h.id, name: h.name, star: hero?.star ?? 1, named: hero?.named ?? false };
       });
-      const next = applyClimb(state, outcome, party.map((p) => p.name));
+      const applied = applyClimb(state, outcome, party.map((p) => p.name));
+      // The ones who did not come home, by the wall's own record.
+      const next = withGrief(applied, applied.ossuary.slice(state.ossuary.length));
       // The warden says his chapter 1 sentence once: on the first card that lists a death.
       const wardenAside = outcome.checks.some((k) => !k.survived) && !state.flags.includes(WARDEN_SAID);
       const told = wardenAside ? withFlag(next, WARDEN_SAID) : next;
-      return { ...told, climb: null, lastResult: { outcome, party, scout: climb.setup.scout, wardenAside } };
+      const done: GameState = { ...told, climb: null, lastResult: { outcome, party, scout: climb.setup.scout, wardenAside, ate: climb.scratch.ate === 1 } };
+      if (!outcome.firstClear) return done;
+      // The first clear of a floor turns the day. Refusals made by this climb are in place before it turns, so the report can list them.
+      const turned = passDay(withLowMood(state, done), 'clear', state);
+      // The card names the day that began with this clear, whatever turns after it.
+      return { ...turned, lastResult: { ...turned.lastResult!, newDay: turned.day } };
     }
 
     case 'clearResult':
@@ -263,12 +430,130 @@ export function saveGame(state: GameState): string {
   return JSON.stringify(state);
 }
 
+/**
+ * A hero from a save made before skills were in the fight.
+ * Those saves showed a one or two star's first skill for free, and showed a higher star only two of theirs.
+ * Now a low star's skill is hidden until it is used, and a high star arrives with all of theirs.
+ */
+function fromBeforeSkills(hero: HeroState): HeroState {
+  const def = castById(hero.id);
+  if (!hero.named || !def) return hero;
+  if (hero.birthStar <= 2) {
+    const kept = Object.fromEntries(Object.entries(hero.skillRanks).filter(([, rank]) => rank >= 2));
+    return { ...hero, skillRanks: kept };
+  }
+  const all = Object.fromEntries(def.skills.map((s) => [s.id, hero.skillRanks[s.id] ?? 1]));
+  return { ...hero, skillRanks: all };
+}
+
+// ----- repairing what a save holds -----
+
+const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+/** Is this a report line the screens can read, with the fields its kind needs? */
+function isReportLine(line: unknown): line is ReportLine {
+  if (!line || typeof line !== 'object') return false;
+  const l = line as Record<string, unknown>;
+  switch (l.kind) {
+    case 'opened':
+      return l.place === 'track' || l.place === 'binding' || l.place === 'dining';
+    case 'rested':
+    case 'idle':
+    case 'leftDown':
+    case 'refusing':
+    case 'mended':
+    case 'lifted':
+      return isIds(l.ids);
+    case 'trained':
+      return typeof l.id === 'string' && typeof l.skillId === 'string' && Number.isFinite(l.progress) && Number.isFinite(l.need);
+    case 'rankUp':
+      return typeof l.id === 'string' && typeof l.skillId === 'string' && Number.isFinite(l.rank);
+    case 'shown':
+      return typeof l.id === 'string' && typeof l.skillId === 'string';
+    case 'strained':
+      return typeof l.id === 'string';
+    case 'meal':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** A hall report from a save, with any line the screens could not read left out. Null if it is no report at all. */
+function reportFrom(value: unknown): DayReport | null {
+  if (!value || typeof value !== 'object') return null;
+  const r = value as Partial<DayReport>;
+  if (!Number.isInteger(r.day) || !Array.isArray(r.lines)) return null;
+  const c = r.complaint;
+  const complaint = c && typeof c === 'object' && typeof c.id === 'string' && (c.about === 'death' || c.about === 'idle' || c.about === 'beds') ? c : null;
+  return { day: r.day as number, cause: r.cause === 'clear' ? 'clear' : 'away', lines: r.lines.filter(isReportLine), complaint };
+}
+
+/** A result card from a save, or null if the card could not be drawn from it. */
+function resultFrom(value: unknown): ClimbReport | null {
+  if (!value || typeof value !== 'object') return null;
+  const r = value as ClimbReport;
+  const o = r.outcome;
+  if (!o || typeof o !== 'object' || !Array.isArray(o.checks) || !Array.isArray(o.standing) || !Array.isArray(r.party) || !o.xp || typeof o.xp !== 'object') return null;
+  if (!o.checks.every((k) => !!k && typeof k.id === 'string') || !r.party.every((p) => !!p && typeof p.id === 'string' && typeof p.name === 'string')) return null;
+  return r;
+}
+
+/** A climb from a save, or null if it is not a climb the rules could carry on with. */
+function climbFrom(value: unknown, roster: HeroState[]): ClimbState | null {
+  if (!value || typeof value !== 'object') return null;
+  const c = value as ClimbState;
+  const known = new Set(roster.map((h) => h.id));
+  const sound =
+    !!c.setup &&
+    Array.isArray(c.setup.slots) &&
+    c.setup.slots.length === 5 &&
+    !!floorByNumber(c.setup.floor) &&
+    Array.isArray(c.heroes) &&
+    c.heroes.length > 0 &&
+    c.heroes.every((h) => !!h && typeof h.id === 'string' && known.has(h.id)) &&
+    Array.isArray(c.enemies) &&
+    c.enemies.every((e) => !!e && typeof e === 'object') &&
+    Array.isArray(c.log) &&
+    !!c.scratch &&
+    typeof c.scratch === 'object' &&
+    Number.isFinite(c.round) &&
+    Number.isFinite(c.ordersLeft) &&
+    typeof c.done === 'boolean';
+  return sound ? c : null;
+}
+
 export function loadGame(text: string): GameState | null {
   try {
     const data = JSON.parse(text) as GameState;
     if (!data || data.version !== 1 || !Array.isArray(data.roster) || !data.rng) return null;
     // Fields added after the first build get their starting values.
-    return { ...data, climb: data.climb ?? null, lastResult: data.lastResult ?? null };
+    const old = data.day === undefined;
+    // A climb that was under way when an old save was made: its party is out today, not resting in the Hall.
+    const out = new Set(old && data.climb && Array.isArray(data.climb.heroes) ? data.climb.heroes.map((h) => h.id) : []);
+    const roster = data.roster
+      .map(withHeroDefaults)
+      .map((h) => (old ? fromBeforeSkills(h) : h))
+      .map((h) => (out.has(h.id) ? { ...h, climbed: true } : h))
+      // An old save knew no refusals. Anyone it holds under the line will not go up, as the rule says.
+      .map((h) => (old && h.named && h.morale < LOW_MOOD && !h.refusing.some((r) => r.why === 'low') ? { ...h, refusing: [...h.refusing, { why: 'low' as const }] } : h));
+    // A field of this build that holds something the rules cannot read gets its starting value,
+    // so a damaged save opens as a game and not as a dead end.
+    const reports = (Array.isArray(data.reports) ? data.reports : [])
+      .map(reportFrom)
+      .filter((r): r is DayReport => r !== null)
+      .slice(-UNREAD_CAP);
+    const climb = climbFrom(data.climb, roster);
+    return {
+      ...data,
+      roster,
+      day: Number.isInteger(data.day) && data.day >= 1 ? data.day : 1,
+      lastSeenDate: isDate(data.lastSeenDate) ? data.lastSeenDate : null,
+      meal: data.meal === true,
+      reports,
+      climb,
+      lastResult: resultFrom(data.lastResult),
+    };
   } catch {
     return null;
   }

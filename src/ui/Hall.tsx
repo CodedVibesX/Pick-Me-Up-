@@ -77,7 +77,7 @@ export function Hall(props: { game: GameState; onPlace: (place: Place) => void; 
       {PLACES.map((p) => (
         <button
           key={p.id}
-          class={'place' + (p.opens === 'locked' ? ' locked' : '')}
+          class={'place' + (p.opens === 'locked' || (p.opensAfter !== undefined && game.highestFloor < p.opensAfter) ? ' locked' : '')}
           style={{ left: (p.x / W) * 100 + '%', top: (p.y / H) * 100 + '%', width: (p.w / W) * 100 + '%', height: (p.h / H) * 100 + '%' }}
           onClick={() => props.onPlace(p)}
         >

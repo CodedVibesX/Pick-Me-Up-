@@ -5,31 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { applyClimb, concludeClimb, skipClimb, startClimb, stepClimb } from '../src/engine/combat';
 import { floorByNumber } from '../src/engine/floors';
 import { DORM_CAP, WARDEN_SAID, beds, bind, climbRefusal, climberBunks, dormUpgrade, firstTalkFlag, loadGame, newGame, saveGame, step } from '../src/engine/game';
-import { baseStats } from '../src/engine/leveling';
 import { seedRng } from '../src/engine/rng';
-import type { Action, ClimbSetup, ClimbState, DeadRecord, GameState, HeroState, Order, Role } from '../src/engine/types';
+import type { Action, ClimbSetup, ClimbState, DeadRecord, GameState, HeroState, Order } from '../src/engine/types';
+import { giant, hall, makeHero, play, setupOf, wall } from './helpers';
 
 // ----- helpers ---------------------------------------------------------------
-
-function makeHero(id: string, role: Role, star = 1, extra: Partial<HeroState> = {}): HeroState {
-  return {
-    id, name: id[0].toUpperCase() + id.slice(1), named: true, birthStar: star, star, level: 1, xp: 0,
-    stats: baseStats(star, role), role, morale: 70, bond: 0, fracture: 0, climber: true,
-    scars: 0, survivedClimbs: 0, skillRanks: {}, job: 'none', memory: [], sawEditedVision: false,
-    ...extra,
-  };
-}
-
-/** A game already in the Hall, with twelve beds and so six climber bunks. */
-function hall(roster: HeroState[], seed: number, extra: Partial<GameState> = {}): GameState {
-  return { ...newGame(seed), phase: 'hall', dormLevel: 2, roster, everOwned: roster.filter((h) => h.named).map((h) => h.id), ...extra };
-}
-
-function setupOf(floor: number, slots: string[], leader: string, extra: Partial<ClimbSetup> = {}): ClimbSetup {
-  return { floor, slots: [...slots, '', '', '', '', ''].slice(0, 5) as ClimbSetup['slots'], leader, tactic: 'steady', scout: false, ...extra };
-}
-
-const play = (state: GameState, actions: Action[]): GameState => actions.reduce((s, a) => step(s, a), state);
 
 /** Sends a party, lets the fight run to its end and reads the card. */
 const runClimb = (state: GameState, setup: ClimbSetup): GameState => play(state, [{ type: 'enterClimb', setup }, { type: 'climbSkip' }, { type: 'climbConclude' }]);
@@ -37,10 +17,6 @@ const runClimb = (state: GameState, setup: ClimbSetup): GameState => play(state,
 const trio = () => [makeHero('ana', 'front'), makeHero('bo', 'back'), makeHero('cy', 'medic')];
 const trioSlots = ['ana', '', 'bo', 'cy', ''];
 
-/** Takes one point from every hit and deals one. Only the floor's own rule can end a fight for this hero. */
-const wall = (id: string, role: Role = 'front') => makeHero(id, role, 1, { stats: { strength: 1, intelligence: 1, stamina: 200, agility: 10 } });
-/** Breaks most things in one blow and takes one point from every hit. */
-const giant = (id: string, role: Role = 'front') => makeHero(id, role, 1, { stats: { strength: 90, intelligence: 90, stamina: 200, agility: 30 } });
 const giants = () => [giant('ana'), giant('bo'), giant('cy', 'back'), giant('dee', 'back'), giant('eli', 'back')];
 const fiveSlots = ['ana', 'bo', 'cy', 'dee', 'eli'];
 

@@ -3,13 +3,15 @@
 // so closing the page in the middle of a fight changes nothing.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { isFit, mainRefusal, refusalReason } from '../engine/bonds';
 import { climbRefusal, climberBunks } from '../engine/game';
 import { poolLeft } from '../engine/summon';
 import { ENEMIES, floorByNumber, type FloorDef } from '../engine/floors';
 import type { Action, ClimbReport, ClimbSetup, ClimbState, GameState, HeroState, Order, Tactic } from '../engine/types';
-import { speak } from '../ports/voice';
+import { speak, speakOnly } from '../ports/voice';
 import { WARDEN, backgroundUrl } from './content';
 import { Portrait, Stars } from './Hall';
+import { skillName } from './Island';
 
 type Row = 'front' | 'back';
 type Send = (a: Action) => GameState;
@@ -68,6 +70,14 @@ function ResultCard({ report, onDone }: { report: ClimbReport; onDone: () => voi
           </p>
         )}
         {report.scout && <p class="system">{WARDEN.scout}</p>}
+        {report.ate && <p class="system">Climbers' Meal eaten!</p>}
+        {(outcome.shown ?? [])
+          .filter((s) => cameBack.includes(s.heroId))
+          .map((s) => (
+            <p key={s.skillId} class="system">
+              New skill discovered! {nameOf(s.heroId)}: {skillName(s.skillId)}.
+            </p>
+          ))}
         <p class="plain">{outcome.mvp ? `Best of those who came back: ${nameOf(outcome.mvp)}.` : 'There is no one to name.'}</p>
         {dead.length > 0 && (
           <p class="system">
@@ -96,6 +106,7 @@ function ResultCard({ report, onDone }: { report: ClimbReport; onDone: () => voi
             <b>{speaker.name}:</b> {speak({ heroId: speaker.id, moment: 'after a death', dead: nameOf(dead[0].id), turn: outcome.floor }, nameOf(dead[0].id) + ' is dead.')}
           </blockquote>
         )}
+        {report.newDay !== undefined && <p class="system">A new day in your Hall: Day {report.newDay}.</p>}
         <button class="primary" onClick={onDone}>
           Return to the Hall
         </button>
@@ -316,24 +327,38 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
   }
 
   const known = game.floorsKnown.includes(floorNumber);
-  // Climbers and spare hands may go. A named trainee stays on the Plinth until given a bunk.
-  const fit = game.roster.filter((h) => h.fracture < 5 && (!h.named || h.climber));
+  // Climbers and spare hands may go. A named trainee stays in the Hall until given a bunk.
+  // A climber who refuses, is hurt, or is the cook is shown apart and cannot be picked. Nobody is put in their place.
+  const kept = (h: HeroState) => h.refusing.length > 0 || h.hurt || h.job === 'cook';
+  const fit = game.roster.filter((h) => h.fracture < 5 && (!h.named || h.climber) && !kept(h));
+  // Anyone at 5 Stress is listed with them, trainee or climber, so nobody leaves this screen without a word.
+  const out = game.roster.filter((h) => h.named && (h.fracture >= 5 || (h.climber && kept(h))));
   const trainees = game.roster.filter((h) => h.named && !h.climber && h.fracture < 5);
   const bunks = climberBunks(game);
   const party = fit.filter((h) => rows[h.id]);
   const fronts = party.filter((h) => rows[h.id] === 'front');
   const backs = party.filter((h) => rows[h.id] === 'back');
   const leaderId = party.some((h) => h.id === leader && h.named) ? leader : (party.find((h) => h.named)?.id ?? '');
-  // A party needs a named leader. Say so plainly when nobody here can be one.
+  // A party needs a named leader. Say so plainly when nobody here can be one, and give the true cause.
+  // A trainee is only named as a way out if one of them could lead once given a bunk.
+  const ableTrainees = trainees.filter((h) => isFit(h) && h.job !== 'cook');
+  const traineeHint =
+    ableTrainees.length === 0
+      ? ''
+      : bunks.used < bunks.total
+        ? ' A trainee given a bunk could lead.'
+        : ' A trainee could lead, but every climber bunk is taken. Move a climber to the trainees to free one.';
   const noLeader = fit.some((h) => h.named)
     ? ''
-    : trainees.length > 0
-      ? 'No climber is here to lead. Give a trainee a bunk first.'
-      : game.roster.some((h) => h.named)
-        ? 'Nobody named is fit to lead. Their stress is at 5 of 5, and spare hands will not go up alone.'
-        : poolLeft(game).length > 0
-          ? 'No named hero is left on the Plinth, and spare hands will not go up alone. Only a new named arrival can lead them.'
-          : 'Every named hero is dead, and nobody is left to call. Spare hands will not go up alone. This game cannot go on. Start a new one from the Hall.';
+    : out.length > 0
+      ? 'No climber can lead. The reasons are below.' + (traineeHint || ' Spare hands will not go up alone.')
+      : trainees.length > 0
+        ? 'No climber is here to lead.' + (traineeHint || ' No trainee can lead right now either.')
+        : game.roster.some((h) => h.named)
+          ? 'Nobody named is fit to lead. Each has been bound into too often and has sheared. Spare hands will not go up alone.'
+          : poolLeft(game).length > 0
+            ? 'No named hero is left on the Plinth, and spare hands will not go up alone. Only a new named arrival can lead them.'
+            : 'Every named hero is dead, and nobody is left to call. Spare hands will not go up alone. This game cannot go on. Start a new one from the Hall.';
 
   const cycle = (h: HeroState) => {
     setError('');
@@ -375,6 +400,8 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
         </p>
         <p class="plain">{known ? 'Someone came back from here. They saw: ' + enemyWords(floor) + '.' : 'Nobody has come back from this floor. What is in there is not known.'}</p>
         {noLeader && <p class="plain death-line">{noLeader}</p>}
+        {game.meal && <p class="system">Climbers' Meal ready! Climbers in this party start with +5 Mood. Any climb eats it, a scout run too.</p>}
+        {!game.meal && game.roster.some((h) => h.job === 'cook') && <p class="muted">No meal yet. The Chef serves when the day turns.</p>}
         <h3>Who goes</h3>
         <p class="muted">Tap a person to place them. Tap again to change rows, and once more to take them out. Two in front, three behind. Empty places stay empty.</p>
         <div class="roster compact pickable-roster">
@@ -387,11 +414,58 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
             </button>
           ))}
         </div>
+        {out.length > 0 && (
+          <>
+            <h3 class="system">Staying behind!</h3>
+            <ul class="out-list">
+              {out.map((h) => {
+                const sheared = h.fracture >= 5;
+                const first = sheared ? undefined : mainRefusal(h);
+                const said = first ? speakOnly({ heroId: h.id, moment: first.why === 'grief' ? 'grieving' : 'worn down', dead: first.over, turn: game.day }) : null;
+                const reason = refusalReason(h);
+                const plain = sheared
+                  ? `${h.name} has sheared and cannot climb.`
+                  : reason
+                    ? reason + (h.hurt ? ` ${h.name} is hurt as well.` : '')
+                    : h.hurt
+                      ? `${h.name} is hurt and cannot go up today.`
+                      : `${h.name} is the cook. The cook does not climb.`;
+                // A day lost to a strain gives no rest, so rest is not offered as the way back on that day.
+                const rest = h.hurt ? ' A day lost to a strain gives no rest.' : ' Rest helps.';
+                // When they are back, said truly for each cause. A cook has to leave the kitchen as well.
+                const when = sheared
+                  ? 'Stress is at 5 of 5. Nothing brings a hero back from that yet.'
+                  : first?.why === 'low'
+                    ? 'Mood is under 20. Back on a new day, once Mood is 20 or more.' + rest
+                    : first || h.hurt
+                      ? h.refusing.some((r) => r.why === 'low')
+                        ? 'Mood is under 20 as well. Back on a new day, once Mood is 20 or more.' + rest
+                        : 'Back when a new day comes: clear a new floor, or return on a new date.'
+                      : '';
+                const chef = h.job !== 'cook' ? '' : when ? ' The Chef does not climb either: change the Chef in the Dining Hall.' : 'Change the Chef in the Dining Hall.';
+                return (
+                  <li key={h.id}>
+                    <Portrait hero={h} cls="portrait thumb" />
+                    <span>
+                      <span class="plain">{plain}</span>
+                      {said && (
+                        <q class="said-line">
+                          {said}
+                        </q>
+                      )}
+                      <span class="muted">{when + chef}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
         {trainees.length > 0 && (
           <>
             <h3>Trainees</h3>
             <p class="muted">
-              Trainees stay on the Plinth. Climber bunks taken: {bunks.used} of {bunks.total}. {bunks.used < bunks.total ? 'Tap a trainee to give them a bunk.' : 'No bunk is free. Move a climber back to the trainees from their page first.'}
+              Trainees stay in the Hall. Climber bunks taken: {bunks.used} of {bunks.total}. {bunks.used < bunks.total ? 'Tap a trainee to give them a bunk.' : 'No bunk is free. Upgrade the Dormitory, or move a climber back to the trainees from their page.'}
             </p>
             <div class="roster compact">
               {trainees.map((h) => (

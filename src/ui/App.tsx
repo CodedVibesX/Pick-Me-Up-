@@ -2,14 +2,18 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CAST, castById } from '../data/cast';
-import { DORM_CAP, WARDEN_SAID, beds, climberBunks, dormUpgrade, isDead, loadGame, newGame, saveGame, step } from '../engine/game';
+import { refusalReason } from '../engine/bonds';
+import { BINDING_FLOOR, DINING_FLOOR, DORM_CAP, TRACK_FLOOR, TRACK_PLACES, WARDEN_SAID, beds, climberBunks, dormUpgrade, isDead, jobRefusal, loadGame, newGame, saveGame, step } from '../engine/game';
 import { LEVEL_CAP, xpToNext } from '../engine/leveling';
 import { COST, PITY_AT, RATES, canPull, poolLeft } from '../engine/summon';
-import type { Action, Banner, GameState, HeroState, SummonResult } from '../engine/types';
+import type { Action, Banner, GameState, HeroState, Job, SummonResult } from '../engine/types';
 import { hasVoice, speak, type Moment } from '../ports/voice';
+import { Binding } from './Binding';
 import { Climb } from './Climb';
 import { COMING_SOON, ROLE_WORD, TITLE, WARDEN, backgroundUrl, cardUrl, type Place } from './content';
 import { Hall, Portrait, Stars } from './Hall';
+import { Dining, Reports, Track, reportStrip, skillRows, statusWord, trainingNote } from './Island';
+import { Meter, Panel, WardenSays } from './parts';
 
 const storeName = 'everyone-holds.autosave';
 
@@ -42,7 +46,14 @@ type View =
   | { name: 'wall' }
   | { name: 'warden' }
   | { name: 'climb' }
+  | { name: 'track' }
+  | { name: 'dining' }
+  | { name: 'binding' }
+  | { name: 'report' }
   | { name: 'note'; title: string; text: string };
+
+/** What the app says about its own clock. */
+const DAY_NOTE = 'A day passes in your Hall when you clear a new floor, or come back on a new date. Training, rest and the Chef are counted when the day turns.';
 
 export function App() {
   const [game, setGame] = useState<GameState>(() => readSaved() ?? newGame(freshSeed()));
@@ -63,6 +74,27 @@ export function App() {
     const next = step(latest.current, action);
     if (next !== latest.current) commit(next);
     return next;
+  };
+
+  // Coming back to the Hall on a later date turns one day. The engine ignores the same date,
+  // and any moment when the Hall is not open, a climb is under way or its result card is unread.
+  useEffect(() => {
+    const visit = () => {
+      if (document.visibilityState === 'visible') dispatch({ type: 'returnTo', today: today() });
+    };
+    visit();
+    document.addEventListener('visibilitychange', visit);
+    window.addEventListener('focus', visit);
+    return () => {
+      document.removeEventListener('visibilitychange', visit);
+      window.removeEventListener('focus', visit);
+    };
+  }, [game.phase, view.name, !!game.climb, !!game.lastResult]);
+
+  /** The first visit to a place that has just opened is marked, so its button can drop the New badge. */
+  const visit = (place: 'track' | 'dining' | 'binding') => {
+    dispatch({ type: 'setFlag', flag: 'seen.' + place });
+    setView({ name: place } as View);
   };
 
   const startOver = () => {
@@ -91,7 +123,8 @@ export function App() {
     const before = latest.current;
     const next = dispatch({ type: 'dailyPull', today: today() });
     if (next !== before && next.lastSummon.length) setReveal({ results: next.lastSummon, index: 0 });
-    else say(WARDEN.noBeds);
+    // Only blame the beds when the beds are the cause.
+    else if (beds(before).used >= beds(before).total) say(WARDEN.noBeds);
   };
 
   const openPlace = (place: Place) => {
@@ -101,9 +134,10 @@ export function App() {
     else if (place.opens === 'warden') setView({ name: 'warden' });
     else if (place.opens === 'climb') setView({ name: 'climb' });
     else if (place.opens === 'tempering') setView({ name: 'note', title: place.label, text: 'A lit door that stays shut. It opens when a hero qualifies.' });
+    else if ((place.opens === 'track' || place.opens === 'dining' || place.opens === 'binding') && place.opensAfter !== undefined && game.highestFloor >= place.opensAfter) visit(place.opens);
     else {
       // A place opens after its floor, or, for the measurers' hall, with the first measurer.
-      const open = place.opensAfter !== undefined ? game.highestFloor >= place.opensAfter : place.id === 'magic' && game.roster.some((h) => h.named && h.role === 'caster');
+      const open = place.opens !== 'locked' ? false : place.opensAfter !== undefined ? game.highestFloor >= place.opensAfter : place.id === 'magic' && game.roster.some((h) => h.named && h.role === 'caster');
       setView({ name: 'note', title: place.label, text: open ? COMING_SOON : (place.note ?? 'Locked.') });
     }
   };
@@ -141,6 +175,14 @@ export function App() {
     screen = <Wall game={game} onBack={() => setView({ name: 'hall' })} />;
   } else if (view.name === 'warden') {
     screen = <Warden game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
+  } else if (view.name === 'track' && game.highestFloor >= TRACK_FLOOR) {
+    screen = <Track game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
+  } else if (view.name === 'dining' && game.highestFloor >= DINING_FLOOR) {
+    screen = <Dining game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
+  } else if (view.name === 'binding' && game.highestFloor >= BINDING_FLOOR) {
+    screen = <Binding game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
+  } else if (view.name === 'report') {
+    screen = <Reports game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
   } else if (view.name === 'note') {
     screen = (
       <Panel title={view.title} onBack={() => setView({ name: 'hall' })}>
@@ -162,6 +204,9 @@ export function App() {
           <span class="purse" title="Beds">
             Beds {b.used} of {b.total}
           </span>
+          <button class="quiet day" onClick={() => setView({ name: 'note', title: 'Day ' + game.day, text: DAY_NOTE })}>
+            Day {game.day}
+          </button>
           <span class="spacer" />
           <button onClick={() => setView({ name: 'roster' })}>Roster</button>
           <button onClick={() => setView({ name: 'summon' })}>Summon</button>
@@ -173,11 +218,37 @@ export function App() {
             </button>
           )}
         </header>
+        {game.reports.length > 0 && (
+          <button class="report-strip system" onClick={() => setView({ name: 'report' })}>
+            <span>{reportStrip(game)}</span>
+            <em>Read</em>
+          </button>
+        )}
         <Hall game={game} onPlace={openPlace} onHero={(id) => setView({ name: 'hero', id })} onTalk={(id) => setView({ name: 'chat', id })} />
         <footer class="doors">
           <button class="door open" onClick={() => setView({ name: 'climb' })}>
             Rift Gate <em>floor {game.highestFloor + 1}</em>
           </button>
+          {game.highestFloor >= TRACK_FLOOR && (
+            <button class="door open" onClick={() => visit('track')}>
+              Training{' '}
+              <em>
+                {game.roster.filter((h) => h.job === 'training').length} of {TRACK_PLACES}
+              </em>
+              {!game.flags.includes('seen.track') && <b class="badge">New</b>}
+            </button>
+          )}
+          {game.highestFloor >= BINDING_FLOOR && (
+            <button class="door open" onClick={() => visit('binding')}>
+              Enhancement{!game.flags.includes('seen.binding') && <b class="badge">New</b>}
+            </button>
+          )}
+          {game.highestFloor >= DINING_FLOOR && (
+            <button class="door open" onClick={() => visit('dining')}>
+              Dining Hall <em>{game.meal ? 'meal ready' : game.roster.some((h) => h.job === 'cook') ? 'Chef at work' : 'no Chef'}</em>
+              {!game.flags.includes('seen.dining') && <b class="badge">New</b>}
+            </button>
+          )}
           <span class="door">Daily Expedition {game.highestFloor >= 5 ? <em>ready in the next build</em> : <em>locked until floor 5</em>}</span>
           <span class="door">Exploration <em>locked until floor 10</em></span>
           <span class="spacer" />
@@ -203,33 +274,6 @@ export function App() {
     <div class="app">
       {screen}
       {toast && <div class="toast system">{toast}</div>}
-    </div>
-  );
-}
-
-function Panel(props: { title: string; onBack?: () => void; children: preact.ComponentChildren; backdrop?: string; wide?: boolean }) {
-  return (
-    <div class="panel-screen" style={props.backdrop ? { backgroundImage: `linear-gradient(rgba(8,20,26,.72), rgba(8,20,26,.9)), url(${backgroundUrl(props.backdrop)})` } : undefined}>
-      <div class={'panel' + (props.wide ? ' wide' : '')}>
-        <header class="panel-head">
-          {props.onBack && (
-            <button class="quiet" onClick={props.onBack}>
-              Back
-            </button>
-          )}
-          <h2>{props.title}</h2>
-        </header>
-        {props.children}
-      </div>
-    </div>
-  );
-}
-
-function WardenSays({ text }: { text: string }) {
-  return (
-    <div class="warden-says">
-      <img src={cardUrl('warden')} alt="Warden Sorrel" />
-      <p class="system">{text}</p>
     </div>
   );
 }
@@ -394,6 +438,7 @@ function Roster(props: { game: GameState; dispatch: (a: Action) => GameState; on
   const b = beds(props.game);
   const bunks = climberBunks(props.game);
   const next = dormUpgrade(props.game);
+  const idle = props.game.roster.filter((h) => h.named && h.job === 'none').length;
   return (
     <Panel title={`Dormitory: ${b.used} of ${b.total} beds`} onBack={props.onBack} backdrop="plaza" wide>
       <p class="system upgrade-line">
@@ -409,6 +454,14 @@ function Roster(props: { game: GameState; dispatch: (a: Action) => GameState; on
           'This is the top level.'
         )}
       </p>
+      {idle > 0 && (
+        <p class="system upgrade-line">
+          Idle: {idle}. Idle heroes lose Mood!{' '}
+          <button class="small" onClick={() => props.dispatch({ type: 'restTheIdle' })}>
+            Rest the idle
+          </button>
+        </p>
+      )}
       <div class="roster">
         {props.game.roster.map((h) => (
           <button key={h.id} class={'tile' + (h.named ? '' : ' spare')} onClick={() => h.named && props.onHero(h.id)}>
@@ -418,24 +471,11 @@ function Roster(props: { game: GameState; dispatch: (a: Action) => GameState; on
             <span class="muted">
               {h.named ? (h.climber ? 'Climber' : 'Trainee') : 'Spare hand'} · Lv {h.level}
             </span>
+            {h.named && <span class={'status' + (h.morale < 20 || h.refusing.length > 0 || h.hurt || h.job === 'none' ? ' warn' : '')}>{statusWord(h)}</span>}
           </button>
         ))}
       </div>
     </Panel>
-  );
-}
-
-function Meter({ label, value, max, tone }: { label: string; value: number; max: number; tone?: string }) {
-  return (
-    <div class="meter">
-      <span>{label}</span>
-      <span class="track">
-        <span class={'fill ' + (tone ?? '')} style={{ width: Math.round((value / max) * 100) + '%' }} />
-      </span>
-      <span class="num">
-        {value} of {max}
-      </span>
-    </div>
   );
 }
 
@@ -444,6 +484,14 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
   const def = castById(hero.id);
   const atCap = hero.level >= LEVEL_CAP[hero.star];
   const bunks = climberBunks(props.game);
+  const skills = skillRows(hero);
+  const refusal = refusalReason(hero);
+  const jobs: { job: Job; label: string }[] = [
+    { job: 'none', label: 'No job' },
+    { job: 'rest', label: 'Rest' },
+    { job: 'training', label: 'Training' },
+    { job: 'cook', label: 'Chef' },
+  ];
   return (
     <Panel title={hero.name} onBack={props.onBack} backdrop="plaza" wide>
       <div class="hero-page">
@@ -482,14 +530,58 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
           <Meter label="Mood" value={hero.morale} max={100} tone={hero.morale < 20 ? 'bad' : ''} />
           <Meter label="Bond" value={hero.bond} max={5} />
           <Meter label="Stress" value={hero.fracture} max={5} tone="bad" />
+          {refusal && (
+            <p class="plain death-line">
+              <span class="system">Taking a break! </span>
+              {refusal}
+            </p>
+          )}
+          {hero.hurt && (
+            <p class="plain death-line">
+              <span class="system">Needs a rest! </span>
+              {hero.name} is hurt and cannot go up until the next day.
+            </p>
+          )}
+          <h3>Job</h3>
+          <div class="row job-row">
+            {jobs.map((j) => {
+              const why = j.job === hero.job ? null : jobRefusal(props.game, hero.id, j.job);
+              return (
+                <button key={j.job} class={'small' + (hero.job === j.job ? ' primary' : '')} disabled={!!why} title={why ?? undefined} onClick={() => props.dispatch({ type: 'setJob', id: hero.id, job: j.job })}>
+                  {j.label}
+                </button>
+              );
+            })}
+            {hero.job === 'training' && (
+              <label class="check" title="Double progress. 10% chance each day to need a rest.">
+                <input type="checkbox" checked={hero.push} onChange={(e) => props.dispatch({ type: 'setJob', id: hero.id, job: 'training', push: (e.currentTarget as HTMLInputElement).checked })} /> Intensive
+              </label>
+            )}
+          </div>
+          <p class="muted">
+            {hero.hurt && 'A day lost to a strain gives no rest and no training. '}
+            {hero.job === 'none' && 'Idle heroes lose 2 Mood on each day they do not climb.'}
+            {hero.job === 'rest' && (hero.climber ? 'Resting gives a Climber 8 Mood on each day they do not climb.' : 'Resting gives a Trainee 4 Mood each day.')}
+            {hero.job === 'training' && trainingNote(hero)}
+            {hero.job === 'cook' && 'The Chef makes one Climbers\' Meal each day, and stays in the Hall.'}
+          </p>
           <h3>Skills</h3>
-          {def && def.skills.length > 0 ? (
+          {skills.length > 0 ? (
             <ul class="skills">
-              {def.skills.map((s) => (
+              {skills.map((s) => (
                 <li key={s.id}>
-                  <strong>{s.name}</strong> <span class="muted">{hero.skillRanks[s.id] ? 'rank ' + hero.skillRanks[s.id] : s.kind === 'passive' ? 'passive' : 'not yet shown'}</span>
+                  <strong>{s.name}</strong> <span class="muted">{s.tag}</span>
+                  {s.carriedFrom && <span class="plain"> carried from {s.carriedFrom}</span>}
+                  {s.idle && <span class="muted"> · Not yet in the fight</span>}
+                  {s.stopsAt && <span class="muted"> · Max Rank {s.stopsAt}</span>}
                   <br />
                   <span class="muted">{s.what}</span>
+                  {s.progress && (
+                    <>
+                      <br />
+                      <span class="muted">Training: {s.progress}.</span>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
@@ -500,14 +592,25 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
             Floors cleared and survived: {hero.survivedClimbs}. Scars: {hero.scars}.
           </p>
           <p class="muted">
-            {hero.climber ? 'Climber. Has a bunk and may be sent through the Leak.' : 'Trainee. Stays on the Plinth until given a climber bunk.'} Climber bunks taken: {bunks.used} of {bunks.total}.
+            {hero.fracture >= 5
+              ? hero.climber
+                ? 'Climber. Has a bunk, but cannot climb at maximum Stress.'
+                : 'Trainee. Cannot climb at maximum Stress.'
+              : !hero.climber
+                ? 'Trainee. Stays in the Hall until given a Climber bunk.'
+                : hero.job === 'cook'
+                  ? 'Climber. Has a bunk, but the Chef does not climb.'
+                  : hero.refusing.length > 0 || hero.hurt
+                    ? 'Climber. Has a bunk, but cannot be sent up right now.'
+                    : 'Climber. Has a bunk and may be sent through the Rift Gate.'}{' '}
+            Climber bunks taken: {bunks.used} of {bunks.total}.
           </p>
           <div class="row">
             <button class="primary" onClick={props.onTalk}>
               Talk
             </button>
             <button disabled={!hero.climber && bunks.used >= bunks.total} onClick={() => props.dispatch({ type: 'setClimber', id: hero.id, climber: !hero.climber })}>
-              {hero.climber ? 'Move to trainees' : 'Make a climber'}
+              {hero.climber ? 'Move to trainees (minus 10 Mood)' : 'Make a climber'}
             </button>
           </div>
         </div>
