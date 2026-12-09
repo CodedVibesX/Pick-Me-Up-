@@ -212,7 +212,11 @@ function Game(props: GameProps) {
   // Another tab or window wrote to this slot. Say so before this page tries to write over it.
   useEffect(() => {
     const changed = (e: StorageEvent) => {
-      if ((e.key === SLOT_KEYS[slot] || e.key === null) && !stopped.current && writer.changedElsewhere()) stop();
+      if (stopped.current) return;
+      // A key removed by name was erased on purpose in another tab, and this page must not bring the game back.
+      // A browser that drops its storage names no key: then the next move writes the game back.
+      const erased = e.key === SLOT_KEYS[slot] && writer.erasedElsewhere();
+      if (erased || ((e.key === SLOT_KEYS[slot] || e.key === null) && writer.changedElsewhere())) stop();
     };
     window.addEventListener('storage', changed);
     return () => window.removeEventListener('storage', changed);
@@ -292,6 +296,8 @@ function Game(props: GameProps) {
   };
 
   let screen;
+  // True when the screen drawn is the Hall, which says a failed write in its own strip.
+  let onHall = false;
   if (reveal) {
     screen = <Reveal reveal={reveal} onNext={() => setReveal(reveal.index + 1 < reveal.results.length ? { ...reveal, index: reveal.index + 1 } : null)} />;
   } else if (view.name === 'saves') {
@@ -356,6 +362,7 @@ function Game(props: GameProps) {
     );
   } else {
     const b = beds(game);
+    onHall = true;
     screen = (
       <div class="hall-screen">
         <header class="bar">
@@ -434,6 +441,11 @@ function Game(props: GameProps) {
   const beforeHall = !reveal && view.name !== 'saves' && game.phase !== 'hall';
   return (
     <div class="app">
+      {failed && !onHall && view.name !== 'saves' && (
+        <p class="save-failed away plain" role="status">
+          {SAVES.failedAway}
+        </p>
+      )}
       {screen}
       {beforeHall && (
         <button class="quiet corner-saves" onClick={openSaves}>

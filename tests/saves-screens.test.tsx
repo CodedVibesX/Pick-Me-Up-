@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CAST } from '../src/data/cast';
 import { newGame, saveGame } from '../src/engine/game';
 import type { GameState, HeroState } from '../src/engine/types';
-import { BACKUPS_NAME, PLAYING_NAME, SLOT_KEYS, createStore, hasBegun, markOf, readSave, type KeyStore } from '../src/ports/saves';
+import { BACKUPS_NAME, MAX_SAVE, PLAYING_NAME, SLOT_KEYS, createStore, hasBegun, markOf, readSave, type KeyStore } from '../src/ports/saves';
 import { App, type AppProps } from '../src/ui/App';
 import { SAVES, TITLE } from '../src/ui/content';
 import { Boundary, RawTexts } from '../src/ui/Saves';
@@ -425,7 +425,7 @@ describe('loading a backup', () => {
       await act(() => void input.dispatchEvent(new Event('change', { bubbles: true })));
       await until(says(card(el, 2), shows));
     };
-    const big = new File(['x'.repeat(513 * 1024)], 'big.txt');
+    const big = new File(['x'.repeat(MAX_SAVE + 1)], 'big.txt');
     const read = vi.spyOn(big, 'text');
     // Kill line: the file.size check in Load in src/ui/Saves.tsx.
     await choose(big, SAVES.reasons['too large']);
@@ -619,6 +619,25 @@ describe('a write that fails', () => {
     const el = await open(settled());
     await press(el, 'button', 'Free daily summon');
     expect(find(el, 'button.save-failed')).toBeUndefined();
+    await press(el, 'button.reveal');
+    await press(el, 'button', 'Roster');
+    expect(el.querySelector('.save-failed')).toBeNull();
+  });
+
+  it('is said on every other screen too, where the strip of the Hall cannot be seen', async () => {
+    const { el } = await failing();
+    // The Hall says it in its own strip, once.
+    expect(el.querySelectorAll('.save-failed')).toHaveLength(1);
+    expect(el.querySelector('p.save-failed.away')).toBeNull();
+    await press(el, 'button', 'Roster');
+    // Kill line: the failed line beside the screen in the game part of src/ui/App.tsx.
+    expect(el.querySelector('.hall-screen')).toBeNull();
+    expect(find(el, 'p.save-failed.away')!.textContent).toBe(SAVES.failedAway);
+    await press(el, 'button', 'Back');
+    expect(el.querySelector('p.save-failed.away')).toBeNull();
+    // Saves says it in its own words, so the line stays away there as well.
+    await openSaves(el);
+    expect(el.querySelector('p.save-failed.away')).toBeNull();
   });
 
   it('asks for a backup before playing another game, and goes on when told to', async () => {
@@ -703,6 +722,31 @@ describe('a game changed in another tab', () => {
     // Kill line: the storage listener in the game part in src/ui/App.tsx.
     await act(() => void window.dispatchEvent(new StorageEvent('storage', { key: STORE })));
     expect(el.textContent).toContain(SAVES.changedElsewhere);
+  });
+});
+
+describe('a game erased in another tab', () => {
+  it('stops this tab, so its next move does not bring the game back', async () => {
+    const el = await open(marked(4242));
+    localStorage.removeItem(STORE);
+    // Kill line: erasedElsewhere in the storage listener of the game part in src/ui/App.tsx.
+    await act(() => void window.dispatchEvent(new StorageEvent('storage', { key: STORE })));
+    expect(el.textContent).toContain(SAVES.changedElsewhere);
+    expect(el.querySelector('.hall-screen')).toBeNull();
+    expect(localStorage.getItem(STORE)).toBeNull();
+    // The newest state of the slot is an empty one, so a new game starts there.
+    await press(el, 'button', SAVES.loadNewest);
+    expect(el.querySelector('.title-screen')).not.toBeNull();
+    expect(localStorage.getItem(STORE)).toBeNull();
+  });
+
+  it('is not mistaken for a slot that was empty all along', async () => {
+    // A page that has never stored its game has nothing that another tab could have erased.
+    localStorage.clear();
+    const el = await mount();
+    await act(() => void window.dispatchEvent(new StorageEvent('storage', { key: STORE })));
+    expect(el.textContent).not.toContain(SAVES.changedElsewhere);
+    expect(el.querySelector('.title-screen')).not.toBeNull();
   });
 });
 

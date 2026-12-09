@@ -124,12 +124,21 @@ describe('reading a save', () => {
     expect(reason('\uFEFF')).toBe('empty');
   });
 
-  it('says too large for more than 512 KB, before it reads it', () => {
+  it('says too large for more than a browser would keep, before it reads it', () => {
     // Kill line: the MAX_SAVE check in readSave.
-    expect(MAX_SAVE).toBe(512 * 1024);
-    const big = '{"version":1,"pad":"' + 'x'.repeat(513 * 1024) + '"}';
+    expect(MAX_SAVE).toBe(8 * 1024 * 1024);
+    const big = '{"version":1,"pad":"' + 'x'.repeat(MAX_SAVE) + '"}';
     expect(reason(big)).toBe('too large');
-    expect(reason('x'.repeat(513 * 1024))).toBe('too large');
+    expect(reason('x'.repeat(MAX_SAVE + 1))).toBe('too large');
+  });
+
+  it('reads a game many times the size of any game today', () => {
+    // A cast of 200 with long memories makes a large save. Whatever the browser could keep must open again.
+    // Kill line: a MAX_SAVE under one megabyte in src/ports/saves.ts.
+    const g = settled();
+    const large = saveGame({ ...g, flags: [...g.flags, 'pad.' + 'x'.repeat(1024 * 1024)] });
+    expect(large.length).toBeGreaterThan(1024 * 1024);
+    expect(readSave(large).ok).toBe(true);
   });
 
   it('says cut short for a save that lost its last character', () => {

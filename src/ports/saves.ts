@@ -20,8 +20,11 @@ export const SLOT_KEYS: Record<Slot, string> = {
 export const PLAYING_NAME = 'everyone-holds.playing';
 export const BACKUPS_NAME = 'everyone-holds.backups';
 
-/** A backup longer than this is refused before it is read. */
-export const MAX_SAVE = 512 * 1024;
+/**
+ * Text longer than this is refused before it is read. It is more than a browser keeps for a whole page,
+ * so a game that could be stored here can always be read back, from its slot or from its backup.
+ */
+export const MAX_SAVE = 8 * 1024 * 1024;
 
 /** The part of the browser's storage that this file uses. */
 export interface KeyStore {
@@ -382,6 +385,8 @@ export interface SlotWriter {
   known(): string | null;
   /** True if the slot now holds something this page did not put there. */
   changedElsewhere(): boolean;
+  /** True if the slot held this page's game and is empty now. */
+  erasedElsewhere(): boolean;
 }
 
 export function slotWriter(store: Store, slot: Slot, known: string | null): SlotWriter {
@@ -400,6 +405,10 @@ export function slotWriter(store: Store, slot: Slot, known: string | null): Slot
     changedElsewhere() {
       const now = store.peek(slot);
       return now.ok && now.text !== null && now.text !== last;
+    },
+    erasedElsewhere() {
+      const now = store.peek(slot);
+      return now.ok && now.text === null && last !== null;
     },
   };
 }

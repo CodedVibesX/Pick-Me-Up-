@@ -1296,6 +1296,16 @@ button.corner-saves {
   white-space: normal;
 }
 
+/* The same warning on every other screen. It keeps its own place above the screen, so it covers nothing. */
+p.save-failed.away {
+  position: sticky;
+  top: 0;
+  z-index: 4500;
+  margin: 0;
+  padding: 10px 14px;
+  box-sizing: border-box;
+}
+
 .panel.saves {
   max-width: 560px;
   gap: 12px;

@@ -204,6 +204,7 @@ export const SAVES = {
   changedOther: (slot: number) => `Game ${slot} was changed in another tab or window, so nothing was done. Look at its card again.`,
   nowPlaying: (slot: number, day: number) => `Now playing Game ${slot}. Day ${day}.`,
   failedWrite: 'This browser did not keep your last move. Open Saves and make a backup.',
+  failedAway: 'This browser did not keep your last move. In the Hall, open Saves and make a backup.',
   changedElsewhere: 'This game was changed in another tab or window. This tab has stopped saving, so it cannot write over it.',
   loadNewest: 'Load the newest',
   rescue: 'This game could not be opened. Your other games and your backups are still here.',
