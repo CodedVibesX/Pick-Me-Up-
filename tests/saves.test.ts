@@ -269,6 +269,60 @@ describe('the field table', () => {
   });
 });
 
+describe('the floor lists in the field table', () => {
+  it('names stagesKnown and cleanPaid when either is not a list of whole numbers', () => {
+    // Kill line: the FLOOR_LISTS row of damagedField in src/ports/saves.ts.
+    const g = settled() as unknown as Record<string, unknown>;
+    expect(damagedField(g)).toBeNull();
+    for (const key of ['stagesKnown', 'cleanPaid']) {
+      expect(damagedField({ ...g, [key]: null })).toBe(key);
+      expect(damagedField({ ...g, [key]: 10 })).toBe(key);
+      expect(damagedField({ ...g, [key]: [10, 'fifteen'] })).toBe(key);
+      expect(damagedField({ ...g, [key]: [10.5] })).toBe(key);
+      expect(damagedField({ ...g, [key]: [10, 15] })).toBeNull();
+    }
+  });
+
+  it('reads a save from before the floor system, and loadGame gives both lists their start', () => {
+    // Kill line: the two defaults for stagesKnown and cleanPaid in loadGame in src/engine/game.ts.
+    const old = JSON.parse(saveGame(settled())) as Record<string, unknown>;
+    delete old.stagesKnown;
+    delete old.cleanPaid;
+    const r = readSave(JSON.stringify(old));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.game.stagesKnown).toEqual([]);
+      expect(r.game.cleanPaid).toEqual([]);
+    }
+  });
+
+  it('repairs either list when a save holds something else, and keeps a sound one', () => {
+    // Kill line: the check for whole numbers in floorList in loadGame in src/engine/game.ts.
+    for (const bad of [null, 'ten', 7, [1, 'two'], [1.5], {}]) {
+      const r = readSave(changed((d) => {
+        d.stagesKnown = bad;
+        d.cleanPaid = bad;
+      }));
+      expect(r.ok).toBe(true);
+      if (r.ok) {
+        expect(r.game.stagesKnown).toEqual([]);
+        expect(r.game.cleanPaid).toEqual([]);
+      }
+    }
+    const kept = readSave(changed((d) => {
+      d.stagesKnown = [10];
+      d.cleanPaid = [7, 9];
+    }));
+    expect(kept.ok && kept.game.stagesKnown).toEqual([10]);
+    expect(kept.ok && kept.game.cleanPaid).toEqual([7, 9]);
+  });
+
+  it('a new game starts both lists empty', () => {
+    expect(newGame(1).stagesKnown).toEqual([]);
+    expect(newGame(1).cleanPaid).toEqual([]);
+  });
+});
+
 describe('the summary', () => {
   it('gives the day, the floor, the people, the named and the first hero', () => {
     // Kill line: summaryFacts in src/ports/saves.ts.

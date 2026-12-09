@@ -99,7 +99,7 @@ describe('a climb on the screen', () => {
     expect(saved().lastResult).toBeNull();
   });
 
-  it('shows the result card after the last floor that exists', async () => {
+  it('shows the result card after floor 6, and the gate then offers floor 7', async () => {
     const roster = [giant('ana', 'front'), giant('bo', 'front'), giant('cy', 'back'), giant('dee', 'back'), giant('eli', 'back')];
     const state: GameState = { ...newGame(1), phase: 'hall', dormLevel: 2, roster, everOwned: roster.map((h) => h.id), highestFloor: 5, floorsKnown: [1, 2, 3, 4, 5] };
     const el = await open(state);
@@ -109,13 +109,14 @@ describe('a climb on the screen', () => {
     await press(el, 'button', 'Send them through');
     await press(el, 'button', 'Skip');
     await press(el, 'button', 'See the result');
-    // Floor 7 does not exist. The card for floor 6 must still be shown.
+    // The card for floor 6 is shown, and floor 7 is the next floor.
     expect(saved().highestFloor).toBe(6);
     expect(find(el, 'h2.system')!.textContent).toBe('Floor 6 cleared!');
     expect(el.textContent).toContain('Best of those who came back:');
     await press(el, 'button', 'Return to the Hall');
     await press(el, '.door.open');
-    expect(el.textContent).toContain('Floor 7 is not open yet.');
+    expect(find(el, 'h2')!.textContent).toContain('Floor 7');
+    expect(el.textContent).not.toContain('Floor 7 is not open yet.');
   });
 
   it('names what waits on a floor in the climbers\' own words, once someone has come back', async () => {

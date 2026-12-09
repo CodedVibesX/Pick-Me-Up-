@@ -194,8 +194,12 @@ export interface GameState {
   flags: string[];
   /** Highest floor cleared. */
   highestFloor: number;
-  /** Floors whose enemy facts someone has brought home. */
+  /** Floors whose enemy facts someone has brought home. For a floor with two stages, the first stage. */
   floorsKnown: number[];
+  /** Floors whose second stage someone has seen and come home from. */
+  stagesKnown: number[];
+  /** Floors that have paid their bonus for bringing everyone home. Each pays once. */
+  cleanPaid: number[];
   /** Local date of the last free daily pull, or null. */
   lastDailyPull: string | null;
   /** The most recent pulls, for the reveal screen. */
@@ -230,11 +234,14 @@ export type Order =
   | { type: 'focus'; enemy: string }
   | { type: 'cover'; ally: string }
   | { type: 'item'; hero: string }
-  | { type: 'retreat' };
+  | { type: 'retreat' }
+  /** Only at the break between two stages. It costs no order and ends the climb as a return the Master called. */
+  | { type: 'fallBack' };
 
 export interface LogLine {
   round: number;
-  kind: 'scene' | 'strike' | 'skill' | 'hurt' | 'down' | 'enemyDown' | 'order' | 'objective' | 'end';
+  /** "warn" is a tell or a keeper's warning. "stage" is how the party stands at a break, and the second task. */
+  kind: 'scene' | 'strike' | 'skill' | 'hurt' | 'down' | 'enemyDown' | 'order' | 'objective' | 'end' | 'warn' | 'stage';
   /** Hero id or enemy key of whoever acts, if anyone. */
   actor?: string;
   target?: string;
@@ -262,6 +269,8 @@ export interface ClimbEnemy {
   hp: number;
   maxHp: number;
   alive: boolean;
+  /** 2 on the enemies of a second stage. Missing means the first. The first stage's enemies leave when the second begins. */
+  stage?: 2;
 }
 
 export interface ClimbState {
@@ -278,6 +287,12 @@ export interface ClimbState {
   retreated: boolean;
   /** Extra numbers the resolver needs. The screen never reads this. */
   scratch: Record<string, number>;
+  /** The stage being played. Missing means 1, as in a climb saved by an older build. */
+  stage?: 1 | 2;
+  /** The value of round when this stage began. Missing means 0. A stage round is round minus this. */
+  stageStart?: number;
+  /** The climb waits for the Master: after a keeper's warning, or at the break between two stages. */
+  pause?: 'charge' | 'break' | null;
 }
 
 export interface DeathCheck {
@@ -310,6 +325,17 @@ export interface ClimbOutcome {
   /** A hidden objective flag that was met, or null. */
   hiddenFlag: string | null;
   firstClear: boolean;
+  // The four fields below are missing on a card saved before the floor system. Read each with ?? and its default.
+  /** Keystones paid for bringing everyone home, on the one clear that pays it. Default 0. */
+  bonus?: number;
+  /** True if the climb reached a second stage and someone came home, so that stage is now known. Default false. */
+  revealsSecond?: boolean;
+  /** True if the climb ended in a second stage, whoever came home. The first task was done. */
+  reachedSecond?: boolean;
+  /** A landing was cleared and someone came home: the floor it shows, now known. Default null. */
+  showsFloor?: number | null;
+  /** True on a clear of a floor that was already cleared. Default false. */
+  repeat?: boolean;
 }
 
 // ----- the island day -----------------------------------------------------------

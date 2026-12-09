@@ -5,7 +5,7 @@
 import { castById } from '../data/cast';
 import { fillLine, playOf, type SkillPlay } from '../data/skills';
 import { pairKey, refusalReason } from './bonds';
-import { ENEMIES, floorByNumber, type EnemyDef, type FloorDef } from './floors';
+import { ENEMIES, RULE_LINES, floorByNumber, type EnemyDef, type FloorDef, type StageDef } from './floors';
 import { gainXp, maxHpOf } from './leveling';
 import { nextFloat, nextInt } from './rng';
 import type {
@@ -51,6 +51,17 @@ export const MOVES: Record<Role, Move[]> = {
 };
 
 const ORDERS_PER_CLIMB = 3;
+
+// ----- a second clear ----------------------------------------------------------
+// The three rules of a clear of a floor that was already cleared, in one place.
+
+/** The share of the floor's Grit that a second clear pays. */
+export const REPEAT_GRIT_SHARE = 0;
+/** The share of the floor's experience that a hero above the floor's level line takes from a second clear. */
+export const REPEAT_XP_ABOVE_LINE = 0;
+/** Whether a second clear grows a bond between two heroes who came home. */
+export const REPEAT_GROWS_BONDS = false;
+
 const ORDER_ROUNDS = 3;
 const WARD_DEFENCE = 8;
 
@@ -76,6 +87,28 @@ function floorOf(c: ClimbState): FloorDef {
   const f = floorByNumber(c.setup.floor);
   if (!f) throw new Error(`There is no floor ${c.setup.floor}.`);
   return f;
+}
+
+/** The stage being played: the second stage once it has begun, otherwise the floor's own fields. */
+function stageOf(c: ClimbState): StageDef {
+  const floor = floorOf(c);
+  return c.stage === 2 && floor.second ? floor.second : floor;
+}
+
+/** The round counted from the start of the stage being played. On a floor with one stage it is the round. */
+export function stageRound(c: ClimbState): number {
+  return c.round - (c.stageStart ?? 0);
+}
+
+/** A floor whose climb can stop and wait for the Master: one with a keeper or a second stage. */
+export function canPause(floor: FloorDef): boolean {
+  const groups = [...floor.enemies, ...(floor.second?.enemies ?? [])];
+  return !!floor.second || groups.some((g) => !!ENEMIES[g.kind]?.charge);
+}
+
+/** Does a keeper's charge fall on this stage round? Never before the third. */
+function chargeRound(def: EnemyDef, sr: number): boolean {
+  return !!def.charge && sr >= 3 && sr % def.charge.every === 0;
 }
 
 function stat(c: ClimbState, i: number, k: 'str' | 'int' | 'sta' | 'agi'): number {
@@ -104,7 +137,9 @@ function liveKillable(c: ClimbState): number[] {
 
 function enemyLabel(c: ClimbState, i: number): string {
   const e = c.enemies[i];
-  return c.scratch.known === 1 ? e.name : defOf(e).vague;
+  // An enemy of a second stage is named only once that stage is known.
+  const known = e.stage === 2 ? num(c, 'known2') : c.scratch.known;
+  return known === 1 ? e.name : defOf(e).vague;
 }
 
 function damageMult(t: Tactic): number {
@@ -183,6 +218,33 @@ function guarded(c: ClimbState, i: number, dmg: number): number {
 
 // ----- starting a climb ------------------------------------------------------
 
+/**
+ * The enemies of one stage. Keys go on from the keys already used, so no key repeats in a climb.
+ * Names count from 1 within the stage.
+ */
+function enemiesOf(groups: StageDef['enemies'], before: ClimbEnemy[], second: boolean): ClimbEnemy[] {
+  const out: ClimbEnemy[] = [];
+  for (const group of groups) {
+    const def = ENEMIES[group.kind];
+    const used = [...before, ...out].filter((e) => kindOf(e.key) === def.kind).length;
+    for (let n = 1; n <= group.count; n++) {
+      const name = group.count > 1 ? `${def.singular} ${n}` : `the ${def.singular}`;
+      const e: ClimbEnemy = { key: `${def.kind}_${used + n}`, name, hp: def.hp, maxHp: def.hp, alive: true };
+      if (second) e.stage = 2;
+      out.push(e);
+    }
+  }
+  return out;
+}
+
+/** The list of the Press as the log names it, such as "6 Drips, the Sounder". */
+function pressList(groups: StageDef['enemies']): string {
+  return groups.map((g) => {
+    const d = ENEMIES[g.kind];
+    return g.count > 1 ? `${g.count} ${d.plural}` : `the ${d.singular}`;
+  }).join(', ');
+}
+
 export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
   const floor = floorByNumber(setup.floor);
   if (!floor) throw new Error(`There is no floor ${setup.floor}.`);
@@ -208,6 +270,7 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
   if (!ids.includes(setup.leader)) throw new Error('The leader is not in the party.');
   const leader = members.find((h) => h.id === setup.leader)!;
   if (!leader.named) throw new Error('The leader must be a named hero.');
+  if (floor.rule === 'narrow' && setup.slots[0] !== '' && setup.slots[1] !== '') throw new Error(`Floor ${floor.number} is narrow. Only one can stand in front.`);
 
   const scratch: Record<string, number> = {
     known: state.floorsKnown.includes(floor.number) ? 1 : 0,
@@ -234,18 +297,15 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
       ...native.filter((id) => playOf(id)).map((id) => ({ id, rank: hero.skillRanks[id] ?? 1, hidden: !(id in hero.skillRanks), used: 0 })),
       ...hero.inherited.filter((p) => playOf(p.id) && !native.includes(p.id)).map((p) => ({ id: p.id, rank: 1, hidden: false, used: 0 })),
     ];
-    heroes.push({ id: hero.id, name: hero.name, slot, hp: maxHp, maxHp, downed: false, damageDealt: 0, skills });
+    // On a steep floor everyone arrives short of breath.
+    const hp = floor.rule === 'steep' ? Math.max(1, Math.floor(maxHp * 0.85)) : maxHp;
+    heroes.push({ id: hero.id, name: hero.name, slot, hp, maxHp, downed: false, damageDealt: 0, skills });
   });
 
-  const enemies: ClimbEnemy[] = [];
-  for (const group of floor.enemies) {
-    const def = ENEMIES[group.kind];
-    for (let n = 1; n <= group.count; n++) {
-      const name = group.count > 1 ? `${def.singular} ${n}` : `the ${def.singular}`;
-      enemies.push({ key: `${def.kind}_${n}`, name, hp: def.hp, maxHp: def.hp, alive: true });
-    }
-  }
+  const enemies = enemiesOf(floor.enemies, [], false);
   scratch.killableStart = enemies.filter((e) => defOf(e).killable).length;
+  // Whether the second stage of a boss floor is known. Only such a floor carries the number.
+  if (floor.second) scratch.known2 = (state.stagesKnown ?? []).includes(floor.number) ? 1 : 0;
 
   // The climb's dice come from the game's dice, stirred by the floor number.
   const [, stepped] = nextFloat(state.rng);
@@ -259,11 +319,7 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
   log(climb, { kind: 'scene', text: `The party climbs the Prop to floor ${floor.number}, ${floor.name}.` });
   log(climb, { kind: 'scene', text: `The task: ${floor.sentence}` });
   if (scratch.known === 1) {
-    const list = floor.enemies.map((g) => {
-      const d = ENEMIES[g.kind];
-      return g.count > 1 ? `${g.count} ${d.plural}` : `the ${d.singular}`;
-    });
-    log(climb, { kind: 'scene', text: `The Press waits here: ${list.join(', ')}.` });
+    log(climb, { kind: 'scene', text: `The Press waits here: ${pressList(floor.enemies)}.` });
   } else {
     log(climb, { kind: 'scene', text: 'Nobody has come home from this floor yet. Nobody knows what waits.' });
   }
@@ -328,6 +384,9 @@ function applyOrder(c: ClimbState, order: Order): void {
       log(c, { kind: 'end', text: 'The party pulls back down the Prop. The floor is not cleared.' });
       return;
     }
+    case 'fallBack':
+      // Handled by stepClimb, since it costs no order.
+      return;
   }
 }
 
@@ -430,14 +489,19 @@ function healAlly(c: ClimbState, i: number, ally: number, own: Own | null, mend:
   const h = c.heroes[i];
   const a = c.heroes[ally];
   const power = own && own.effect.kind === 'heal' ? own.effect.power * ranked(own.skill) : mend.power;
-  const amount = Math.min(a.maxHp - a.hp, Math.round(stat(c, i, 'int') * power));
+  let given = Math.round(stat(c, i, 'int') * power);
+  // In standing water every heal gives back less.
+  if (floorOf(c).rule === 'flooded') given = Math.max(1, Math.floor(given * 0.7));
+  const amount = Math.min(a.maxHp - a.hp, given);
   a.hp += amount;
   const whom = ally === i ? 'their own wounds' : a.name;
+  // On a flooded floor the log says so, so the rule can be seen at work.
+  const wet = floorOf(c).rule === 'flooded' ? ' The water takes part of it.' : '';
   if (!own) {
-    log(c, { kind: 'skill', actor: h.id, target: a.id, text: `${h.name} ${mend.verb} ${whom} for ${amount}.` });
+    log(c, { kind: 'skill', actor: h.id, target: a.id, text: `${h.name} ${mend.verb} ${whom} for ${amount}.${wet}` });
     return;
   }
-  log(c, { kind: 'skill', actor: h.id, target: a.id, text: fillLine(own.play.line, { name: h.name, target: whom, n: amount }) });
+  log(c, { kind: 'skill', actor: h.id, target: a.id, text: fillLine(own.play.line, { name: h.name, target: whom, n: amount }) + wet });
   noteUse(c, i, own);
 }
 
@@ -659,12 +723,33 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
   const label = cap(enemyLabel(c, e));
   const up = standing(c);
   if (up.length === 0) return r;
+  const floor = floorOf(c);
+  const sr = stageRound(c);
+  // A keeper's charge falls only on a round it was warned of. A warning never lies, and no charge lands unwarned.
+  const charge = def.charge && chargeRound(def, sr) && num(c, `e${e}_warned`) === sr ? def.charge : null;
 
-  // A staggered shape loses this turn.
+  // A staggered shape loses this turn. A charge it was gathering breaks with it.
   if (num(c, `e${e}_stag`) > 0) {
     c.scratch[`e${e}_stag`] = num(c, `e${e}_stag`) - 1;
     log(c, { kind: 'scene', actor: enemy.key, text: `${label} staggers and does nothing.` });
+    if (charge) log(c, { kind: 'scene', actor: enemy.key, text: charge.broken });
     return r;
+  }
+
+  if (charge) {
+    const struck = num(c, 'focusLeft') > 0 && c.scratch.focusEnemy === e;
+    if (struck) {
+      // Struck by the whole party at once, the keeper breaks off its blow and makes an ordinary attack.
+      log(c, { kind: 'scene', actor: enemy.key, text: charge.broken });
+    } else {
+      // The blow lands on everyone standing, with no roll to hit. Everything that eases a blow still eases it.
+      log(c, { kind: 'scene', actor: enemy.key, text: charge.lands });
+      for (const i of up) {
+        const dmg = guarded(c, i, damage(def.attack, def.power * charge.power, stat(c, i, 'sta')));
+        hurtHero(c, i, dmg, e, `${c.heroes[i].name} takes ${dmg}.`);
+      }
+      return r;
+    }
   }
 
   if (def.reach === 'all') {
@@ -676,15 +761,15 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
     return r;
   }
 
-  const floor = floorOf(c);
-  if (c.scratch.ward > 0 && (floor.mission === 'defend' || floor.mission === 'escort')) {
+  const stage = stageOf(c);
+  if (c.scratch.ward > 0 && (stage.mission === 'defend' || stage.mission === 'escort')) {
     let roll: number;
     [roll, r] = nextFloat(r);
-    const chance = floor.mission === 'defend' ? 0.3 : 0.2;
+    const chance = stage.mission === 'defend' ? 0.3 : 0.2;
     if (roll < chance) {
       const dmg = damage(def.attack, def.power, WARD_DEFENCE);
       c.scratch.ward = Math.max(0, c.scratch.ward - dmg);
-      const what = floor.mission === 'defend' ? 'the brace post' : 'the surveyor';
+      const what = stage.mission === 'defend' ? 'the brace post' : 'the surveyor';
       log(c, { kind: 'objective', actor: enemy.key, text: `${label} ${def.verb} ${what} for ${dmg}.` });
       return r;
     }
@@ -696,7 +781,8 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
   if (def.reach === 'front' && front.length > 0) {
     let roll: number;
     [roll, r] = nextFloat(r);
-    if (roll < 0.85) pool = front;
+    // On a narrow floor fewer blows find the one in front.
+    if (roll < (floor.rule === 'narrow' ? 0.6 : 0.85)) pool = front;
   }
   let pick: number;
   [pick, r] = nextInt(r, 0, pool.length - 1);
@@ -748,7 +834,12 @@ function hiddenMet(c: ClimbState, floor: FloorDef): boolean {
   }
 }
 
+/**
+ * The task of the stage being played is met. On the first stage of a floor with two, the floor is not cleared:
+ * the second stage begins and the climb goes on. Otherwise the floor is cleared, and the hidden goal is tested.
+ */
 function clear(c: ClimbState, floor: FloorDef, text: string): void {
+  if (floor.second && (c.stage ?? 1) === 1) return nextStage(c, floor, text);
   c.done = true;
   c.cleared = true;
   if (hiddenMet(c, floor)) {
@@ -764,52 +855,92 @@ function fail(c: ClimbState, text: string): void {
   log(c, { kind: 'end', text });
 }
 
-/** Checks that can end the climb in the middle of a round. Returns true if it ended. */
+/** The break between two stages. The climb then waits for the Master. */
+function nextStage(c: ClimbState, floor: FloorDef, text: string): void {
+  const second = floor.second!;
+  log(c, { kind: 'objective', text });
+  for (const h of c.heroes) {
+    log(c, { kind: 'stage', actor: h.id, text: h.downed ? `${h.name} is down.` : `${h.name} stands, ${h.hp} of ${h.maxHp}.` });
+  }
+  // What is left of the first stage leaves. Its keys stay, so no number kept by index points at someone new.
+  for (const e of c.enemies) if (e.alive && e.stage !== 2) e.alive = false;
+  const added = enemiesOf(second.enemies, c.enemies, true);
+  c.enemies.push(...added);
+  // The numbers of the task start again. Health, the downed, held, cover, guard and every skill use carry on.
+  Object.assign(c.scratch, {
+    killableStart: added.filter((e) => defOf(e).killable).length,
+    points: 0, hold: 0, landing: 0,
+    ward: second.wardHp ?? 0, wardMax: second.wardHp ?? 0,
+    focusEnemy: -1, focusLeft: 0,
+  });
+  c.enemies.forEach((_, e) => {
+    if (num(c, `e${e}_mark`) > 0) c.scratch[`e${e}_mark`] = 0;
+  });
+  c.ordersLeft = Math.min(ORDERS_PER_CLIMB, c.ordersLeft + 1);
+  log(c, { kind: 'stage', text: `The second task: ${second.sentence}` });
+  log(c, num(c, 'known2') === 1
+    ? { kind: 'scene', text: `The Press waits here: ${pressList(second.enemies)}.` }
+    : { kind: 'scene', text: 'Nobody has come home from past this point. Nobody knows what waits.' });
+  c.stage = 2;
+  c.stageStart = c.round;
+  c.pause = 'break';
+}
+
+/** Checks that can end the climb, or its stage, in the middle of a round. Returns true if either ended. */
 function checkNow(c: ClimbState, floor: FloorDef): boolean {
   if (c.done) return true;
+  const stage = stageOf(c);
   if (standing(c).length === 0) {
     fail(c, 'Nobody is left standing.');
     return true;
   }
-  if (floor.wardHp && c.scratch.ward <= 0) {
-    fail(c, floor.mission === 'defend' ? 'The brace post breaks. The floor is lost.' : 'The surveyor is gone. The floor is lost.');
+  if (stage.wardHp && c.scratch.ward <= 0) {
+    fail(c, stage.mission === 'defend' ? 'The brace post breaks. The floor is lost.' : 'The surveyor is gone. The floor is lost.');
     return true;
   }
-  if (liveKillable(c).length === 0 && floor.mission !== 'survive') {
-    if (floor.mission === 'explore') {
+  if (liveKillable(c).length === 0 && stage.mission !== 'survive') {
+    if (stage.mission === 'explore') {
       while (c.scratch.points < 3) {
         c.scratch.points += 1;
         log(c, { kind: 'objective', text: `The party marks a weak point. ${c.scratch.points} of 3.` });
       }
     }
-    clear(c, floor, `Floor ${floor.number} is clear.`);
+    const first = !!floor.second && (c.stage ?? 1) === 1;
+    clear(c, floor, first ? 'The first task is done.' : `Floor ${floor.number} is clear.`);
     return true;
   }
   return false;
 }
 
-function endOfRound(c: ClimbState, floor: FloorDef): void {
+/** Order, cover, held, guard, watch and brace run down by one round, and so do marks. */
+function tick(c: ClimbState): void {
   for (const k of ['focusLeft', 'coverLeft', 'heldLeft', 'guardLeft', 'watchLeft', 'braceLeft']) c.scratch[k] = Math.max(0, num(c, k) - 1);
   c.enemies.forEach((_, e) => {
     if (num(c, `e${e}_mark`) > 0) c.scratch[`e${e}_mark`] = num(c, `e${e}_mark`) - 1;
   });
-  const target = floor.roundsTarget ?? 0;
-  switch (floor.mission) {
+}
+
+function endOfRound(c: ClimbState, floor: FloorDef): void {
+  tick(c);
+  const stage = stageOf(c);
+  const sr = stageRound(c);
+  const target = stage.roundsTarget ?? 0;
+  switch (stage.mission) {
     case 'explore':
-      if (target > 0 && c.round % Math.max(1, Math.floor(target / 3)) === 0 && c.scratch.points < 3) {
+      if (target > 0 && sr % Math.max(1, Math.floor(target / 3)) === 0 && c.scratch.points < 3) {
         c.scratch.points += 1;
         log(c, { kind: 'objective', text: `The party marks a weak point. ${c.scratch.points} of 3.` });
-        if (c.scratch.points >= 3) return clear(c, floor, 'All three weak points are marked. The stair is walked.');
+        if (c.scratch.points >= 3) return clear(c, floor, `All three weak points are marked. ${floor.name.includes('Stair') ? 'The stair' : 'The floor'} is walked.`);
       }
       break;
     case 'defend':
-      if (c.round >= target) return clear(c, floor, 'The brace post still stands. The Press falls back.');
+      if (sr >= target) return clear(c, floor, 'The brace post still stands. The Press falls back.');
       break;
     case 'escort':
-      if (c.round >= target) return clear(c, floor, 'The surveyor reaches the far side.');
+      if (sr >= target) return clear(c, floor, 'The surveyor reaches the far side.');
       break;
     case 'survive':
-      if (c.round >= target) return clear(c, floor, `The party has held for ${target} rounds. The water drops.`);
+      if (sr >= target) return clear(c, floor, `The party has held for ${target} rounds. The water drops.`);
       break;
     case 'seize':
       if (c.scratch.landing === 0) {
@@ -823,35 +954,74 @@ function endOfRound(c: ClimbState, floor: FloorDef): void {
         if (c.scratch.hold >= target) return clear(c, floor, 'The landing is theirs.');
       }
       break;
+    case 'escape':
+      // Half the way through is enough. If the rounds run out first, the way out closes.
+      if (liveKillable(c).length <= Math.floor(c.scratch.killableStart / 2)) return clear(c, floor, 'The way through is open. The party gets past.');
+      if (target > 0 && sr >= target) return fail(c, 'The way out closes. The floor is lost.');
+      break;
     default:
       break;
   }
-  if (c.round >= floor.maxRounds) {
+  if (sr >= stage.maxRounds) {
     c.scratch.timedOut = 1;
     fail(c, 'The Press does not tire. The party has to fall back.');
   }
 }
 
+/**
+ * The end of a round that leaves the climb going: a tell for each kind that acts next round but not every
+ * round, then a keeper's warning one round before its charge. A warning stops the climb for the Master.
+ */
+function announce(c: ClimbState): void {
+  const next = c.round + 1;
+  const nextStage = stageRound(c) + 1;
+  const told = new Set<string>();
+  c.enemies.forEach((e) => {
+    const def = defOf(e);
+    if (!e.alive || !def.tell || def.everyRounds <= 1 || next % def.everyRounds !== 0 || told.has(def.kind)) return;
+    told.add(def.kind);
+    log(c, { kind: 'warn', actor: e.key, text: def.tell });
+  });
+  c.enemies.forEach((e, i) => {
+    const def = defOf(e);
+    if (!e.alive || !def.charge || !chargeRound(def, nextStage)) return;
+    c.scratch[`e${i}_warned`] = nextStage;
+    log(c, { kind: 'warn', actor: e.key, text: def.charge.warn });
+    c.pause = 'charge';
+  });
+}
+
 function playRound(c: ClimbState): void {
   const floor = floorOf(c);
   c.round += 1;
+  const sr = stageRound(c);
+  const stageBefore = c.stage ?? 1;
   let r = c.rng;
+  const scoutUp = standing(c).some((i) => roleOf(c, i) === 'scout');
+  // The climbers name the floor's condition as they arrive, whether or not anyone has come home from it.
+  if (c.round === 1 && floor.rule) {
+    const words = RULE_LINES[floor.rule];
+    log(c, { kind: 'scene', text: scoutUp && words.firstWithScout ? words.firstWithScout : words.first });
+  }
+  // In the dark the Press moves first, unless a scout stands in the party.
+  const dark = floor.rule === 'dark' && sr === 1 && !scoutUp;
 
   interface Actor { side: 'h' | 'e'; idx: number; key: number }
   const actors: Actor[] = [];
   for (const i of standing(c)) {
     let tie: number;
     [tie, r] = nextFloat(r);
-    const first = c.round === 1 && roleOf(c, i) === 'scout' ? 1000 : 0;
+    const first = sr === 1 && roleOf(c, i) === 'scout' ? 1000 : 0;
     actors.push({ side: 'h', idx: i, key: first + stat(c, i, 'agi') + tie });
   }
   c.enemies.forEach((e, i) => {
     if (!e.alive) return;
     const def = defOf(e);
-    if (c.round % def.everyRounds !== 0) return;
+    // A keeper always acts on the round of its charge.
+    if (c.round % def.everyRounds !== 0 && !chargeRound(def, sr)) return;
     let tie: number;
     [tie, r] = nextFloat(r);
-    actors.push({ side: 'e', idx: i, key: def.agility + tie });
+    actors.push({ side: 'e', idx: i, key: def.agility + tie + (dark ? 2000 : 0) });
   });
   actors.sort((a, b) => b.key - a.key);
 
@@ -866,12 +1036,31 @@ function playRound(c: ClimbState): void {
     if (checkNow(c, floor)) break;
   }
   c.rng = r;
-  if (!c.done) endOfRound(c, floor);
+  if (c.done) return;
+  // A stage that ended in the middle of the round has already started the next one: the round ends there,
+  // only the timers run down, and the mission rule is not read for it.
+  if ((c.stage ?? 1) !== stageBefore) return tick(c);
+  endOfRound(c, floor);
+  // A round that ends at the break prints no tell and no warning.
+  if (!c.done && (c.stage ?? 1) === stageBefore) announce(c);
 }
 
+/** One round, or the Master's answer at a pause. Any round clears a pause. */
 export function stepClimb(climb: ClimbState, order?: Order): ClimbState {
   const c = clone(climb);
   if (c.done) return c;
+  if (order?.type === 'fallBack') {
+    // Falling back is only for the break between two stages. Anywhere else nothing happens.
+    if (c.pause !== 'break') return c;
+    c.pause = null;
+    c.done = true;
+    c.retreated = true;
+    c.cleared = false;
+    log(c, { kind: 'order', text: 'The Master calls the party home before the second task.' });
+    log(c, { kind: 'end', text: 'The party pulls back down the Prop. The floor is not cleared.' });
+    return c;
+  }
+  if (c.pause) c.pause = null;
   if (order) {
     applyOrder(c, order);
     if (c.done) return c;
@@ -880,12 +1069,22 @@ export function stepClimb(climb: ClimbState, order?: Order): ClimbState {
   return c;
 }
 
+/**
+ * Plays the climb on without the Master. On a floor that can pause it stops at the next pause and keeps the
+ * orders. On any other floor it plays to the end and the unused orders are lost. At a pause it does nothing:
+ * the pause waits for an answer.
+ */
 export function skipClimb(climb: ClimbState): ClimbState {
   let c = clone(climb);
-  if (!c.done && c.ordersLeft > 0) log(c, { kind: 'order', text: 'The rest of the climb plays out. Unused orders are lost.' });
-  c.ordersLeft = 0;
+  if (!c.done && c.pause) return c;
+  if (canPause(floorOf(c))) {
+    if (!c.done) log(c, { kind: 'order', text: 'The climb plays on until something needs the Master.' });
+  } else {
+    if (c.ordersLeft > 0) log(c, { kind: 'order', text: 'The rest of the climb plays out. Unused orders are lost.' });
+    c.ordersLeft = 0;
+  }
   let guard = 0;
-  while (!c.done && guard < 1000) {
+  while (!c.done && !c.pause && guard < 1000) {
     c = stepClimb(c);
     guard += 1;
   }
@@ -963,11 +1162,20 @@ export function concludeClimb(state: GameState, climb: ClimbState): ClimbOutcome
 
   const cleared = climb.cleared;
   const firstClear = cleared && floor.number > state.highestFloor;
+  const repeat = cleared && !firstClear;
   // Experience is paid for a cleared floor only, so turning back can never be farmed.
   let xpEach = cleared ? floor.rewards.xp : 0;
   if (tactic === 'cautious') xpEach = Math.round(xpEach * 0.8);
   const xp: Record<string, number> = {};
-  for (const h of cameBack) xp[h.id] = xpEach;
+  for (const h of cameBack) {
+    // A second clear teaches only those still at or under the floor's level line.
+    const level = state.roster.find((x) => x.id === h.id)?.level ?? 1;
+    xp[h.id] = repeat && level > floor.levelLine ? Math.round(xpEach * REPEAT_XP_ABOVE_LINE) : xpEach;
+  }
+  // Bringing everyone home pays once per floor, on the first clear where nobody in the party died.
+  const nobodyDied = checks.every((k) => k.survived);
+  const bonus = cleared && nobodyDied && (floor.cleanPay ?? 0) > 0 && !(state.cleanPaid ?? []).includes(floor.number) ? floor.cleanPay! : 0;
+  const homeAlive = fought && cameBack.length > 0;
 
   return {
     floor: floor.number,
@@ -980,11 +1188,17 @@ export function concludeClimb(state: GameState, climb: ClimbState): ClimbOutcome
     checks,
     mvp,
     xp,
-    grit: cleared ? (firstClear ? floor.rewards.grit : Math.floor(floor.rewards.grit / 2)) : 0,
+    // A second clear pays no Keystones, and only its share of the Grit.
+    grit: firstClear ? floor.rewards.grit : repeat ? Math.floor(floor.rewards.grit * REPEAT_GRIT_SHARE) : 0,
     keystones: firstClear ? floor.rewards.keystones : 0,
-    revealsFloor: fought && cameBack.length > 0,
+    revealsFloor: homeAlive,
     hiddenFlag: cleared && climb.scratch.hiddenMet === 1 ? floor.hidden.flag : null,
     firstClear,
+    bonus,
+    revealsSecond: homeAlive && climb.stage === 2,
+    reachedSecond: climb.stage === 2,
+    showsFloor: cleared && homeAlive && floor.shows !== undefined ? floor.shows : null,
+    repeat,
   };
 }
 
@@ -1035,7 +1249,8 @@ export function applyClimb(state: GameState, outcome: ClimbOutcome, partyNames: 
     return h;
   });
 
-  if (outcome.cleared) {
+  // Only a first clear grows a bond between two heroes.
+  if (outcome.firstClear || (REPEAT_GROWS_BONDS && outcome.cleared)) {
     const back = cameBack.filter((id) => s.roster.some((h) => h.id === id));
     for (let a = 0; a < back.length; a++) {
       for (let b = a + 1; b < back.length; b++) {
@@ -1043,11 +1258,18 @@ export function applyClimb(state: GameState, outcome: ClimbOutcome, partyNames: 
         s.pairBonds[key] = Math.min(3, (s.pairBonds[key] ?? 0) + 1);
       }
     }
-    if (outcome.floor > s.highestFloor) s.highestFloor = outcome.floor;
   }
+  if (outcome.cleared && outcome.floor > s.highestFloor) s.highestFloor = outcome.floor;
   if (outcome.revealsFloor && !s.floorsKnown.includes(outcome.floor)) s.floorsKnown.push(outcome.floor);
+  // A landing shows the first stage of a later floor to whoever came home from it.
+  const shows = outcome.showsFloor ?? null;
+  if (shows !== null && !s.floorsKnown.includes(shows)) s.floorsKnown.push(shows);
+  s.stagesKnown = [...(s.stagesKnown ?? [])];
+  if ((outcome.revealsSecond ?? false) && !s.stagesKnown.includes(outcome.floor)) s.stagesKnown.push(outcome.floor);
+  s.cleanPaid = [...(s.cleanPaid ?? [])];
+  if ((outcome.bonus ?? 0) > 0 && !s.cleanPaid.includes(outcome.floor)) s.cleanPaid.push(outcome.floor);
   s.grit += outcome.grit;
-  s.keystones += outcome.keystones;
+  s.keystones += outcome.keystones + (outcome.bonus ?? 0);
   if (outcome.hiddenFlag && !s.flags.includes(outcome.hiddenFlag)) s.flags.push(outcome.hiddenFlag);
   s.rng = r;
   return s;

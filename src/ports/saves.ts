@@ -88,6 +88,8 @@ const COUNTS = ['grit', 'keystones', 'pity', 'tier', 'fillerCount', 'highestFloo
 const OBJECTS = ['buildings', 'pairBonds'] as const;
 const LISTS = ['roster', 'ossuary', 'everOwned', 'flags', 'floorsKnown', 'lastSummon', 'reports'] as const;
 const TEXT_OR_NULL = ['lastDailyPull', 'tutorialHero', 'lastSeenDate'] as const;
+/** Lists of floor numbers from the floor system: second stages known, and bonuses paid. */
+const FLOOR_LISTS = ['stagesKnown', 'cleanPaid'] as const;
 const OBJECT_OR_NULL = ['climb', 'lastResult'] as const;
 const STAT_NAMES = ['strength', 'intelligence', 'stamina', 'agility'] as const;
 const HERO_COUNTS = ['level', 'xp', 'bond', 'fracture', 'scars', 'survivedClimbs', 'morale'] as const;
@@ -145,6 +147,7 @@ export function damagedField(game: unknown): string | null {
   if (!(g.everOwned as unknown[]).every((id) => typeof id === 'string')) return 'everOwned';
   if (!(g.flags as unknown[]).every((f) => typeof f === 'string')) return 'flags';
   if (!(g.floorsKnown as unknown[]).every((f) => typeof f === 'number')) return 'floorsKnown';
+  for (const key of FLOOR_LISTS) if (!Array.isArray(g[key]) || !(g[key] as unknown[]).every((f) => Number.isInteger(f))) return key;
   const deadSound = (d: unknown) => isPlain(d) && typeof d.id === 'string' && typeof d.name === 'string' && isStar(d.star) && Array.isArray(d.party);
   if (!(g.ossuary as unknown[]).every(deadSound)) return 'ossuary';
   const pullSound = (r: unknown) => isPlain(r) && typeof r.heroId === 'string' && typeof r.name === 'string' && isStar(r.star) && typeof r.named === 'boolean';

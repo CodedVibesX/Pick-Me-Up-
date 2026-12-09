@@ -61,13 +61,13 @@ function seedWhere(chance: number, survived: boolean): number {
 // ----- data ------------------------------------------------------------------
 
 describe('floor data', () => {
-  it('has six floors with the mission types from the story bible', () => {
-    expect(FLOORS.map((f) => f.number)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(FLOORS.map((f) => f.mission)).toEqual(['subjugate', 'explore', 'defend', 'escort', 'survive', 'seize']);
+  it('has floors 1 to 20, and floors 1 to 6 keep the mission types from the story bible', () => {
+    expect(FLOORS.map((f) => f.number)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(FLOORS.slice(0, 6).map((f) => f.mission)).toEqual(['subjugate', 'explore', 'defend', 'escort', 'survive', 'seize']);
     expect(MISSION_TYPES).toEqual(['subjugate', 'survive', 'explore', 'defend', 'escort', 'seize', 'escape']);
     expect(floorByNumber(5)!.roundsTarget).toBe(8);
     expect(floorByNumber(6)!.roundsTarget).toBe(5);
-    expect(floorByNumber(9)).toBeUndefined();
+    expect(floorByNumber(21)).toBeUndefined();
     for (const f of FLOORS) {
       expect(f.hidden.flag).toMatch(new RegExp(`^floor${f.number}\\.hidden\\.`));
       for (const g of f.enemies) expect(ENEMIES[g.kind]).toBeDefined();
@@ -377,15 +377,16 @@ describe('outcomes', () => {
     expect(found).toBe(true);
   });
 
-  it('pays a first clear in full and a repeat clear half, with no keystones', () => {
-    let seed = 1;
+  it('pays a first clear in full and a second clear no grit and no keystones', () => {
     let out;
-    let state: GameState;
-    for (;; seed++) {
+    let state: GameState = makeState(trio(), 1);
+    // A seed hunt always has a bound, and says when it found nothing.
+    for (let seed = 1; seed <= 500 && !out; seed++) {
       state = makeState(trio(), seed);
       const c = skipClimb(startClimb(state, setupOf(1, trioSlots, 'ana')));
-      if (c.cleared) { out = concludeClimb(state, c); break; }
+      if (c.cleared) out = concludeClimb(state, c);
     }
+    if (!out) throw new Error('no seed clears floor 1');
     expect(out.firstClear).toBe(true);
     expect(out.grit).toBe(400);
     expect(out.keystones).toBe(10);
@@ -399,17 +400,20 @@ describe('outcomes', () => {
     for (const id of back) expect(after.roster.find((h) => h.id === id)!.survivedClimbs).toBe(1);
     if (back.includes('ana') && back.includes('bo')) expect(after.pairBonds['ana|bo']).toBe(1);
 
-    // A repeat clear from the new state.
-    for (let s2 = 1; ; s2++) {
+    // A second clear from the new state.
+    let found = false;
+    for (let s2 = 1; s2 <= 500 && !found; s2++) {
       const st = { ...after, rng: seedRng(s2) };
       const c = skipClimb(startClimb(st, setupOf(1, after.roster.slice(0, 1).map((h) => h.id).concat(['', ...after.roster.slice(1).map((h) => h.id)]), after.roster[0].id)));
       if (!c.cleared) continue;
+      found = true;
       const again = concludeClimb(st, c);
       expect(again.firstClear).toBe(false);
-      expect(again.grit).toBe(200);
+      expect(again.repeat).toBe(true);
+      expect(again.grit).toBe(0);
       expect(again.keystones).toBe(0);
-      break;
     }
+    expect(found).toBe(true);
   });
 
   it('names the mvp as the one who came back with the most damage', () => {

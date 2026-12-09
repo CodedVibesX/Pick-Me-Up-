@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/data/cast';
 import { isFit, pairKey, passivesOf } from '../src/engine/bonds';
+import { FLOORS, floorByNumber } from '../src/engine/floors';
 import { loadGame, newGame, saveGame, step } from '../src/engine/game';
 import { daysToNextRank, MAX_RANK, UNREAD_CAP } from '../src/engine/island';
 import { nextFloat, seedRng } from '../src/engine/rng';
@@ -158,8 +159,18 @@ function slotsOf(ids: string[], dice: Dice): ClimbSetup['slots'] {
   return dice.shuffle([...ids, '', '', '', '', ''].slice(0, 5)) as ClimbSetup['slots'];
 }
 
+/** On a narrow floor a sensible player puts one in front: a second one there moves to an empty place behind, or stays home. */
+function narrowed(floor: number, slots: ClimbSetup['slots']): ClimbSetup['slots'] {
+  if (floorByNumber(floor)?.rule !== 'narrow' || slots[0] === '' || slots[1] === '') return slots;
+  const out = [...slots] as ClimbSetup['slots'];
+  const gap = out.indexOf('', 2);
+  if (gap >= 0) out[gap] = out[1];
+  out[1] = '';
+  return out;
+}
+
 function floorFor(s: GameState, dice: Dice): number {
-  const top = Math.min(6, s.highestFloor + 1);
+  const top = Math.min(FLOORS.length, s.highestFloor + 1);
   return dice.chance(0.5) ? top : dice.int(1, top);
 }
 
@@ -170,14 +181,15 @@ function sensibleSetup(s: GameState, dice: Dice): ClimbSetup | null {
   const leader = dice.pick(fit);
   const rest = dice.shuffle(s.roster.filter((h) => h.id !== leader.id && h.fracture < 5 && (!h.named || fit.includes(h))));
   const ids = [leader.id, ...rest.slice(0, dice.int(0, 4)).map((h) => h.id)];
-  return { floor: floorFor(s, dice), slots: slotsOf(ids, dice), leader: leader.id, tactic: dice.pick(TACTICS), scout: dice.chance(0.15) };
+  const floor = floorFor(s, dice);
+  return { floor, slots: narrowed(floor, slotsOf(ids, dice)), leader: leader.id, tactic: dice.pick(TACTICS), scout: dice.chance(0.15) };
 }
 
 /** Any party at all, refusing heroes, cooks and trainees included. Most of these should be turned away. */
 function wildSetup(s: GameState, dice: Dice): ClimbSetup {
   const ids = dice.shuffle(s.roster.map((h) => h.id)).slice(0, dice.int(1, 5));
   if (ids.length === 0) ids.push('nobody');
-  return { floor: dice.int(1, 7), slots: slotsOf(ids, dice), leader: dice.chance(0.9) ? dice.pick(ids) : 'nobody', tactic: dice.pick(TACTICS), scout: dice.chance(0.2) };
+  return { floor: dice.int(1, FLOORS.length + 1), slots: slotsOf(ids, dice), leader: dice.chance(0.9) ? dice.pick(ids) : 'nobody', tactic: dice.pick(TACTICS), scout: dice.chance(0.2) };
 }
 
 function randomOrder(s: GameState, dice: Dice): Order {

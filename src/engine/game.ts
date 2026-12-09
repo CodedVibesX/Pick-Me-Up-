@@ -5,7 +5,7 @@ import { castById } from '../data/cast';
 import { kitId, signatureId } from '../data/kits';
 import { LOW_MOOD, PASSIVE_CAP, couldPassOn, isTiedTo, nativePassives, pairKey, withGrief, withLowMood } from './bonds';
 import { applyClimb, concludeClimb, skipClimb, startClimb, stepClimb } from './combat';
-import { floorByNumber } from './floors';
+import { ENEMIES, floorByNumber } from './floors';
 import { withHeroDefaults } from './hero';
 import { MEAL_MOOD, UNREAD_CAP, passDay, topRank } from './island';
 import { gainXp, levelAfter } from './leveling';
@@ -40,6 +40,8 @@ export function newGame(seed: number): GameState {
     flags: [],
     highestFloor: 0,
     floorsKnown: [],
+    stagesKnown: [],
+    cleanPaid: [],
     lastDailyPull: null,
     lastSummon: [],
     tutorialHero: null,
@@ -368,15 +370,21 @@ function act(state: GameState, action: Action): GameState {
       if (!climb || climb.done) return state;
       // Nobody turns back before the first round: there is nothing to come home from yet.
       if (action.order?.type === 'retreat' && climb.round < 1) return state;
+      // Falling back at no cost is only for the break between two stages.
+      if (action.order?.type === 'fallBack' && climb.pause !== 'break') return state;
       return { ...state, climb: advanceClimb(climb, action.order) };
     }
 
     case 'climbSkip': {
       let climb = state.climb;
       if (!climb || climb.done) return state;
-      if (!climb.setup.scout) return { ...state, climb: skipClimb(climb) };
-      // Skipping a scout run still brings the scouts home after their two rounds.
-      for (let guard = 0; !climb.done && guard < 100; guard++) climb = advanceClimb(climb);
+      if (!climb.setup.scout) {
+        const skipped = skipClimb(climb);
+        return skipped.log.length === climb.log.length && skipped.round === climb.round ? state : { ...state, climb: skipped };
+      }
+      // Skipping a scout run still brings the scouts home after their two rounds. Like any skip, it stops at a pause.
+      if (climb.pause) return state;
+      for (let guard = 0; !climb.done && !climb.pause && guard < 100; guard++) climb = advanceClimb(climb);
       return { ...state, climb };
     }
 
@@ -519,6 +527,18 @@ function resultFrom(value: unknown): ClimbReport | null {
   return r;
 }
 
+/**
+ * The stage, its start and the pause of a saved climb. All three are missing in a climb saved by an older build,
+ * which reads as stage 1. A second stage on a floor that has none is not a climb the rules can carry on with.
+ */
+function stageSound(c: ClimbState): boolean {
+  if (c.stage !== undefined && c.stage !== 1 && c.stage !== 2) return false;
+  if (c.stage === 2 && !floorByNumber(c.setup.floor)?.second) return false;
+  if (c.stageStart !== undefined && !(Number.isInteger(c.stageStart) && c.stageStart >= 0 && c.stageStart <= c.round)) return false;
+  if (c.pause !== undefined && c.pause !== null && c.pause !== 'charge' && c.pause !== 'break') return false;
+  return true;
+}
+
 /** A climb from a save, or null if it is not a climb the rules could carry on with. */
 function climbFrom(value: unknown, roster: HeroState[]): ClimbState | null {
   if (!value || typeof value !== 'object') return null;
@@ -533,13 +553,15 @@ function climbFrom(value: unknown, roster: HeroState[]): ClimbState | null {
     c.heroes.length > 0 &&
     c.heroes.every((h) => !!h && typeof h.id === 'string' && known.has(h.id)) &&
     Array.isArray(c.enemies) &&
-    c.enemies.every((e) => !!e && typeof e === 'object') &&
+    // Every enemy is of a kind the data holds. No kind is ever renamed or removed, so only a broken save fails this.
+    c.enemies.every((e) => !!e && typeof e === 'object' && typeof e.key === 'string' && Object.prototype.hasOwnProperty.call(ENEMIES, e.key.split('_')[0])) &&
     Array.isArray(c.log) &&
     !!c.scratch &&
     typeof c.scratch === 'object' &&
     Number.isFinite(c.round) &&
     Number.isFinite(c.ordersLeft) &&
-    typeof c.done === 'boolean';
+    typeof c.done === 'boolean' &&
+    stageSound(c);
   return sound ? c : null;
 }
 
@@ -565,8 +587,12 @@ export function loadGame(text: string): GameState | null {
       .filter((r): r is DayReport => r !== null)
       .slice(-UNREAD_CAP);
     const climb = climbFrom(data.climb, roster);
+    // The floor system: two lists of floor numbers, empty in a save from before it or when they hold anything else.
+    const floorList = (v: unknown): number[] => (Array.isArray(v) && v.every((n) => Number.isInteger(n)) ? (v as number[]) : []);
     return {
       ...data,
+      stagesKnown: floorList(data.stagesKnown),
+      cleanPaid: floorList(data.cleanPaid),
       roster,
       day: Number.isInteger(data.day) && data.day >= 1 ? data.day : 1,
       lastSeenDate: isDate(data.lastSeenDate) ? data.lastSeenDate : null,
