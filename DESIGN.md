@@ -29,6 +29,7 @@ These eight come from the owner's brief and outrank everything else.
 - Pretend currency only. The game never takes real money.
 - Death is permanent. Nothing brings a hero back.
 - Each named hero exists once. There are no duplicates.
+- A named hero is three, four or five star. Spare hands are not heroes and show no stars.
 - Heroes speak in their own voices, each from their own file. One voice call speaks as one hero and sees only that hero's file.
 - Romance with adult heroes is allowed. Nothing explicit.
 - The base is one island seen from above. The player looks down on it and does not walk it.
@@ -36,7 +37,7 @@ These eight come from the owner's brief and outrank everything else.
 - The story, the names and the cast are original.
 - The cast grows to about 212: the 12 written heroes, and about 200 more that the owner makes with Grok. The 12 stay exactly as written. Every other hero is one row of data: a name, a star, a race and a class.
 - A class gives a hero a fight role and a shared set of skills. Race is a label, and no rule reads it. Only a four or five star can carry a skill of its own.
-- Once a hero is in the game, the name, the star and the class are locked, because a save may already hold that hero.
+- Once a hero is in the game, the name, the star and the class are locked, because a save may already hold that hero. The one exception so far was the owner's own: seven of the 12 were raised to three stars, and every save that held them was raised with them.
 - Three games can be kept side by side, and each one saves itself after every action. Inside the app a game only moves forward: there is no copy of a game to go back to. A backup is the save as text, kept outside the browser.
 - The platform is a web page app built with Vite, TypeScript and Preact. The rules live apart from the screens, and the dice state is stored inside the save.
 - A local version comes first, with a stand in voice read from the hero files and saves in the browser.
@@ -48,14 +49,19 @@ These eight come from the owner's brief and outrank everything else.
 - The island, with places to tap and a figure for everyone on the roster.
 - Summoning: two banners with the real rates on screen, the guarantee counter, a finite cast, spare hands when the cast runs out, and beds.
 - The roster, the hero page, and talk with a stand in voice.
-- Climbs on floors 1 to 6: who goes, front and back rows, a leader, a tactic, three orders, death checks and the result card. A climb in progress is part of the save, so closing the page cannot undo it.
-- Ranks: only climbers and spare hands can be sent up, and climber bunks are limited to one for every two beds.
+- Climbs on floors 1 to 20: who goes, front and back rows, a leader, a tactic, three orders, death checks and the result card. A climb in progress is part of the save, so closing the page cannot undo it.
+- The floors come in five chapters. Each chapter opens gently and ends on its hardest floor, and from chapter 3 a quieter landing comes before it. Floors 10, 15 and 20 are boss floors in two stages: wounds carry over, and at the break between the stages the party may fall back at no cost in orders.
+- Some floors carry one rule: dark, steep, flooded or narrow. The floor card hides it until someone comes home. The climbers name it in the log as they arrive.
+- The log warns one round before anything heavy. Before a keeper's blow the climb waits for the Master, and a Focus order on the keeper breaks the blow.
+- Whoever clears a landing and comes home has seen the first stage of the boss floor above. A floor from 7 up pays a bonus once for a clear with no death.
+- Any cleared floor can be climbed again. A second clear pays no Grit and no Keystones, and teaches only heroes at or under the floor's level line.
+- Ranks: only climbers and spare hands can be sent up, and climber bunks are limited to one for every two beds. A new three star is a trainee until the player gives them a bunk.
 - The dormitory can be upgraded for more beds.
 - Days on the island. A day turns on a first clear, or when the player comes back on a later date. A hall report says what the day did.
 - Jobs: rest, the training track and the cook. Mood moves with them.
 - Refusals: a hero in grief or in low mood will not go up, and the party screen says who and why.
 - The Binding House, with real numbers before the choice and plain words after it.
-- Skills: 18 of the cast's skills work in the fight. A low star's skill stays hidden until it is used.
+- Skills: 18 of the cast's skills work in the fight. A three star's skill that has a first use line stays hidden until it is used.
 - A cast that grows without new code. A hero is one row in `src/data/roster.json`. 13 classes each have a shared set of four skills, and there are two shared passives. Every one uses a number the game already had. The roster is empty until the first new characters come in, so today the game plays with the 12.
 - A skill that works once a climb is shared: two heroes who hold the same one get one use between them.
 - The cast importer, `scripts/import-cast.mjs`. It reads a list of new characters and their pictures, checks every row, makes web pictures and a sheet for the owner to approve, and writes nothing into the game until the owner has.
@@ -67,7 +73,7 @@ These eight come from the owner's brief and outrank everything else.
 
 ## Not built yet
 
-- Floors past 6. Once floor 6 is cleared the gate has nothing to offer.
+- Floors past 20. The Daily Expedition and the Exploration door.
 - Screens for a big cast: counts in place of the full pool list, filters on the roster, and island markers for people with no pixel figure.
 - Star frames and a bigger reveal. Voices for the new heroes.
 - The chapter beats as scenes, and overheard talk between heroes.

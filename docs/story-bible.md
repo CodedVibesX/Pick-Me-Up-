@@ -2,7 +2,7 @@
 
 Read this page and the decision log at the bottom before writing any new story. If a fact is not here, it is not decided.
 
-**Out of date since 2026-12-08.** The owner has said the world will hold many races and kinds of magic, and that the cast will grow to about 212. This page still describes one kind of magic and a human cast of 12. The owner rewrites it. Until then, new game text says only what a thing does and adds no lore.
+**Out of date since 2026-12-08.** The owner has said the world will hold many races and kinds of magic, and that the cast will grow to about 212. This page still describes one kind of magic and a human cast of 12. Since 2026-12-09 the cast also holds only three, four and five star heroes, and the story parts of this page still tell of one and two notch people. The owner rewrites it. Until then, new game text says only what a thing does and adds no lore.
 
 ## Title
 
@@ -196,11 +196,11 @@ These restate the owner's brief so that writers do not have to open it.
 - The player watches every climb. Sending a party opens the scrying window, and the log plays out. Auto is allowed. Skip finishes the floor and throws away unused orders. Nothing in the Prop resolves while the window is closed.
 - Enemy names, counts and habits stay hidden until someone from a party returns alive from that floor. A total wipe teaches nothing except that the floor was lethal. There is a scout toggle. The app praises a scout run that dies. The Plumb Wall does not.
 - The first floors may kill the people the player started with.
-- New one and two star heroes arrive as trainees. They sleep worse, they do not get the dining hall's buff, and they still take a bed. The player chooses who becomes a climber. Only a climber can be sent through the Leak, and there is one climber bunk for every two beds. Spare hands can always be sent. Heroes know which row they are in.
+- A new three star hero arrives as a trainee. A four or five star arrives as a climber while a bunk is free. Trainees sleep worse, they do not get the dining hall's buff, and they still take a bed. The player chooses who becomes a climber. Only a climber can be sent through the Leak, and there is one climber bunk for every two beds. Spare hands can always be sent. Heroes know which row they are in.
 - If a named hero dies, every living hero who is tied to them will not go up until a day has turned. A hero whose mood falls under 20 will not go up either, until a day ends with their mood at 20 or more. The party screen shows who and why, and never fills the place.
 - A day turns on the Plinth when a floor is cleared for the first time, and when the Master comes back on a later date. Rest, training and the cook are counted when the day turns. The hall report says what the day did.
 - A named hero can hold one job: rest, the training track after floor 2, or cook after floor 4. A hero with no job loses a little mood each day. The cook does not climb.
-- A one or two star's skills are hidden until they are used in a fight or seen at the track. A three star or better arrives with theirs shown.
+- A hero born at three stars keeps some skills hidden until they are used in a fight or seen at the track: the ones written with a first use line. Every other skill, and every skill of a four or five star, is shown on arrival.
 - The result card names the best of those who came back. If nobody came back, it says there is no one to name, then lists the dead.
 - Dead is dead. Nothing returns a dead hero: no item, no banner, no late promise.
 - Binding and careless scouting are temptations. The game allows them and never requires them.
@@ -208,15 +208,15 @@ These restate the owner's brief so that writers do not have to open it.
 ## The first session
 
 1. **Title card.** One line of company copy: "Hold up the sky. Summon your heroes today!" A button: touch to start.
-2. **The warden gives a tutorial hero.** The player picks one of three named one star heroes. The three are listed in `docs/cast.md`. The other two stay in the pool.
+2. **The warden gives a tutorial hero.** The player picks one of three named three star heroes. The three are listed in `docs/cast.md`. The other two stay in the pool.
 3. **The purse.** 10000 Grit and 40 Keystones. The warden gives one free dormitory upgrade first, so there are 12 beds. See the decision log for why.
-4. **The summon screen.** Premium on top, standard under it. A ten pull shows one card at a time. The warden calls each rarity aloud: common, uncommon, rare. A rare gets a short fanfare. A common gets nothing.
+4. **The summon screen.** Premium on top, standard under it. A ten pull shows one card at a time. The warden calls each rarity aloud. A named arrival is rare or better and gets a short fanfare. A spare hand is common and gets nothing.
 5. **The offer.** After the ten pull the warden offers to enhance the tutorial hero with the best new arrival and calls it efficient. Refusing is one tap and costs nothing. Accepting works, and the story remembers it: flag `session1.acceptedBinding`.
 6. **The Leak shows floor 1.** The player may go in with whoever is alive. They are not made to.
 
 ## The Prop, floors 1 to 6
 
-Chapters 1 and 2 cover these six floors. Floors 7 and up are not written. A hidden objective is never printed on the mission card. Meeting it sets a flag that changes a later scene. Clearing only the public objective still advances the floor.
+Chapters 1 and 2 cover these six floors. Floors 7 to 20 exist as data in `src/engine/floors.ts`, drafted by the builder for chapters 3 to 5, and are not described on this page yet. A hidden objective is never printed on the mission card. Meeting it sets a flag that changes a later scene. Clearing only the public objective still advances the floor.
 
 | Floor | Name | Type | Public sentence on the card | Hidden objective and flag |
 |---|---|---|---|---|
@@ -416,3 +416,32 @@ Dated. Newest at the bottom. A later session continues from here and does not re
 | 2026-12-09 | Provisional: a save that cannot be read is left where it is and is not played. Only two presses on Erase remove it. A backup that is damaged, cut short or from a newer build is refused, with a line that says which. | Builder, waiting on the owner |
 | 2026-12-09 | Provisional: when the browser keeps no storage, or its storage cannot be read at all, the page plays in memory and says so on the Hall and on the Saves screen. Whatever was stored is left alone. If the storage is emptied while the page is open, the next move writes the game back. A game erased by name in another tab is not written back: this tab stops saving and says so. A write that fails is said on every screen. | Builder, waiting on the owner |
 | 2026-12-09 | Loading a backup follows the rule for coming back on a later date, so a day may turn when an old backup is opened. | Follows from the day rule |
+| 2026-12-09 | The owner decided that the cast holds only three, four and five star heroes. | Owner |
+| 2026-12-09 | Provisional: the seven of the 12 who were one or two star are three star now, with the skills they had. Nobody is removed, and Hesper, Tobin and Mave are still the three to pick from. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: a hero born at three stars arrives as a trainee. A four or five star arrives as a climber while a bunk is free. So the player still chooses who climbs. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: a skill starts unseen only for a hero born at three stars, and only when the skill has a first use line. Every other skill is shown from the start. No new line was written for this. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: the standard call gives a three star 90 times in 100 and a four star 10 times in 100. The premium call and its guarantee are unchanged. A named three star now costs about one standard call, where it took about ten before. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: the warden's first offer names the first three star arrival of the first ten, never a four or five star. It reads the star the hero has now, so a save closed on the offer keeps its offer. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: a hero in an older save who was born at one or two stars is raised to three stars as the save loads: the numbers of a hero born at three, the same level, the same rank and mood. Experience is held just under the next level. Spare hands stay as they are. | Builder, waiting on the owner |
+| 2026-12-09 | A hero raised this way gives three times the experience as a donor in the Binding House that it gave before, because that rule counts the star. | Follows from the star change |
+| 2026-12-09 | Provisional: spare hands keep one star inside the save and show no stars on any screen. Where a death line named their notches it now says "Spare hand." | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: the plan for the new heroes is 165 at three stars, 25 at four and 10 at five. The importer refuses a row under three stars. A card drawn at a lower star is taken and listed to redraw. | Builder, waiting on the owner |
+| 2026-12-09 | Until new heroes are in the roster, both calls give mostly spare hands after the first ten, because only twelve heroes exist and nine of them are three star. | Follows from the cast |
+| 2026-12-09 | Ambrose's own line said two notches. The builder changed that one word to three, to keep the fact in step. The story parts of this page that tell of one and two notch people are left for the owner. | Builder, waiting on the owner |
+| 2026-12-09 | The owner asked for the floor system, with a look at how other games build theirs first. Only ideas for systems were taken. No name, text or scene of any other game was. | Owner |
+| 2026-12-09 | Provisional: floors 7 to 20 are written as data, for chapters 3 to 5 of the chapter outline. Every floor name, every new kind of Press and every line is the builder's draft and the owner's to change. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: each chapter has an opening floor, plain floors, from chapter 3 a quieter landing, and a last floor that is its hardest. Floors 10, 15 and 20 are boss floors, fought in two stages with wounds carried over. Floors 3 and 6 are not bosses, as this page says of floor 6. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: some floors carry one rule out of four: dark, steep, flooded and narrow. The floor card hides it until someone comes home. Narrow alone is shown from the start, because the way in can be seen. The climbers name the rule in the log in the first round of every visit. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: the log warns one round before anything that does not act every round, and before a keeper's heavy blow. A warning never lies, and no heavy blow of a keeper lands without one. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: at a keeper's warning and between the two stages the climb waits for the Master, also when Auto is on. A Focus order on the keeper breaks its blow. Falling back between the stages costs no order, and one order is given back there. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: whoever clears a landing and comes home has seen the first stage of the boss floor above it. This bends the rule that facts come home only from the floor itself. The second stage is known only once someone who reached it came home. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: a floor from 7 up pays 15 Keystones once, on a clear where nobody in the party died. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: any cleared floor can be climbed again. A second clear pays no Grit and no Keystones, teaches only heroes at or under the floor's level line, grows no bond between heroes and turns no day. The rules used to pay half the Grit, but no screen let a player go back to a floor. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: the level line of a floor is two levels above what a fresh three star reaches from the first clears below it. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: the escape task has its rule. The party is through when half of what stood in the way is gone, and the floor is lost if the rounds run out first. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: the numbers of floors 1 to 6 were tuned again, because five fresh three stars cleared every one of them with no danger. Their names, tasks, kinds of Press and hidden goals did not change. The row of 2026-12-05 that says every floor fails after 30 rounds no longer holds: a floor has its own round limit now. | Builder, waiting on the owner |
+| 2026-12-09 | Left out on purpose: the Daily Expedition and the Exploration door. Two reviewers found that a daily sortie could cost a hero for a small reward, and this page ties that door to the stone run, which waits for tempering. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: a floor can end after a count of rounds, and that count is part of its balance. When it is under 20, or when a way out closes, the log says the count as the stage begins and warns when two rounds are left. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: the floors are tuned for the heroes that exist today, the 12 written ones. A party built from the shared class skills is stronger and finds the same floors easier. So the floors are to be tuned once more when new heroes are in the roster. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: at a keeper's warning the app shows the orders and does not say which one answers the blow. The climbers' own warning says it, in their words. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: floor 20 has the working name The Barrel Vault. It was changed once, to keep clear of a name that is in use elsewhere. | Builder, waiting on the owner |
