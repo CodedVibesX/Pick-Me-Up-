@@ -253,7 +253,7 @@ Names in the right column are what climbers call them. The app calls all of them
 | Floor 5 | The stone run, once a day |
 | Floor 6 | Forge, armory, carpentry shed, warehouse |
 
-The Tempering House is on the map from the start and stays dark until a hero qualifies.
+The Tempering House can be opened from the start and stays dark until a hero qualifies. Until floor 5 is cleared it has no building on the map, only a button in the list under it. After floor 5 it stands on the platform of the measurers.
 
 ## Chapter outline
 
