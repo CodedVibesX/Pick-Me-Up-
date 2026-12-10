@@ -34,7 +34,7 @@ export function kindWords(def: HeroDef): string {
   return raceWord ?? classWord ?? '';
 }
 
-const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 
 /** "one star", "three stars". */
 export function starWords(star: number): string {
@@ -316,7 +316,8 @@ export interface Place {
   y: number;
   w: number;
   h: number;
-  opens?: 'summon' | 'roster' | 'wall' | 'warden' | 'climb' | 'binding' | 'track' | 'dining' | 'tempering' | 'locked';
+  /** The screen it opens. 'building' opens the screen of that building, by the place's id. */
+  opens?: 'summon' | 'roster' | 'wall' | 'warden' | 'climb' | 'binding' | 'track' | 'dining' | 'tempering' | 'building' | 'locked';
   /** What the sign says while the place is shut. */
   note?: string;
   /** The floor that has to be cleared before the place opens. */
@@ -329,7 +330,7 @@ export const COMING_SOON = 'Unlocked! Coming soon, Master!';
 export const PLACES: Place[] = [
   { id: 'gate', label: 'Rift Gate', plain: 'the Leak', x: 588, y: 12, w: 100, h: 128, opens: 'climb' },
   { id: 'ring', label: 'Summoning Hall', plain: 'the hoist ring', x: 392, y: 96, w: 128, h: 108, opens: 'summon' },
-  { id: 'magic', label: 'Magic Hall', plain: 'the measurers', x: 742, y: 78, w: 240, h: 112, opens: 'locked', note: 'Opens with your first measurer.' },
+  { id: 'magic', label: 'Magic Hall', plain: 'the measurers', x: 742, y: 78, w: 240, h: 112, opens: 'building', note: 'Opens with your first measurer.' },
   { id: 'binding', label: 'Enhancement', plain: 'the Binding House', x: 712, y: 176, w: 80, h: 80, opens: 'binding', note: 'A dark sealed door. It opens after floor 3.', opensAfter: 3 },
   { id: 'tempering', label: 'Promotion', plain: 'the Tempering House', x: 804, y: 178, w: 88, h: 86, opens: 'tempering' },
   { id: 'pavilion', label: 'Warden', x: 502, y: 212, w: 60, h: 80, opens: 'warden' },
@@ -337,9 +338,9 @@ export const PLACES: Place[] = [
   { id: 'dining', label: 'Dining Hall', x: 396, y: 244, w: 92, h: 84, opens: 'dining', note: 'Opens after floor 4.', opensAfter: 4 },
   { id: 'wall', label: 'Hall of Rest', plain: 'the Plumb Wall', x: 902, y: 226, w: 160, h: 34, opens: 'wall' },
   { id: 'craft', label: 'Craft Row', x: 742, y: 262, w: 340, h: 118, opens: 'locked', note: 'Opens after floor 6.', opensAfter: 6 },
-  { id: 'recovery', label: 'Recovery House', x: 288, y: 344, w: 156, h: 100, opens: 'locked', note: 'Opens after floor 8.', opensAfter: 8 },
+  { id: 'recovery', label: 'Recovery House', x: 288, y: 344, w: 156, h: 100, opens: 'building', note: 'Opens after floor 8.', opensAfter: 8 },
   { id: 'training', label: 'Training Ground', x: 512, y: 366, w: 246, h: 108, opens: 'track', note: 'Opens after floor 2.', opensAfter: 2 },
-  { id: 'scaffold', label: 'Second Ring', x: 918, y: 372, w: 110, h: 100, opens: 'locked', note: 'Tier 2. Opens after floor 10, for a price.', opensAfter: 10 },
+  { id: 'scaffold', label: 'Second Ring', x: 918, y: 372, w: 110, h: 100, opens: 'building', note: 'Tier 2. Opens after floor 10, for a price.', opensAfter: 10 },
 ];
 
 /** Where the little figures stand on the island picture, by what they do. */

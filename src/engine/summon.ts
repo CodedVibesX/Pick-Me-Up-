@@ -3,6 +3,7 @@
 
 import { CAST, castById } from '../data/cast';
 import { playOf } from '../data/skills';
+import { bedsBonus } from './buildings';
 import { blankHero } from './hero';
 import { nextFloat, nextPick } from './rng';
 import type { Banner, GameState, HeroDef, HeroState, RngState, SummonResult } from './types';
@@ -51,13 +52,18 @@ export function dormUpgrade(state: GameState): DormUpgrade | null {
   return level <= 5 ? { level, beds: bedsAt(level), cost: 500 * level, currency: 'grit' } : { level, beds: bedsAt(level), cost: 10 * level, currency: 'keystones' };
 }
 
+/** Every bed in the one pool: the dormitory's, and any that other buildings add. */
+function allBeds(state: GameState): number {
+  return bedsAt(state.dormLevel) + bedsBonus(state);
+}
+
 export function bedsFree(state: GameState): number {
-  return bedsAt(state.dormLevel) - state.roster.length;
+  return allBeds(state) - state.roster.length;
 }
 
 /** Climbers get a real bunk. There is one for every two beds. Spare hands never take one. */
 export function climberBunks(state: GameState): { total: number; used: number } {
-  return { total: Math.floor(bedsAt(state.dormLevel) / 2), used: state.roster.filter((h) => h.named && h.climber).length };
+  return { total: Math.floor(allBeds(state) / 2), used: state.roster.filter((h) => h.named && h.climber).length };
 }
 
 /** A new arrival keeps the climber rank only while a climber bunk is free. */

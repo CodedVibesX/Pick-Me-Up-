@@ -217,6 +217,8 @@ export interface FloorDef extends StageDef {
   /** A landing shows the first stage of this later floor to whoever comes home from a clear. */
   shows?: number;
   rewards: { grit: number; keystones: number; xp: number };
+  /** Stones of each kind paid on a first clear. Missing means none. */
+  stones?: number;
   hidden: {
     flag: string;
     condition: HiddenCondition;
@@ -340,6 +342,7 @@ export const FLOORS: FloorDef[] = [
     roundsTarget: 5,
     enemies: [{ kind: 'keelCrabs', count: 2 }, { kind: 'sounders', count: 2 }, { kind: 'weighmen', count: 1 }, { kind: 'tolling', count: 1 }],
     rewards: { grit: 1800, keystones: 25, xp: 380 },
+    stones: 1,
     hidden: {
       flag: 'floor6.hidden.quarryTally', condition: 'coverUsed',
       test: 'Hold the landing with the Cover order used at least once.',

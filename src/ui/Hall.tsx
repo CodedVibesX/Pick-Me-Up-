@@ -5,7 +5,9 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import { castById } from '../data/cast';
 import type { GameState, HeroDef, HeroState } from '../engine/types';
 import { hasVoice, speak } from '../ports/voice';
+import { buildingShut } from './Buildings';
 import { PLACES, ROLE_WORD, SPOTS, THUMB_SIZE, backgroundUrl, builtLine, kindWords, pictureChain, placeLine, spriteUrl, type Place } from './content';
+import { temperingShut } from './Tempering';
 
 const W = 1280;
 const H = 720;
@@ -96,6 +98,14 @@ function FigureArt({ hero }: { hero: HeroState }) {
   return <img src={spriteUrl(hero.id)} alt="" draggable={false} onError={() => setBroken(true)} />;
 }
 
+/** True while a place is drawn as shut: locked for good, before its floor, or shut by the pack that owns it. */
+function placeShut(game: GameState, p: Place): boolean {
+  if (p.opens === 'locked') return true;
+  if (p.opens === 'building' && buildingShut(game, p)) return true;
+  if (p.opens === 'tempering' && temperingShut(game)) return true;
+  return p.opensAfter !== undefined && game.highestFloor < p.opensAfter;
+}
+
 export function Hall(props: { game: GameState; onPlace: (place: Place) => void; onHero: (id: string) => void; onTalk: (id: string) => void }) {
   const { game } = props;
   const [shown, setShown] = useState<{ id: string; pinned: boolean } | null>(null);
@@ -112,7 +122,7 @@ export function Hall(props: { game: GameState; onPlace: (place: Place) => void; 
       {PLACES.map((p) => (
         <button
           key={p.id}
-          class={'place' + (p.opens === 'locked' || (p.opensAfter !== undefined && game.highestFloor < p.opensAfter) ? ' locked' : '')}
+          class={'place' + (placeShut(game, p) ? ' locked' : '')}
           style={{ left: (p.x / W) * 100 + '%', top: (p.y / H) * 100 + '%', width: (p.w / W) * 100 + '%', height: (p.h / H) * 100 + '%' }}
           onClick={() => props.onPlace(p)}
         >

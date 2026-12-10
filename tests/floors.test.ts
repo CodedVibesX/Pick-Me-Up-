@@ -15,6 +15,7 @@ import { levelAfter, maxHpOf } from '../src/engine/leveling';
 import { seedRng } from '../src/engine/rng';
 import type { ClimbState, GameState, HeroState, Role } from '../src/engine/types';
 import { readSave } from '../src/ports/saves';
+import { withoutNewFields } from './growthFields';
 import { hall, makeHero, play, setupOf, wall as wallAtOne } from './helpers';
 
 // A named hero is three star or more since the cast lost its one and two stars, and a save that holds a lower one
@@ -1236,7 +1237,8 @@ describe('rule 12: saves', () => {
     const end = play(game, [{ type: 'climbSkip' }, { type: 'climbConclude' }]);
     // The same end as the code before this build gave, once the tells and the new fields are set aside.
     const old = JSON.parse(readFileSync('tests/fixtures/old-save-floor5-end.json', 'utf8'));
-    const now = JSON.parse(saveGame(end));
+    // The fields added for growth are set aside by the same list the recorded run uses.
+    const now = JSON.parse(JSON.stringify(withoutNewFields(end)));
     delete now.stagesKnown;
     delete now.cleanPaid;
     for (const k of ['bonus', 'revealsSecond', 'reachedSecond', 'showsFloor', 'repeat']) delete now.lastResult.outcome[k];

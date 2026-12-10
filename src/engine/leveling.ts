@@ -1,10 +1,11 @@
 // Levels, experience and the four numbers. Pure functions; every roll goes through the rng.
 
+import { leanOf, type Lean } from './lean';
 import { nextFloat } from './rng';
 import type { HeroState, RngState, Role, Stats } from './types';
 
 /** Highest level a hero can reach, by the hero's current star. */
-export const LEVEL_CAP: Record<number, number> = { 1: 20, 2: 30, 3: 40, 4: 50, 5: 60, 6: 80 };
+export const LEVEL_CAP: Record<number, number> = { 1: 20, 2: 30, 3: 40, 4: 50, 5: 60, 6: 80, 7: 100 };
 
 const STAT_KEYS: (keyof Stats)[] = ['strength', 'intelligence', 'stamina', 'agility'];
 
@@ -55,12 +56,23 @@ const GROWTH_ODDS: Record<number, [number, number]> = {
   [2]: [0.1, 0.3],
 };
 
-/** One level of growth: each number gains 0, 1 or 2, weighted by role. */
-export function growStats(stats: Stats, role: Role, rng: RngState): [Stats, RngState] {
+/** The ends of the growth table. A lean never takes a number past them. */
+const LEAN_LOW = -2;
+const LEAN_HIGH = 2;
+
+/**
+ * One level of growth: each number gains 0, 1 or 2, weighted by role. With a lean of the hero's own, the number in
+ * up grows as if its role lean were one step higher and the number in down one step lower, each held inside the
+ * table. The dice are drawn four times either way.
+ */
+export function growStats(stats: Stats, role: Role, rng: RngState, lean?: Lean | null): [Stats, RngState] {
   let r = rng;
   const out: Stats = { ...stats };
   for (const key of STAT_KEYS) {
-    const [p0, p1] = GROWTH_ODDS[GROWTH_LEAN[role][key]];
+    let step = GROWTH_LEAN[role][key];
+    if (lean && key === lean.up) step = Math.min(LEAN_HIGH, step + 1);
+    if (lean && key === lean.down) step = Math.max(LEAN_LOW, step - 1);
+    const [p0, p1] = GROWTH_ODDS[step];
     let f: number;
     [f, r] = nextFloat(r);
     out[key] += f < p0 ? 0 : f < p0 + p1 ? 1 : 2;
@@ -68,7 +80,14 @@ export function growStats(stats: Stats, role: Role, rng: RngState): [Stats, RngS
   return [out, r];
 }
 
-/** Adds XP and levels up while there is enough and the hero is under the cap for their current star. */
+/** The level from which a hero's own lean shapes growth. */
+export const LEAN_FROM_LEVEL = 6;
+
+/**
+ * Adds XP and levels up while there is enough and the hero is under the cap for their current star.
+ * From level 6 the hero's own lean shapes each level's growth. What the last level added is kept in lastRise,
+ * in the order strength, agility, intelligence, stamina. A hero who gains no level keeps lastRise as it was.
+ */
 export function gainXp(hero: HeroState, amount: number, rng: RngState): [HeroState, RngState, number] {
   let r = rng;
   let stats: Stats = { ...hero.stats };
@@ -76,13 +95,16 @@ export function gainXp(hero: HeroState, amount: number, rng: RngState): [HeroSta
   let xp = hero.xp + Math.max(0, Math.floor(amount));
   const cap = LEVEL_CAP[hero.star] ?? LEVEL_CAP[1];
   let gained = 0;
+  let lastRise = hero.lastRise;
   while (level < cap && xp >= xpToNext(level, hero.birthStar)) {
     xp -= xpToNext(level, hero.birthStar);
     level += 1;
     gained += 1;
-    [stats, r] = growStats(stats, hero.role, r);
+    const before = stats;
+    [stats, r] = growStats(stats, hero.role, r, level >= LEAN_FROM_LEVEL ? leanOf(hero) : null);
+    lastRise = [stats.strength - before.strength, stats.agility - before.agility, stats.intelligence - before.intelligence, stats.stamina - before.stamina];
   }
-  return [{ ...hero, stats, level, xp }, r, gained];
+  return [{ ...hero, stats, level, xp, lastRise }, r, gained];
 }
 
 /** The level a hero would reach with this much more XP. No dice: only the count of levels. */

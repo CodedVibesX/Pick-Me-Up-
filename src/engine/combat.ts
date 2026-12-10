@@ -3,8 +3,10 @@
 // All randomness goes through the rng carried in the climb or the game state.
 
 import { castById } from '../data/cast';
+import { HALLMARKS, type HeroMod, type PartyMod } from '../data/hallmarks';
 import { fillLine, playOf, type SkillPlay } from '../data/skills';
 import { pairKey, refusalReason } from './bonds';
+import { heroMod, markSource, partyGiver, partyModsOf, partyMod } from './fightMods';
 import { ENEMIES, RULE_LINES, floorByNumber, type EnemyDef, type FloorDef, type StageDef } from './floors';
 import { gainXp, maxHpOf } from './leveling';
 import { nextFloat, nextInt } from './rng';
@@ -63,6 +65,8 @@ export const REPEAT_XP_ABOVE_LINE = 0;
 export const REPEAT_GROWS_BONDS = false;
 
 const ORDER_ROUNDS = 3;
+/** What going first adds to a hero's place in the turn order: more than a scout's lead and the Press's in the dark. */
+const FIRST_AHEAD = 4000;
 const WARD_DEFENCE = 8;
 
 // ----- small helpers ---------------------------------------------------------
@@ -255,6 +259,75 @@ function guarded(c: ClimbState, i: number, dmg: number): number {
   return Math.max(1, Math.round(dmg * (1 - num(c, 'guardCut'))));
 }
 
+// ----- hallmarks and Low Mood in the fight ------------------------------------
+// The numbers are built by partyModsOf when the climb starts and read here through heroMod and partyMod.
+// Each read is neutral at 0, so a climb with no such numbers plays exactly as it always has.
+
+/** The flag a save keeps once a hero's hallmark has shown itself on a result card. */
+export function markFlag(heroId: string, id: string): string {
+  return `mark.${heroId}.${id}`;
+}
+
+/** The hallmark of hero i that gives this number on this climb's floor, or null. */
+function sourceOf(c: ClimbState, i: number, scope: 'hero' | 'party', name: HeroMod | PartyMod) {
+  return markSource(c, i, scope, name, floorOf(c).rule, HALLMARKS);
+}
+
+/** The first time a hallmark changes something in a climb, the log says its line once and its holder keeps a note of it. */
+function noteMark(c: ClimbState, i: number, scope: 'hero' | 'party', name: HeroMod | PartyMod): void {
+  const def = sourceOf(c, i, scope, name);
+  if (!def) return;
+  const h = c.heroes[i];
+  if ((h.marksUsed ?? []).includes(def.id)) return;
+  h.marksUsed = [...(h.marksUsed ?? []), def.id];
+  log(c, { kind: 'scene', actor: h.id, text: fillLine(def.line, { name: h.name }) });
+}
+
+/** Notes the hallmark behind a party number, if one of the party gives it. */
+function notePartyMark(c: ClimbState, name: PartyMod): void {
+  const by = partyGiver(c, name);
+  if (by >= 0) noteMark(c, by, 'party', name);
+}
+
+/** True if hero i does not join a Focus order. */
+function holdsBack(c: ClimbState, i: number): boolean {
+  return heroMod(c, i, 'holdBack') > 0;
+}
+
+/** A hero's own blow: soft takes tenths off it, outPlus adds hundredths. Exactly the plain blow when both are 0. */
+function ownBlow(c: ClimbState, i: number, attack: number, power: number, defence: number, mult: number): number {
+  const plain = damage(attack, power, defence, mult);
+  const soft = heroMod(c, i, 'soft');
+  const plus = heroMod(c, i, 'outPlus');
+  if (soft === 0 && plus === 0) return plain;
+  const dmg = damage(attack, power, defence, mult * Math.max(0, 1 - soft / 10 + plus / 100));
+  if (dmg !== plain) {
+    if (soft !== 0) noteMark(c, i, 'hero', 'soft');
+    if (plus !== 0) noteMark(c, i, 'hero', 'outPlus');
+  }
+  return dmg;
+}
+
+/**
+ * What is left of an enemy's blow on hero i: takenCut takes hundredths off any blow, and on a keeper's heavy blow
+ * chargeCut and the party's chargeEase take theirs too. Never more than nine tenths off, never under 1.
+ * Exactly the blow when every cut is 0.
+ */
+function takenBlow(c: ClimbState, i: number, dmg: number, heavy: boolean): number {
+  const own = heroMod(c, i, 'takenCut');
+  const charge = heavy ? heroMod(c, i, 'chargeCut') : 0;
+  const party = heavy ? partyMod(c, 'chargeEase') : 0;
+  const cut = own + charge + party;
+  if (cut === 0) return dmg;
+  const out = Math.max(1, Math.round(dmg * (1 - Math.min(90, cut) / 100)));
+  if (out !== dmg) {
+    if (own !== 0) noteMark(c, i, 'hero', 'takenCut');
+    if (charge !== 0) noteMark(c, i, 'hero', 'chargeCut');
+    if (party !== 0) notePartyMark(c, 'chargeEase');
+  }
+  return out;
+}
+
 // ----- starting a climb ------------------------------------------------------
 
 /**
@@ -311,12 +384,18 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
   if (!leader.named) throw new Error('The leader must be a named hero.');
   if (floor.rule === 'narrow' && setup.slots[0] !== '' && setup.slots[1] !== '') throw new Error(`Floor ${floor.number} is narrow. Only one can stand in front.`);
 
+  // What hallmarks and Low Mood bring to this fight, in party order. Nothing at all before floor 6 is cleared.
+  const party = setup.slots.flatMap((id, slot) => (id === '' ? [] : [{ hero: members.find((h) => h.id === id)!, slot }]));
+  const mods = partyModsOf(state, party, floor);
+  const limitPlus = mods.scratch.p_limitPlus ?? 0;
+  const steepEase = floor.rule === 'steep' && (mods.scratch.p_steepEase ?? 0) > 0;
+
   const scratch: Record<string, number> = {
     known: state.floorsKnown.includes(floor.number) ? 1 : 0,
     focusEnemy: -1, focusLeft: 0, coverHero: -1, coverLeft: 0, heldHero: -1, heldLeft: 0,
     ward: floor.wardHp ?? 0, wardMax: floor.wardHp ?? 0,
     points: 0, hold: 0, landing: 0, coverUsed: 0, anyDowned: 0, hiddenMet: 0, timedOut: 0,
-    limit: floor.maxRounds,
+    limit: floor.maxRounds + limitPlus,
     guardLeft: 0, guardCut: 0, watchBy: -1, watchFor: -1, watchLeft: 0, braceLeft: 0,
   };
 
@@ -337,10 +416,14 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
       ...native.filter((id) => playOf(id)).map((id) => ({ id, rank: hero.skillRanks[id] ?? 1, hidden: !(id in hero.skillRanks), used: 0 })),
       ...hero.inherited.filter((p) => playOf(p.id) && !native.includes(p.id)).map((p) => ({ id: p.id, rank: 1, hidden: false, used: 0 })),
     ];
-    // On a steep floor everyone arrives short of breath.
-    const hp = floor.rule === 'steep' ? Math.max(1, Math.floor(maxHp * 0.85)) : maxHp;
-    heroes.push({ id: hero.id, name: hero.name, slot, hp, maxHp, downed: false, damageDealt: 0, skills });
+    // On a steep floor everyone arrives short of breath, unless someone in the party eases the way up.
+    const hp = floor.rule === 'steep' && !steepEase ? Math.max(1, Math.floor(maxHp * 0.85)) : maxHp;
+    const climber: ClimbHero = { id: hero.id, name: hero.name, slot, hp, maxHp, downed: false, damageDealt: 0, skills };
+    if (mods.marks[i].length > 0) climber.marks = [...mods.marks[i]];
+    heroes.push(climber);
   });
+  // The numbers go in after the hero numbers above, and only those that are not 0.
+  Object.assign(scratch, mods.scratch);
 
   const enemies = enemiesOf(floor.enemies, [], false);
   scratch.killableStart = enemies.filter((e) => defOf(e).killable).length;
@@ -358,7 +441,7 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
 
   log(climb, { kind: 'scene', text: `The party climbs the Prop to floor ${floor.number}, ${floor.name}.` });
   log(climb, { kind: 'scene', text: `The task: ${floor.sentence}` });
-  const limit = stageLimit(floor);
+  const limit = stageLimit(floor, scratch.limit);
   if (limit) log(climb, { kind: 'scene', text: limitLine(limit) });
   if (scratch.known === 1) {
     log(climb, { kind: 'scene', text: `The Press waits here: ${pressList(floor.enemies)}.` });
@@ -372,6 +455,13 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
       text: dead ? `One figure in the water has the outline of ${dead.name}.` : 'The figures in the water have no faces.',
     });
   }
+  // Hallmarks that change the climb before the first round say so now: a longer stay, an easy way up, a lifted heart.
+  if (limitPlus !== 0) notePartyMark(climb, 'limitPlus');
+  if (steepEase) notePartyMark(climb, 'steepEase');
+  if (mods.lifted >= 0) noteMark(climb, mods.lifted, 'party', 'noLow');
+  heroes.forEach((h, i) => {
+    if (mods.low[i]) log(climb, { kind: 'scene', actor: h.id, text: `${h.name} has little heart today.` });
+  });
   return climb;
 }
 
@@ -393,6 +483,12 @@ function applyOrder(c: ClimbState, order: Order): void {
       c.scratch.focusEnemy = i;
       c.scratch.focusLeft = ORDER_ROUNDS;
       log(c, { kind: 'order', target: c.enemies[i].key, text: `Order: everyone on ${enemyLabel(c, i)}.` });
+      // Whoever holds back says so once for this order, and goes on picking their own targets.
+      for (const k of standing(c)) {
+        if (!holdsBack(c, k)) continue;
+        log(c, { kind: 'scene', actor: c.heroes[k].id, text: `${c.heroes[k].name} holds back.` });
+        noteMark(c, k, 'hero', 'holdBack');
+      }
       return;
     }
     case 'cover': {
@@ -500,10 +596,14 @@ function hurtHero(c: ClimbState, i: number, dmg: number, enemyIdx: number, text:
   if (h.hp <= 0) knockDown(c, i);
 }
 
-function heroPickTarget(c: ClimbState, rng: RngState): [number, RngState] {
+function heroPickTarget(c: ClimbState, i: number, rng: RngState): [number, RngState] {
   const live = liveKillable(c);
   const f = c.scratch.focusEnemy;
-  if (c.scratch.focusLeft > 0 && f >= 0 && c.enemies[f].alive) return [f, rng];
+  if (c.scratch.focusLeft > 0 && f >= 0 && c.enemies[f].alive) {
+    // A hero who holds back does not join a Focus order, and picks as if none were given.
+    if (!holdsBack(c, i)) return [f, rng];
+    noteMark(c, i, 'hero', 'holdBack');
+  }
   let r = rng;
   let roll: number;
   [roll, r] = nextFloat(r);
@@ -532,8 +632,22 @@ function healAlly(c: ClimbState, i: number, ally: number, own: Own | null, mend:
   const a = c.heroes[ally];
   const power = own && own.effect.kind === 'heal' ? own.effect.power * ranked(own.skill) : mend.power;
   let given = Math.round(stat(c, i, 'int') * power);
-  // In standing water every heal gives back less.
-  if (floorOf(c).rule === 'flooded') given = Math.max(1, Math.floor(given * 0.7));
+  // A healer's own numbers add hundredths to what they give.
+  const plus = heroMod(c, i, 'healPlus');
+  if (plus !== 0) {
+    const more = Math.max(0, Math.round(stat(c, i, 'int') * power * (1 + plus / 100)));
+    if (more !== given) noteMark(c, i, 'hero', 'healPlus');
+    given = more;
+  }
+  // In standing water every heal gives back less: three tenths go, or only a sixth if someone in the party eases it.
+  if (floorOf(c).rule === 'flooded') {
+    if (partyMod(c, 'floodEase') > 0) {
+      given = Math.max(1, Math.floor(given * (5 / 6)));
+      notePartyMark(c, 'floodEase');
+    } else {
+      given = Math.max(1, Math.floor(given * 0.7));
+    }
+  }
   const amount = Math.min(a.maxHp - a.hp, given);
   a.hp += amount;
   const whom = ally === i ? 'their own wounds' : a.name;
@@ -552,7 +666,7 @@ function strikeWith(c: ClimbState, i: number, move: Move, basic: boolean, rng: R
   let r = rng;
   const h = c.heroes[i];
   let t: number;
-  [t, r] = heroPickTarget(c, r);
+  [t, r] = heroPickTarget(c, i, r);
   const enemy = c.enemies[t];
   const def = defOf(enemy);
   let hitRoll: number;
@@ -561,7 +675,7 @@ function strikeWith(c: ClimbState, i: number, move: Move, basic: boolean, rng: R
     log(c, { kind: 'strike', actor: h.id, target: enemy.key, text: `${h.name} goes for ${enemyLabel(c, t)} and misses.` });
     return r;
   }
-  const dmg = damage(attackStat(c, i), move.power, def.defence, damageMult(c.setup.tactic) * markedMult(c, t));
+  const dmg = ownBlow(c, i, attackStat(c, i), move.power, def.defence, damageMult(c.setup.tactic) * markedMult(c, t));
   enemy.hp = Math.max(0, enemy.hp - dmg);
   h.damageDealt += dmg;
   log(c, {
@@ -612,7 +726,7 @@ function useOwn(c: ClimbState, i: number, own: Own, rng: RngState): RngState {
   if (e.kind !== 'strike' && e.kind !== 'stagger' && e.kind !== 'mark') return r;
 
   let t: number;
-  [t, r] = heroPickTarget(c, r);
+  [t, r] = heroPickTarget(c, i, r);
   const enemy = c.enemies[t];
   const def = defOf(enemy);
   if (!(e.kind === 'strike' && e.sure)) {
@@ -623,7 +737,7 @@ function useOwn(c: ClimbState, i: number, own: Own, rng: RngState): RngState {
       return r;
     }
   }
-  const dmg = damage(attackStat(c, i), e.power * ranked(own.skill), def.defence, damageMult(c.setup.tactic) * markedMult(c, t));
+  const dmg = ownBlow(c, i, attackStat(c, i), e.power * ranked(own.skill), def.defence, damageMult(c.setup.tactic) * markedMult(c, t));
   enemy.hp = Math.max(0, enemy.hp - dmg);
   h.damageDealt += dmg;
   log(c, { kind: 'skill', actor: h.id, target: enemy.key, text: fillLine(own.play.line, { name: h.name, target: enemyLabel(c, t), n: dmg }), expression: 'angry' });
@@ -739,7 +853,7 @@ function heroAct(c: ClimbState, i: number, rng: RngState): RngState {
     const hits: number[] = [];
     for (const e of live) {
       const def = defOf(c.enemies[e]);
-      const dmg = damage(attackStat(c, i), move.power, def.defence, damageMult(tactic) * markedMult(c, e));
+      const dmg = ownBlow(c, i, attackStat(c, i), move.power, def.defence, damageMult(tactic) * markedMult(c, e));
       c.enemies[e].hp = Math.max(0, c.enemies[e].hp - dmg);
       h.damageDealt += dmg;
       hits.push(dmg);
@@ -788,7 +902,7 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
       // The blow lands on everyone standing, with no roll to hit. Everything that eases a blow still eases it.
       log(c, { kind: 'scene', actor: enemy.key, text: charge.lands });
       for (const i of up) {
-        const dmg = guarded(c, i, damage(def.attack, def.power * charge.power, stat(c, i, 'sta')));
+        const dmg = takenBlow(c, i, guarded(c, i, damage(def.attack, def.power * charge.power, stat(c, i, 'sta'))), true);
         hurtHero(c, i, dmg, e, `${c.heroes[i].name} takes ${dmg}.`);
       }
       return r;
@@ -798,7 +912,7 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
   if (def.reach === 'all') {
     log(c, { kind: 'scene', actor: enemy.key, text: `${label} ${def.verb} everyone standing.` });
     for (const i of up) {
-      const dmg = guarded(c, i, damage(def.attack, def.power, stat(c, i, 'sta')));
+      const dmg = takenBlow(c, i, guarded(c, i, damage(def.attack, def.power, stat(c, i, 'sta'))), false);
       hurtHero(c, i, dmg, e, `${c.heroes[i].name} takes ${dmg}.`);
     }
     return r;
@@ -858,7 +972,7 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
     log(c, { kind: 'scene', actor: enemy.key, target: hero.id, text: `${label} goes for ${hero.name} and misses.` });
     return r;
   }
-  const dmg = guarded(c, target, damage(def.attack, def.power, stat(c, target, 'sta')));
+  const dmg = takenBlow(c, target, guarded(c, target, damage(def.attack, def.power, stat(c, target, 'sta'))), false);
   hurtHero(c, target, dmg, e, `${label} ${def.verb} ${hero.name} for ${dmg}.`);
   if (def.holds && !hero.downed) {
     c.scratch.heldHero = target;
@@ -902,6 +1016,17 @@ function fail(c: ClimbState, text: string): void {
 function nextStage(c: ClimbState, floor: FloorDef, text: string): void {
   const second = floor.second!;
   log(c, { kind: 'objective', text });
+  // At the break someone in the party may give the most hurt one standing part of their health back.
+  const breakHeal = partyMod(c, 'breakHeal');
+  if (breakHeal > 0) {
+    const ally = mostHurtAlly(c);
+    const a = ally >= 0 ? c.heroes[ally] : null;
+    const amount = a ? Math.min(a.maxHp - a.hp, Math.max(0, Math.round(a.maxHp * breakHeal / 100))) : 0;
+    if (a && amount > 0) {
+      a.hp += amount;
+      notePartyMark(c, 'breakHeal');
+    }
+  }
   for (const h of c.heroes) {
     log(c, { kind: 'stage', actor: h.id, text: h.downed ? `${h.name} is down.` : `${h.name} stands, ${h.hp} of ${h.maxHp}.` });
   }
@@ -915,7 +1040,7 @@ function nextStage(c: ClimbState, floor: FloorDef, text: string): void {
     points: 0, hold: 0, landing: 0,
     ward: second.wardHp ?? 0, wardMax: second.wardHp ?? 0,
     focusEnemy: -1, focusLeft: 0,
-    limit: second.maxRounds,
+    limit: second.maxRounds + partyMod(c, 'limitPlus'),
   });
   c.enemies.forEach((_, e) => {
     if (num(c, `e${e}_mark`) > 0) c.scratch[`e${e}_mark`] = 0;
@@ -925,8 +1050,9 @@ function nextStage(c: ClimbState, floor: FloorDef, text: string): void {
   log(c, num(c, 'known2') === 1
     ? { kind: 'scene', text: `The Press waits here: ${pressList(second.enemies)}.` }
     : { kind: 'scene', text: 'Nobody has come home from past this point. Nobody knows what waits.' });
-  const limit = stageLimit(second);
+  const limit = stageLimit(second, c.scratch.limit);
   if (limit) log(c, { kind: 'scene', text: limitLine(limit) });
+  if (partyMod(c, 'limitPlus') !== 0) notePartyMark(c, 'limitPlus');
   c.stage = 2;
   c.stageStart = c.round;
   c.pause = 'break';
@@ -1063,8 +1189,11 @@ function playRound(c: ClimbState): void {
     const words = RULE_LINES[floor.rule];
     log(c, { kind: 'scene', text: scoutUp && words.firstWithScout ? words.firstWithScout : words.first });
   }
-  // In the dark the Press moves first, unless a scout stands in the party.
-  const dark = floor.rule === 'dark' && sr === 1 && !scoutUp;
+  // In the dark the Press moves first, unless a scout stands in the party, or someone standing sees in the dark.
+  const darkRule = floor.rule === 'dark' && sr === 1 && !scoutUp;
+  const seeDark = darkRule && partyMod(c, 'seeDark') > 0;
+  if (seeDark) notePartyMark(c, 'seeDark');
+  const dark = darkRule && !seeDark;
 
   interface Actor { side: 'h' | 'e'; idx: number; key: number }
   const actors: Actor[] = [];
@@ -1072,7 +1201,9 @@ function playRound(c: ClimbState): void {
     let tie: number;
     [tie, r] = nextFloat(r);
     const first = sr === 1 && roleOf(c, i) === 'scout' ? 1000 : 0;
-    actors.push({ side: 'h', idx: i, key: first + stat(c, i, 'agi') + tie });
+    // A hero who goes first goes before everyone in the first round of a stage, the Press in the dark included.
+    const ahead = sr === 1 && heroMod(c, i, 'firstPlus') > 0 ? FIRST_AHEAD : 0;
+    actors.push({ side: 'h', idx: i, key: ahead + first + stat(c, i, 'agi') + tie });
   }
   c.enemies.forEach((e, i) => {
     if (!e.alive) return;
@@ -1084,6 +1215,12 @@ function playRound(c: ClimbState): void {
     actors.push({ side: 'e', idx: i, key: def.agility + tie + (dark ? 2000 : 0) });
   });
   actors.sort((a, b) => b.key - a.key);
+  // Going first counts as acting only where it put the hero ahead of someone who would have gone before them.
+  for (const a of actors) {
+    if (a.side !== 'h' || a.key < FIRST_AHEAD) continue;
+    const plain = a.key - FIRST_AHEAD;
+    if (actors.some((o) => o !== a && o.key > plain)) noteMark(c, a.idx, 'hero', 'firstPlus');
+  }
 
   for (const a of actors) {
     if (a.side === 'h') {
@@ -1159,11 +1296,13 @@ export interface SaveFactors {
   /** Pair bond steps between the downed hero and the leader, 0 to 3. */
   bond: number;
   tactic: Tactic;
+  /** Points added by hallmarks: the hero's own deathPlus, and a party savePlus whose giver stands. Missing means 0. */
+  plus?: number;
 }
 
 /** Chance, in percent from 5 to 95, that one death save succeeds. */
 export function saveChance(f: SaveFactors): number {
-  let p = 50;
+  let p = 50 + (f.plus ?? 0);
   if (f.medicStanding) p += 10;
   p += Math.min(10, 5 * Math.max(0, f.bond));
   if (f.tactic === 'aggressive') p -= 10;
@@ -1197,12 +1336,20 @@ export function concludeClimb(state: GameState, climb: ClimbState): ClimbOutcome
   const medicStanding = climb.heroes.some((h, i) => !h.downed && roleOf(climb, i) === 'medic');
   const standingIds = climb.heroes.filter((h) => !h.downed).map((h) => h.id);
   const checks: DeathCheck[] = [];
+  // Hallmarks that act at the death check. The climb's log is closed by now, so they only go on the card.
+  const actedAtEnd: { idx: number; scope: 'hero' | 'party'; name: HeroMod | PartyMod }[] = [];
+  // partyMod reads 0 once the giver is down, so this holds only if the giver is standing at the end.
+  const savePlus = partyMod(climb, 'savePlus');
   for (const [idx, h] of climb.heroes.entries()) {
     if (!h.downed) continue;
     const bond = h.id === climb.setup.leader ? 0 : state.pairBonds[pairKey(h.id, climb.setup.leader)] ?? 0;
     // Someone who was reached where they fell is checked as if a medic stood by. It never adds to a real one.
     const reached = num(climb, `h${idx}_saved`) === 1;
-    const chance = saveChance({ medicStanding: medicStanding || reached, bond, tactic });
+    const deathPlus = heroMod(climb, idx, 'deathPlus');
+    if (deathPlus !== 0) actedAtEnd.push({ idx, scope: 'hero', name: 'deathPlus' });
+    if (savePlus !== 0) actedAtEnd.push({ idx: partyGiver(climb, 'savePlus'), scope: 'party', name: 'savePlus' });
+    const plus = deathPlus + savePlus;
+    const chance = saveChance({ medicStanding: medicStanding || reached, bond, tactic, plus });
     let check: DeathCheck;
     [check, r] = rollDeathCheck(h.id, chance, r);
     checks.push(check);
@@ -1237,7 +1384,23 @@ export function concludeClimb(state: GameState, climb: ClimbState): ClimbOutcome
   const bonus = cleared && nobodyDied && (floor.cleanPay ?? 0) > 0 && !(state.cleanPaid ?? []).includes(floor.number) ? floor.cleanPay! : 0;
   const homeAlive = fought && cameBack.length > 0;
 
-  return {
+  // Every hallmark that acted on this climb and that the save has not yet seen shown, once each.
+  const marks: { heroId: string; id: string }[] = [];
+  const addMark = (heroId: string, id: string) => {
+    if (state.flags.includes(markFlag(heroId, id)) || marks.some((m) => m.heroId === heroId && m.id === id)) return;
+    marks.push({ heroId, id });
+  };
+  for (const h of climb.heroes) for (const id of h.marksUsed ?? []) addMark(h.id, id);
+  for (const a of actedAtEnd) {
+    const def = a.idx >= 0 ? sourceOf(climb, a.idx, a.scope, a.name) : null;
+    if (def) addMark(climb.heroes[a.idx].id, def.id);
+  }
+  // Every skill used at least once on this climb.
+  const used = climb.heroes.flatMap((h) => (h.skills ?? []).filter((s) => s.used > 0).map((s) => ({ heroId: h.id, skillId: s.id })));
+  // Stones are paid on a first clear of a floor that carries them, that many of each kind.
+  const stoneEach = firstClear ? floor.stones ?? 0 : 0;
+
+  const outcome: ClimbOutcome = {
     floor: floor.number,
     cleared,
     retreated: climb.retreated,
@@ -1261,6 +1424,11 @@ export function concludeClimb(state: GameState, climb: ClimbState): ClimbOutcome
     showsFloor: cleared && homeAlive && floor.shows !== undefined ? floor.shows : null,
     repeat,
   };
+  // The fields that came with growth are left out when empty, so a card that has none compares equal to an older one.
+  if (used.length) outcome.used = used;
+  if (marks.length) outcome.marks = marks;
+  if (stoneEach > 0) outcome.stones = { ember: stoneEach, tide: stoneEach, gale: stoneEach };
+  return outcome;
 }
 
 export function applyClimb(state: GameState, outcome: ClimbOutcome, partyNames: string[]): GameState {
@@ -1332,6 +1500,12 @@ export function applyClimb(state: GameState, outcome: ClimbOutcome, partyNames: 
   s.grit += outcome.grit;
   s.keystones += outcome.keystones + (outcome.bonus ?? 0);
   if (outcome.hiddenFlag && !s.flags.includes(outcome.hiddenFlag)) s.flags.push(outcome.hiddenFlag);
+  // Stones a clear paid go into the purse.
+  if (outcome.stones) {
+    const purse = { ...(s.stones ?? { ember: 0, tide: 0, gale: 0 }) };
+    for (const k of ['ember', 'tide', 'gale'] as const) purse[k] += outcome.stones[k] ?? 0;
+    s.stones = purse;
+  }
   s.rng = r;
   return s;
 }

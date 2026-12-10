@@ -11,8 +11,12 @@ import { CHAPTERS, ENEMIES, FLOORS, RULE_LINES, floorByNumber, type FloorDef } f
 import type { Action, ClimbReport, ClimbSetup, ClimbState, GameState, HeroState, Order, Tactic } from '../engine/types';
 import { speak, speakOnly } from '../ports/voice';
 import { FLOOR_WORDS, WARDEN, backgroundUrl, nameList } from './content';
+import { MoodTag } from './Gifts';
 import { Portrait, Stars } from './Hall';
+import { PickerMarks, ResultMarks } from './Hallmarks';
 import { skillName } from './Island';
+import { ResultSkills } from './SkillNotes';
+import { ResultStones } from './StoneRun';
 
 type Row = 'front' | 'back';
 type Send = (a: Action) => GameState;
@@ -35,6 +39,7 @@ export function Climb(props: { game: GameState; dispatch: Send; onBack: () => vo
   if (game.lastResult) {
     return (
       <ResultCard
+        game={game}
         report={game.lastResult}
         onDone={() => {
           props.dispatch({ type: 'clearResult' });
@@ -49,7 +54,7 @@ export function Climb(props: { game: GameState; dispatch: Send; onBack: () => vo
 
 // ----- the result card ---------------------------------------------------------
 
-function ResultCard({ report, onDone }: { report: ClimbReport; onDone: () => void }) {
+function ResultCard({ game, report, onDone }: { game: GameState; report: ClimbReport; onDone: () => void }) {
   const { outcome, party } = report;
   const member = (id: string) => party.find((p) => p.id === id);
   const nameOf = (id: string) => member(id)?.name ?? id;
@@ -88,6 +93,7 @@ function ResultCard({ report, onDone }: { report: ClimbReport; onDone: () => voi
           </p>
         )}
         {outcome.cleared && !repeat && !sameXp && xpGroups.map((line) => <p key={line} class="system">{line}</p>)}
+        <ResultStones game={game} report={report} outcome={outcome} cameBack={cameBack} />
         {outcome.cleared && repeat && (
           <>
             <p class="plain repeat-line">{learned.length > 0 ? FLOOR_WORDS.learned(nameList(learned.map((p) => p.name))) : FLOOR_WORDS.nobodyLearned}</p>
@@ -115,6 +121,8 @@ function ResultCard({ report, onDone }: { report: ClimbReport; onDone: () => voi
               New skill discovered! {nameOf(s.heroId)}: {skillName(s.skillId)}.
             </p>
           ))}
+        <ResultSkills game={game} report={report} outcome={outcome} cameBack={cameBack} />
+        <ResultMarks game={game} report={report} outcome={outcome} cameBack={cameBack} />
         <p class="plain">{outcome.mvp ? `Best of those who came back: ${nameOf(outcome.mvp)}.` : 'There is no one to name.'}</p>
         {dead.length > 0 && (
           <p class="system">
@@ -649,6 +657,8 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
               <strong>{h.name}</strong>
               <Stars star={h.star} birth={h.birthStar} />
               <span class="muted">{rows[h.id] ? rows[h.id] + ' row' : h.named ? 'Climber' : 'Spare hand'}</span>
+              <MoodTag game={game} hero={h} />
+              <PickerMarks game={game} hero={h} />
             </button>
           ))}
         </div>

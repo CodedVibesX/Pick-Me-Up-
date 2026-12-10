@@ -3,20 +3,27 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CAST, castById } from '../data/cast';
 import { refusalReason } from '../engine/bonds';
-import { BINDING_FLOOR, DINING_FLOOR, DORM_CAP, TRACK_FLOOR, TRACK_PLACES, WARDEN_SAID, beds, climberBunks, dormUpgrade, firstOffer, isDead, jobRefusal, newGame, saveGame, step } from '../engine/game';
+import { BINDING_FLOOR, DINING_FLOOR, DORM_CAP, TRACK_FLOOR, WARDEN_SAID, beds, climberBunks, dormUpgrade, firstOffer, isDead, jobRefusal, newGame, saveGame, step } from '../engine/game';
 import { floorByNumber } from '../engine/floors';
 import { LEVEL_CAP, xpToNext } from '../engine/leveling';
+import { trackPlaces } from '../engine/progress';
 import { COST, PITY_AT, RATES, canPull, poolLeft } from '../engine/summon';
 import type { Action, Banner, GameState, HeroDef, HeroState, Job, SummonResult } from '../engine/types';
 import { PLAYING_NAME, SLOT_KEYS, createStore, readSave, slotWriter, type KeyStore, type Slot, type Store } from '../ports/saves';
 import { hasVoice, speak, type Moment } from '../ports/voice';
 import { Binding } from './Binding';
+import { BuildingView, MendButton } from './Buildings';
 import { Climb } from './Climb';
-import { COMING_SOON, FLOOR_WORDS, ROLE_WORD, SAVES, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
+import { COMING_SOON, FLOOR_WORDS, PLACES, ROLE_WORD, SAVES, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
+import { GiftPanel, MoodTag } from './Gifts';
 import { CardWords, Hall, Portrait, Stars } from './Hall';
+import { HallmarkPanel } from './Hallmarks';
 import { Dining, Reports, Track, reportStrip, skillRows, statusWord, trainingNote } from './Island';
 import { Meter, Panel, WardenSays } from './parts';
+import { HallNotes, RequestNote } from './Requests';
 import { Boundary, RawTexts, Saves, freshSeed, type Edges, type Opening } from './Saves';
+import { RunDoor, RunScreen, StonePurse } from './StoneRun';
+import { RiseLine, TemperPanel, TemperingView, WallNote } from './Tempering';
 
 // ----- the edges of the page, with real defaults -----
 
@@ -160,6 +167,9 @@ type View =
   | { name: 'track' }
   | { name: 'dining' }
   | { name: 'binding' }
+  | { name: 'tempering' }
+  | { name: 'run' }
+  | { name: 'building'; id: string }
   | { name: 'report' }
   | { name: 'note'; title: string; text: string }
   | { name: 'saves'; line?: string };
@@ -242,7 +252,7 @@ function Game(props: GameProps) {
       document.removeEventListener('visibilitychange', visit);
       window.removeEventListener('focus', visit);
     };
-  }, [game.phase, view.name, !!game.climb, !!game.lastResult]);
+  }, [game.phase, view.name, !!game.climb, !!game.lastResult, !!game.run]);
 
   /** The first visit to a place that has just opened is marked, so its button can drop the New badge. */
   const visit = (place: 'track' | 'dining' | 'binding') => {
@@ -287,7 +297,8 @@ function Game(props: GameProps) {
     else if (place.opens === 'wall') setView({ name: 'wall' });
     else if (place.opens === 'warden') setView({ name: 'warden' });
     else if (place.opens === 'climb') setView({ name: 'climb' });
-    else if (place.opens === 'tempering') setView({ name: 'note', title: place.label, text: 'A lit door that stays shut. It opens when a hero qualifies.' });
+    else if (place.opens === 'tempering') setView({ name: 'tempering' });
+    else if (place.opens === 'building') setView({ name: 'building', id: place.id });
     else if ((place.opens === 'track' || place.opens === 'dining' || place.opens === 'binding') && place.opensAfter !== undefined && game.highestFloor >= place.opensAfter) visit(place.opens);
     else {
       // A place opens after its floor, or, for the measurers' hall, with the first measurer.
@@ -331,6 +342,9 @@ function Game(props: GameProps) {
         }}
       />
     );
+  } else if (game.phase === 'hall' && (game.run || view.name === 'run')) {
+    // A stone run under way holds the screen until it is finished, as a climb does.
+    screen = <RunScreen game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} onHero={(id) => setView({ name: 'hero', id })} />;
   } else if (game.phase === 'hall' && (game.climb || game.lastResult || view.name === 'climb')) {
     // A climb under way, or a result not yet read, holds the screen until it is finished.
     screen = <Climb game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
@@ -353,6 +367,11 @@ function Game(props: GameProps) {
     screen = <Dining game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
   } else if (view.name === 'binding' && game.highestFloor >= BINDING_FLOOR) {
     screen = <Binding game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
+  } else if (view.name === 'tempering') {
+    screen = <TemperingView game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} onHero={(id) => setView({ name: 'hero', id })} />;
+  } else if (view.name === 'building' && PLACES.some((p) => p.id === view.id)) {
+    const place = PLACES.find((p) => p.id === view.id) as Place;
+    screen = <BuildingView game={game} place={place} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} onHero={(id) => setView({ name: 'hero', id })} />;
   } else if (view.name === 'report') {
     screen = <Reports game={game} dispatch={dispatch} onBack={() => setView({ name: 'hall' })} />;
   } else if (view.name === 'note') {
@@ -377,6 +396,7 @@ function Game(props: GameProps) {
           <span class="purse" title="Beds">
             Beds {b.used} of {b.total}
           </span>
+          <StonePurse game={game} />
           <button class="quiet day" onClick={() => setView({ name: 'note', title: 'Day ' + game.day, text: DAY_NOTE })}>
             Day {game.day}
           </button>
@@ -402,6 +422,7 @@ function Game(props: GameProps) {
             <em>Read</em>
           </button>
         )}
+        <HallNotes game={game} dispatch={dispatch} onHero={(id) => setView({ name: 'hero', id })} />
         <Hall game={game} onPlace={openPlace} onHero={(id) => setView({ name: 'hero', id })} onTalk={(id) => setView({ name: 'chat', id })} />
         <footer class="doors">
           <button class="door open" onClick={() => setView({ name: 'climb' })}>
@@ -411,7 +432,7 @@ function Game(props: GameProps) {
             <button class="door open" onClick={() => visit('track')}>
               Training{' '}
               <em>
-                {game.roster.filter((h) => h.job === 'training').length} of {TRACK_PLACES}
+                {game.roster.filter((h) => h.job === 'training').length} of {trackPlaces(game)}
               </em>
               {!game.flags.includes('seen.track') && <b class="badge">New</b>}
             </button>
@@ -427,7 +448,7 @@ function Game(props: GameProps) {
               {!game.flags.includes('seen.dining') && <b class="badge">New</b>}
             </button>
           )}
-          <span class="door">Daily Expedition {game.highestFloor >= 5 ? <em>{FLOOR_WORDS.dailyLater}</em> : <em>locked until floor 5</em>}</span>
+          <RunDoor game={game} onOpen={() => setView({ name: 'run' })} />
           <span class="door">Exploration <em>{game.highestFloor >= 10 ? FLOOR_WORDS.exploreLater : 'locked until floor 10'}</em></span>
           <span class="spacer" />
           <button class="door open saves-door" onClick={openSaves}>
@@ -707,7 +728,9 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
               <dd>{hero.stats.agility}</dd>
             </div>
           </dl>
+          <RiseLine game={props.game} hero={hero} />
           <Meter label="Mood" value={hero.morale} max={100} tone={hero.morale < 20 ? 'bad' : ''} />
+          <MoodTag game={props.game} hero={hero} />
           <Meter label="Bond" value={hero.bond} max={5} />
           <Meter label="Stress" value={hero.fracture} max={5} tone="bad" />
           {refusal && (
@@ -722,6 +745,8 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
               {hero.name} is hurt and cannot go up until the next day.
             </p>
           )}
+          <MendButton game={props.game} hero={hero} dispatch={props.dispatch} />
+          <RequestNote game={props.game} hero={hero} dispatch={props.dispatch} />
           <h3>Job</h3>
           <div class="row job-row">
             {jobs.map((j) => {
@@ -768,6 +793,9 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
           ) : (
             <p class="muted">Nothing shown yet.</p>
           )}
+          <HallmarkPanel game={props.game} hero={hero} dispatch={props.dispatch} />
+          <TemperPanel game={props.game} hero={hero} dispatch={props.dispatch} />
+          <GiftPanel game={props.game} hero={hero} dispatch={props.dispatch} />
           <p class="muted">
             Floors cleared and survived: {hero.survivedClimbs}. Scars: {hero.scars}.
           </p>
@@ -883,6 +911,7 @@ function Wall({ game, onBack }: { game: GameState; onBack: () => void }) {
             <li key={d.id}>
               <strong>{d.name}</strong>
               <Stars star={d.star} />
+              <WallNote game={game} dead={d} />
               <span class="plain">
                 Dead.{' '}
                 {d.cause === 'synthesis' ? `Bound into ${d.party[0] ?? 'another'}.` : d.cause === 'floor' ? `Killed on floor ${d.floor}${d.party.length > 1 ? ', climbing with ' + d.party.filter((n) => n !== d.name).join(', ') : ', alone'}.` : 'Lost.'}

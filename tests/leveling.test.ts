@@ -9,7 +9,7 @@ const KEYS: (keyof Stats)[] = ['strength', 'intelligence', 'stamina', 'agility']
 
 describe('level caps and xp', () => {
   it('caps by current star', () => {
-    expect(LEVEL_CAP).toEqual({ 1: 20, 2: 30, 3: 40, 4: 50, 5: 60, 6: 80 });
+    expect(LEVEL_CAP).toEqual({ 1: 20, 2: 30, 3: 40, 4: 50, 5: 60, 6: 80, 7: 100 });
   });
 
   it('needs more xp per level for higher birth stars', () => {

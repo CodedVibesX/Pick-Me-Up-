@@ -3,12 +3,16 @@
 
 import { CAST, castById } from '../data/cast';
 import { playOf } from '../data/skills';
-import { TRACK_PLACES, jobRefusal } from '../engine/game';
+import { jobRefusal } from '../engine/game';
+import { trackPlaces } from '../engine/progress';
 import { MAX_RANK, UNREAD_CAP, daysToNextRank, hiddenSkills, topRank, trainingTarget } from '../engine/island';
 import type { Action, DayReport, GameState, HeroState, ReportLine } from '../engine/types';
 import { WARDEN, kindWords } from './content';
 import { Portrait, Stars } from './Hall';
+import { TrackUpgrade } from './Buildings';
 import { Panel, WardenSays } from './parts';
+import { extraReportText } from './reportWords';
+import { TEMPER_WORDS } from './Tempering';
 
 type Send = (a: Action) => GameState;
 
@@ -79,6 +83,9 @@ export function reportText(game: GameState, line: ReportLine): string {
       return "Climbers' Meal ready! Climbers only.";
     case 'refusing':
       return `Taking a break: ${names(line.ids)}.`;
+    default:
+      // The kinds that growth adds are said by the pack that owns them.
+      return extraReportText(game, line);
   }
 }
 
@@ -162,11 +169,12 @@ export function Track(props: { game: GameState; dispatch: Send; onBack: () => vo
   return (
     <Panel title="Training Ground" onBack={props.onBack} backdrop="training-track" wide>
       <p class="system">
-        Up to {TRACK_PLACES} heroes. A day of training gives 1 point, or 2 with Intensive. Training does not raise levels. Rank 2 will count toward Promotion, which is not open yet.
+        Up to {trackPlaces(game)} heroes. A day of training gives 1 point, or 2 with Intensive. Training does not raise levels. {TEMPER_WORDS.trackHint}
       </p>
       <p class="muted">
-        Places taken: {taken} of {TRACK_PLACES}. A day passes when you clear a new floor, or come back on a new date. A hero who climbs that day does not train.
+        Places taken: {taken} of {trackPlaces(game)}. A day passes when you clear a new floor, or come back on a new date. A hero who climbs that day does not train.
       </p>
+      <TrackUpgrade game={game} dispatch={props.dispatch} />
       <ul class="job-list">
         {named.map((h) => {
           const here = h.job === 'training';

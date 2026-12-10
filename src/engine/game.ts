@@ -4,16 +4,24 @@
 import { castById } from '../data/cast';
 import { kitId, signatureId } from '../data/kits';
 import { LOW_MOOD, PASSIVE_CAP, couldPassOn, isTiedTo, nativePassives, pairKey, withGrief, withLowMood } from './bonds';
+import { bedsBonus, buildingAct, repairBuildings } from './buildings';
 import { applyClimb, concludeClimb, skipClimb, startClimb, stepClimb } from './combat';
 import { ENEMIES, floorByNumber } from './floors';
+import { giftsAct } from './gifts';
+import { afterClimbMarks, hallmarkAct } from './hallmarks';
 import { withHeroDefaults } from './hero';
-import { MEAL_MOOD, UNREAD_CAP, passDay, topRank } from './island';
+import { MEAL_MOOD, UNREAD_CAP, passDay } from './island';
 import { BASE_BY_STAR, gainXp, levelAfter, xpToNext } from './leveling';
+import { BASE_RANK_CAP, TRACK_PLACES, topRank, trackPlaces } from './progress';
+import { onClimbStart, repairRequests, requestsAct } from './requests';
 import { nextFloat, nextPick, seedRng } from './rng';
+import { afterClimbSkills } from './skillGrowth';
+import { repairRun, runAct } from './stoneRun';
 import { DORM_CAP, bedsAt, climberBunks, dormUpgrade, grantNamed, pull, startsUnseen } from './summon';
-import type { Action, ClimbReport, ClimbSetup, ClimbState, DayReport, DeadRecord, GameState, HeroState, Job, Order, ReportLine } from './types';
+import { repairTempering, temperAct } from './tempering';
+import type { Action, ClimbReport, ClimbSetup, ClimbState, DayReport, DeadRecord, GameState, HeroState, Job, Order, ReportLine, Stone, TemperCard } from './types';
 
-export { DORM_CAP, climberBunks, dormUpgrade };
+export { DORM_CAP, TRACK_PLACES, climberBunks, dormUpgrade };
 
 /** The flag that records that the warden has said his chapter 1 sentence. He says it once. */
 export const WARDEN_SAID = 'warden.chapter1.said';
@@ -51,6 +59,16 @@ export function newGame(seed: number): GameState {
     reports: [],
     climb: null,
     lastResult: null,
+    salt: seed | 0,
+    presses: 0,
+    stones: { ember: 0, tide: 0, gale: 0 },
+    catalysts: 0,
+    runDay: 0,
+    run: null,
+    request: null,
+    lastRequestDay: 0,
+    temperCard: null,
+    mendDay: 0,
   };
 }
 
@@ -94,8 +112,6 @@ function advanceClimb(climb: ClimbState, order?: Order): ClimbState {
   return stepClimb(climb, order);
 }
 
-/** How many can train at the track at once. */
-export const TRACK_PLACES = 3;
 /** The floor that opens the training track, and the floor that opens the dining hall. */
 export const TRACK_FLOOR = 2;
 export const DINING_FLOOR = 4;
@@ -109,7 +125,8 @@ export function jobRefusal(state: GameState, id: string, job: Job): string | nul
   if (job === 'training') {
     if (state.highestFloor < TRACK_FLOOR) return `The training track opens after floor ${TRACK_FLOOR}.`;
     const others = state.roster.filter((h) => h.id !== id && h.job === 'training').length;
-    if (others >= TRACK_PLACES) return `The track has ${TRACK_PLACES} places and all are taken.`;
+    const places = trackPlaces(state);
+    if (others >= places) return `The track has ${places} places and all are taken.`;
   }
   if (job === 'cook' && state.highestFloor < DINING_FLOOR) return `The dining hall opens after floor ${DINING_FLOOR}.`;
   return null;
@@ -268,7 +285,11 @@ export function step(state: GameState, action: Action): GameState {
   return next === state ? state : withLowMood(state, next);
 }
 
+/** While a stone run is open the rest of the game waits. Only these actions do anything then. */
+const WHILE_RUN: ReadonlySet<Action['type']> = new Set<Action['type']>(['runOn', 'runHome', 'readReports', 'remember', 'setFlag']);
+
 function act(state: GameState, action: Action): GameState {
+  if (state.run && !WHILE_RUN.has(action.type)) return state;
   switch (action.type) {
     case 'begin':
       return state.phase === 'title' ? { ...state, phase: 'pickTutorial' } : state;
@@ -364,19 +385,21 @@ function act(state: GameState, action: Action): GameState {
 
     case 'enterClimb': {
       if (climbRefusal(state, action.setup)) return state;
-      const climb = startClimb(state, action.setup);
-      // Move the game's dice on, so the next climb is not a copy of this one.
-      const [, rng] = nextFloat(state.rng);
-      const going = new Set(climb.heroes.map((h) => h.id));
+      const going = new Set(action.setup.slots.filter((id) => id !== ''));
       // The cook's meal goes to the climbers in the party, and it is eaten whether or not they turn back.
+      // It is eaten before the climb starts, so the climb sees the party as fed.
       const ate = state.meal;
-      if (ate) climb.scratch.ate = 1;
       const roster = state.roster.map((h) => {
         if (!going.has(h.id)) return h;
         const fed = ate && h.named && h.climber;
         return { ...h, climbed: true, morale: fed ? clamp(h.morale + MEAL_MOOD, 0, 100) : h.morale };
       });
-      return { ...state, rng, roster, meal: false, climb, lastResult: null };
+      const fedState: GameState = { ...state, roster };
+      const climb = startClimb(fedState, action.setup);
+      // Move the game's dice on, so the next climb is not a copy of this one.
+      const [, rng] = nextFloat(state.rng);
+      if (ate) climb.scratch.ate = 1;
+      return onClimbStart({ ...fedState, rng, meal: false, climb, lastResult: null }, action.setup);
     }
 
     case 'climbRound': {
@@ -410,13 +433,17 @@ function act(state: GameState, action: Action): GameState {
         const hero = state.roster.find((r) => r.id === h.id);
         return { id: h.id, name: h.name, star: hero?.star ?? 1, named: hero?.named ?? false };
       });
-      const applied = applyClimb(state, outcome, party.map((p) => p.name));
+      const folded = applyClimb(state, outcome, party.map((p) => p.name));
+      // Skills that grew by use, and hallmarks that showed themselves. Growth goes on the card only if there was some.
+      const grown = afterClimbSkills(folded, outcome);
+      const applied = afterClimbMarks(grown.state, outcome);
+      const card = grown.grew.length ? { ...outcome, grew: grown.grew } : outcome;
       // The ones who did not come home, by the wall's own record.
       const next = withGrief(applied, applied.ossuary.slice(state.ossuary.length));
       // The warden says his chapter 1 sentence once: on the first card that lists a death.
       const wardenAside = outcome.checks.some((k) => !k.survived) && !state.flags.includes(WARDEN_SAID);
       const told = wardenAside ? withFlag(next, WARDEN_SAID) : next;
-      const done: GameState = { ...told, climb: null, lastResult: { outcome, party, scout: climb.setup.scout, wardenAside, ate: climb.scratch.ate === 1 } };
+      const done: GameState = { ...told, climb: null, lastResult: { outcome: card, party, scout: climb.setup.scout, wardenAside, ate: climb.scratch.ate === 1 } };
       if (!outcome.firstClear) return done;
       // The first clear of a floor turns the day. Refusals made by this climb are in place before it turns, so the report can list them.
       const turned = passDay(withLowMood(state, done), 'clear', state);
@@ -438,11 +465,36 @@ function act(state: GameState, action: Action): GameState {
 
     case 'setFlag':
       return withFlag(state, action.flag);
+
+    // Each system of growth handles its own actions.
+    case 'temper':
+    case 'clearTemperCard':
+      return temperAct(state, action);
+
+    case 'pickHallmark':
+      return hallmarkAct(state, action);
+
+    case 'runStart':
+    case 'runOn':
+    case 'runHome':
+      return runAct(state, action);
+
+    case 'giveGift':
+      return giftsAct(state, action);
+
+    case 'answerRequest':
+      return requestsAct(state, action);
+
+    case 'upgradeBuilding':
+    case 'buyRing':
+    case 'makeCatalyst':
+    case 'mend':
+      return buildingAct(state, action);
   }
 }
 
 export function beds(state: GameState): { total: number; used: number } {
-  return { total: bedsAt(state.dormLevel), used: state.roster.length };
+  return { total: bedsAt(state.dormLevel) + bedsBonus(state), used: state.roster.length };
 }
 
 // ----- saves -----------------------------------------------------------------
@@ -501,7 +553,7 @@ function withDataSkills(hero: HeroState): HeroState {
     const replaced = def.heroClass && s.id === signatureId(hero.id) ? kitId(def.heroClass, 'C') : null;
     // A signature can have a lower top rank than the C it replaced (a brace stops at 2), so the carried rank is capped.
     // The rank of the replaced C stays in the save. No fight reads it, and nothing is lost if the signature is withdrawn.
-    ranks[s.id] = replaced !== null && replaced in hero.skillRanks ? Math.min(hero.skillRanks[replaced], topRank(s.id)) : 1;
+    ranks[s.id] = replaced !== null && replaced in hero.skillRanks ? Math.min(hero.skillRanks[replaced], topRank(s.id, BASE_RANK_CAP)) : 1;
   }
   return { ...hero, skillRanks: ranks };
 }
@@ -533,7 +585,14 @@ function isReportLine(line: unknown): line is ReportLine {
     case 'strained':
       return typeof l.id === 'string';
     case 'meal':
+    case 'lit':
       return true;
+    case 'opens':
+      return l.what === 'run' || l.what === 'store' || l.what === 'recovery' || l.what === 'ring';
+    case 'request':
+      return typeof l.id === 'string' && (l.ask === 'rest' || l.ask === 'thing' || l.ask === 'company') && (l.what === undefined || typeof l.what === 'string');
+    case 'requestLapsed':
+      return typeof l.id === 'string';
     default:
       return false;
   }
@@ -575,6 +634,28 @@ function stageSound(c: ClimbState): boolean {
   // An enemy of the second stage in a climb that is still in its first.
   if ((c.stage ?? 1) === 1 && c.enemies.some((e) => !!e && e.stage === 2)) return false;
   return true;
+}
+
+const isPlain = <T>(v: T | null | undefined): v is T => !!v && typeof v === 'object' && !Array.isArray(v);
+/** A whole number of 0 or more from a save. Anything else is 0. */
+const wholeOr0 = (v: unknown): number => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : 0);
+
+/** Stones in hand from a save: each kind a whole number of 0 or more. */
+function stonesFrom(v: unknown): Record<Stone, number> {
+  const o = isPlain(v) ? (v as Record<string, unknown>) : {};
+  return { ember: wholeOr0(o.ember), tide: wholeOr0(o.tide), gale: wholeOr0(o.gale) };
+}
+
+/** The card after a tempering from a save, or null if it could not be drawn. */
+function temperCardFrom(v: unknown): TemperCard | null {
+  if (!isPlain(v)) return null;
+  const c = v as Partial<TemperCard>;
+  const sound =
+    typeof c.id === 'string' &&
+    Number.isInteger(c.from) && Number.isInteger(c.to) && Number.isInteger(c.rose) &&
+    Array.isArray(c.offer) && c.offer.every((x) => typeof x === 'string') &&
+    typeof c.first === 'boolean' && typeof c.wardenAside === 'boolean';
+  return sound ? (v as TemperCard) : null;
 }
 
 /** A climb from a save, or null if it is not a climb the rules could carry on with. */
@@ -629,7 +710,7 @@ export function loadGame(text: string): GameState | null {
     // The floor system: two lists of floor numbers, empty in a save from before it. One bad entry is dropped on its
     // own, so the floors that did pay a bonus stay paid.
     const floorList = (v: unknown): number[] => (Array.isArray(v) ? (v.filter((n) => Number.isInteger(n)) as number[]) : []);
-    return {
+    const loaded: GameState = {
       ...data,
       stagesKnown: floorList(data.stagesKnown),
       cleanPaid: floorList(data.cleanPaid),
@@ -640,7 +721,21 @@ export function loadGame(text: string): GameState | null {
       reports,
       climb,
       lastResult: resultFrom(data.lastResult),
+      // Growth. A save from before it has none of these, and each gets its starting value.
+      // The salt of a save from before it is the dice as they stand at this first load. The first action writes it,
+      // so every later load reads the same salt.
+      salt: Number.isInteger(data.salt) && (data.salt | 0) === data.salt ? data.salt : data.rng.s | 0,
+      presses: wholeOr0(data.presses),
+      stones: stonesFrom(data.stones),
+      catalysts: wholeOr0(data.catalysts),
+      runDay: wholeOr0(data.runDay),
+      run: isPlain(data.run) ? data.run : null,
+      request: isPlain(data.request) ? data.request : null,
+      lastRequestDay: wholeOr0(data.lastRequestDay),
+      temperCard: temperCardFrom(data.temperCard),
+      mendDay: wholeOr0(data.mendDay),
     };
+    return repairBuildings(repairTempering(repairRequests(repairRun(loaded))));
   } catch {
     return null;
   }

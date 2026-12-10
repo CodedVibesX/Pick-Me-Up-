@@ -140,6 +140,22 @@ export interface HeroState {
   climbed: boolean;
   /** Climbs they will sit out, in the order they will sit them out. */
   refusing: Refusal[];
+  /** Hallmark ids picked at a tempering. A hallmark of one's own from birth is worked out, never kept here. */
+  hallmarks: string[];
+  /** The two hallmarks offered at a tempering and not yet picked, or null. */
+  hallmarkOffer: string[] | null;
+  /** Points toward the next step of the bond with the Master. */
+  favour: number;
+  /** Gift kinds already tried on this hero, so their liking is known. */
+  giftsKnown: string[];
+  /** The island day of the last gift. */
+  giftDay: number;
+  /** Day turns in a row on which this hero climbed or went on a run. */
+  daysOut: number;
+  /** The island day on which a hurt from a run is over. 0 when there is none. */
+  hurtUntil: number;
+  /** What the last level added to the four numbers, in the order strength, agility, intelligence, stamina. Empty before the first. */
+  lastRise: number[];
 }
 
 export interface DeadRecord {
@@ -217,6 +233,77 @@ export interface GameState {
   climb: ClimbState | null;
   /** The last finished climb, for the result card. */
   lastResult: ClimbReport | null;
+  /** A fixed number for lots that must not move the dice: the seed of a new game, or the dice as an old save first loaded. */
+  salt: number;
+  /** Catalyst presses ever made. */
+  presses: number;
+  /** Stones in hand, by kind. */
+  stones: Record<Stone, number>;
+  /** Catalysts in hand. */
+  catalysts: number;
+  /** The island day of the last stone run. */
+  runDay: number;
+  /** A stone run under way, or null. */
+  run: RunState | null;
+  /** The one open request on the island, or null. */
+  request: RequestState | null;
+  /** The island day the last request closed. */
+  lastRequestDay: number;
+  /** The card after a tempering, until it is closed, or null. */
+  temperCard: TemperCard | null;
+  /** The island day of the last mend. */
+  mendDay: number;
+}
+
+// ----- growth ------------------------------------------------------------------
+
+export type Stone = 'ember' | 'tide' | 'gale';
+
+/** A stone run under way. It lives in the save, so closing the page loses nothing and rolls nothing again. */
+export interface RunState {
+  /** The island day it started on. */
+  day: number;
+  stone: Stone;
+  /** Hero ids in the order they were picked, one to three. */
+  party: string[];
+  /** 1: they have gone out and the choice waits. 2: they kept going. */
+  part: 1 | 2;
+  /** Ids hurt so far. */
+  hurt: string[];
+  /** Stones in hand. */
+  stones: number;
+  /** Who gained a point of skill progress, and a rank if one was reached. */
+  grew: { id: string; skillId: string; rank?: number }[];
+  /** The log so far. */
+  lines: string[];
+  /** True once the party is home and only the card is left to close. */
+  done: boolean;
+}
+
+export interface RequestState {
+  /** Who asks. */
+  id: string;
+  kind: 'rest' | 'thing' | 'company';
+  /** A gift kind for a thing. A hero id for company. */
+  what?: string;
+  /** The island day it was made. */
+  since: number;
+  /** True once a yes to company was given. The hero's next climb settles it. */
+  promised: boolean;
+}
+
+export interface TemperCard {
+  id: string;
+  from: number;
+  to: number;
+  /** How much each of the four numbers rose. */
+  rose: number;
+  /** The hallmarks offered, two or none. */
+  offer: string[];
+  /** True on that hero's first tempering. */
+  first: boolean;
+  /** True on the one card where the warden says his sentence. */
+  wardenAside: boolean;
 }
 
 // ----- climbs ----------------------------------------------------------------
@@ -260,6 +347,10 @@ export interface ClimbHero {
   damageDealt: number;
   /** The hero's own skills for this climb. Missing in a climb saved before skills were in the fight. */
   skills?: ClimbSkill[];
+  /** Hallmark ids that are awake for this climb. Missing means none. */
+  marks?: string[];
+  /** Hallmark ids that have acted in this climb. Missing means none. */
+  marksUsed?: string[];
 }
 
 export interface ClimbEnemy {
@@ -336,6 +427,15 @@ export interface ClimbOutcome {
   showsFloor?: number | null;
   /** True on a clear of a floor that was already cleared. Default false. */
   repeat?: boolean;
+  // The four fields below come with growth. Each is left out when it would be empty, so older cards compare equal.
+  /** Skills used at least once on this climb. */
+  used?: { heroId: string; skillId: string }[];
+  /** Skill progress paid by use, with a rank if one was reached. */
+  grew?: { heroId: string; skillId: string; rank?: number }[];
+  /** Hallmarks that showed themselves for the first time. */
+  marks?: { heroId: string; id: string }[];
+  /** Stones this clear paid. */
+  stones?: Partial<Record<Stone, number>>;
 }
 
 // ----- the island day -----------------------------------------------------------
@@ -353,7 +453,13 @@ export type ReportLine =
   | { kind: 'lifted'; ids: string[] }
   | { kind: 'leftDown'; ids: string[] }
   | { kind: 'meal' }
-  | { kind: 'refusing'; ids: string[] };
+  | { kind: 'refusing'; ids: string[] }
+  /** The Tempering House is lit. */
+  | { kind: 'lit' }
+  /** Something new is open. */
+  | { kind: 'opens'; what: 'run' | 'store' | 'recovery' | 'ring' }
+  | { kind: 'request'; id: string; ask: 'rest' | 'thing' | 'company'; what?: string }
+  | { kind: 'requestLapsed'; id: string };
 
 /** What the lowest hero minds most. */
 export type Grievance = 'death' | 'idle' | 'beds';
@@ -402,4 +508,16 @@ export type Action =
   | { type: 'clearResult' }
   | { type: 'firstTalk'; id: string }
   | { type: 'remember'; id: string; line: string }
-  | { type: 'setFlag'; flag: string };
+  | { type: 'setFlag'; flag: string }
+  | { type: 'temper'; id: string }
+  | { type: 'pickHallmark'; id: string; hallmark: string }
+  | { type: 'clearTemperCard' }
+  | { type: 'runStart'; ids: string[] }
+  | { type: 'runOn' }
+  | { type: 'runHome' }
+  | { type: 'giveGift'; id: string; thing: string }
+  | { type: 'answerRequest'; yes: boolean }
+  | { type: 'upgradeBuilding'; building: string }
+  | { type: 'buyRing' }
+  | { type: 'makeCatalyst'; sure: boolean }
+  | { type: 'mend'; id: string };

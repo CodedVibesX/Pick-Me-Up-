@@ -100,13 +100,15 @@ function isPlain(v: unknown): v is Record<string, unknown> {
 
 const isCount = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const isStar = (v: unknown): boolean => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5;
+/** A star a hero can hold now: tempering takes it past the birth star, up to 7. */
+const isNowStar = (v: unknown): boolean => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 7;
 
 /** Why one hero on the roster could not be drawn, or null if it can. */
 function damagedHero(h: unknown): string | null {
   if (!isPlain(h)) return 'not an object';
   if (typeof h.id !== 'string') return 'id';
   if (typeof h.name !== 'string') return 'name';
-  if (!isStar(h.star)) return 'star';
+  if (!isNowStar(h.star)) return 'star';
   if (!isStar(h.birthStar)) return 'birthStar';
   if (typeof h.role !== 'string' || !ROLES.includes(h.role)) return 'role';
   if (typeof h.named !== 'boolean') return 'named';
@@ -148,7 +150,7 @@ export function damagedField(game: unknown): string | null {
   if (!(g.flags as unknown[]).every((f) => typeof f === 'string')) return 'flags';
   if (!(g.floorsKnown as unknown[]).every((f) => typeof f === 'number')) return 'floorsKnown';
   for (const key of FLOOR_LISTS) if (!Array.isArray(g[key]) || !(g[key] as unknown[]).every((f) => Number.isInteger(f))) return key;
-  const deadSound = (d: unknown) => isPlain(d) && typeof d.id === 'string' && typeof d.name === 'string' && isStar(d.star) && Array.isArray(d.party);
+  const deadSound = (d: unknown) => isPlain(d) && typeof d.id === 'string' && typeof d.name === 'string' && isNowStar(d.star) && Array.isArray(d.party);
   if (!(g.ossuary as unknown[]).every(deadSound)) return 'ossuary';
   const pullSound = (r: unknown) => isPlain(r) && typeof r.heroId === 'string' && typeof r.name === 'string' && isStar(r.star) && typeof r.named === 'boolean';
   if (!(g.lastSummon as unknown[]).every(pullSound)) return 'lastSummon';

@@ -193,7 +193,7 @@ describe('the field table', () => {
     ['rng.s', (d) => (d.rng = { t: 1 })],
     ['roster.0.name', (d) => ((d.roster as Record<string, unknown>[])[0].name = 7)],
     ['roster.0.star', (d) => ((d.roster as Record<string, unknown>[])[0].star = 0)],
-    ['roster.0.star', (d) => ((d.roster as Record<string, unknown>[])[0].star = 6)],
+    ['roster.0.star', (d) => ((d.roster as Record<string, unknown>[])[0].star = 8)],
     ['roster.0.star', (d) => ((d.roster as Record<string, unknown>[])[0].star = 2.5)],
     ['roster.0.birthStar', (d) => ((d.roster as Record<string, unknown>[])[0].birthStar = 'three')],
     ['roster.0.named', (d) => ((d.roster as Record<string, unknown>[])[0].named = 'yes')],

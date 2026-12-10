@@ -107,7 +107,7 @@ function fight(s: GameState): GameState {
   return s;
 }
 
-function playGame(seed: number, climbsMax: number, st: Campaign): void {
+function playGame(seed: number, climbsMax: number, st: Campaign): GameState {
   let s = newGame(seed);
   s = step(s, { type: 'begin' });
   s = step(s, { type: 'pickTutorial', id: FIRST[seed % 3] });
@@ -199,6 +199,13 @@ function playGame(seed: number, climbsMax: number, st: Campaign): void {
   st.aliveAtEnd.push(s.roster.filter((h) => h.named).length);
   if (lostEarly) st.firstSessionLostEarly++;
   if (nobody || s.roster.filter((h) => h.named).length === 0) st.nobodyLeft++;
+  return s;
+}
+
+/** One careful game from this seed, and the game as it stands at the end. The recorded run reads it. */
+export function carefulGame(seed: number, climbsMax = 150): GameState {
+  const st: Campaign = { games: 0, reached: [], aliveAtEnd: [], firstSessionLostEarly: 0, nobodyLeft: 0, deathsByFloor: {}, climbsByFloor: {}, climbs: [], limited: 0, closed: 0 };
+  return playGame(seed, climbsMax, st);
 }
 
 /** Plays this many careful games from the first seed on, each of at most climbsMax climbs. */
