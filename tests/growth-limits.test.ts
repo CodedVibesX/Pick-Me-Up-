@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/data/cast';
+import { joinedLate } from '../src/data/skills';
 import { loadGame, saveGame, step } from '../src/engine/game';
 import { TEMPER_STEPS, canTemper } from '../src/engine/tempering';
 import { gainXp, growStats, xpToNext } from '../src/engine/leveling';
@@ -22,27 +23,52 @@ const cast = (id: string, extra: Partial<HeroState> = {}): HeroState =>
 const PARTY = ['fergus', 'tobin', 'pella', 'wenna', 'kit'];
 const HOME = ['ambrose', 'hesper', 'vida', 'everard'];
 
-/** The same game twice: once with nothing of growth in it, once with every field of growth filled. */
-function twoGames(highest: number, seed: number): [GameState, GameState] {
-  const plain = hall([...PARTY, ...HOME].map((id) => cast(id, { morale: id === 'tobin' || id === 'pella' ? 25 : 70 })), seed, {
+/** A game with nothing of growth in it: every hero at their birth star, in good heart, with the ranks they arrive with. */
+function plainGame(highest: number, seed: number): GameState {
+  return hall([...PARTY, ...HOME].map((id) => cast(id, { morale: 70 })), seed, {
     highestFloor: highest, floorsKnown: Array.from({ length: highest }, (_, i) => i + 1), day: 9, lastSeenDate: '2030-01-01',
   });
+}
+
+/** Picked hallmarks of the party, as many as the raised star gives slots, on top of a born one for those born at four or five. */
+const PICKS: Record<string, { star: number; hallmarks: string[]; offer?: string[] }> = {
+  pella: { star: 5, hallmarks: ['break_mend', 'heavy_hand'] },
+  tobin: { star: 4, hallmarks: ['blow_warning'] },
+  fergus: { star: 5, hallmarks: ['thick_skin'] },
+  wenna: { star: 6, hallmarks: ['own_way'] },
+  kit: { star: 5, hallmarks: ['sure_gear'], offer: ['quick_start', 'braced'] },
+};
+
+/** Skills with no number to grow, which read only their rank table and seasoned effect: here at rank 8, past 5 and seasoned. */
+const TABLE_RANKS: Record<string, Record<string, number>> = {
+  fergus: { fergus_next_watch: 8, fergus_hold_the_door: 8 },
+  wenna: { wenna_long_night: 8 },
+};
+
+/**
+ * The plain game, and the same game with every field of growth filled: hallmarks picked and offered, Low Mood for three
+ * of the party, ranks past 5 on skills that read their rank table and seasoned effect, the training ground at its top,
+ * stones, catalysts, a request, favour and gifts. A tempering also raises the four numbers, and that is not held back,
+ * so here the star alone is raised, to give the hallmarks their slots. The test after these shows the numbers.
+ */
+function twoGames(highest: number, seed: number): [GameState, GameState] {
+  const plain = plainGame(highest, seed);
   const filled: GameState = {
     ...plain,
     salt: 12345, presses: 7, stones: { ember: 3, tide: 2, gale: 5 }, catalysts: 2, runDay: 8, lastRequestDay: 6, mendDay: 8,
+    tier: 2, buildings: { ...plain.buildings, training: 6 },
     request: { id: 'tobin', kind: 'company', what: 'ambrose', since: 9, promised: true },
     roster: plain.roster.map((h) => ({
       ...h,
-      // Picked hallmarks, as many as the star holds, on top of a born one for the heroes born at four or five.
-      hallmarks: h.id === 'pella' ? ['heavy_hand'] : h.id === 'tobin' ? ['quick_start'] : h.id === 'fergus' ? ['thick_skin'] : h.id === 'wenna' ? ['own_way'] : [],
-      star: h.id === 'pella' || h.id === 'tobin' ? 4 : h.id === 'fergus' || h.id === 'wenna' ? 5 : h.star,
-      hallmarkOffer: h.id === 'kit' ? ['heavy_hand', 'braced'] : null,
+      star: PICKS[h.id]?.star ?? h.star,
+      hallmarks: PICKS[h.id]?.hallmarks ?? [],
+      hallmarkOffer: PICKS[h.id]?.offer ?? null,
+      skillRanks: { ...h.skillRanks, ...TABLE_RANKS[h.id] },
+      morale: ['tobin', 'pella', 'kit'].includes(h.id) ? 25 : h.morale,
       favour: 2, giftsKnown: ['rope', 'iron'], giftDay: 8, daysOut: 3, lastRise: [1, 1, 2, 0],
     })),
   };
-  // The plain game holds the same stars, so only growth differs. A tempered star is a growth thing too: see below.
-  const same: GameState = { ...plain, roster: plain.roster.map((h, i) => ({ ...h, star: filled.roster[i].star })) };
-  return [same, filled];
+  return [plain, filled];
 }
 
 const fightOf = (s: GameState, floor: number) => {
@@ -57,12 +83,13 @@ const fightOf = (s: GameState, floor: number) => {
   const log = after.climb!.log.map((l) => l.text);
   const end = step(after, { type: 'climbConclude' });
   const o = end.lastResult!.outcome;
-  return JSON.stringify({ log, cleared: o.cleared, checks: o.checks, standing: o.standing });
+  // Growth by use shows on the card as the skills that grew.
+  return JSON.stringify({ log, cleared: o.cleared, checks: o.checks, standing: o.standing, grew: o.grew ?? [] });
 };
 
 describe('nothing from growth acts in a fight before floor 6 is cleared', () => {
   for (let floor = 1; floor <= 6; floor++) {
-    it(`floor ${floor}: the same fight with and without every growth field filled, over 25 seeds`, () => {
+    it(`floor ${floor}: a plain game and one with every growth field filled, low mood included, fight the same over 25 seeds`, () => {
       for (let seed = 1; seed <= 25; seed++) {
         const [plain, filled] = twoGames(floor - 1, seed);
         expect(fightOf(filled, floor)).toBe(fightOf(plain, floor));
@@ -77,6 +104,47 @@ describe('nothing from growth acts in a fight before floor 6 is cleared', () => 
       if (fightOf(filled, 7) !== fightOf(plain, 7)) differ += 1;
     }
     expect(differ).toBeGreaterThan(0);
+  });
+
+  it('accepted: the five written skills act from floor 1, as a part of the fight and not of growth', () => {
+    // The same plain game, once without the written skills that joined the fight later: a climb takes them only from a hero who holds them.
+    const without = (s: GameState): GameState => ({
+      ...s, roster: s.roster.map((h) => ({ ...h, skillRanks: Object.fromEntries(Object.entries(h.skillRanks).filter(([id]) => !joinedLate(id))) })),
+    });
+    const held = plainGame(0, 1).roster.flatMap((h) => Object.keys(h.skillRanks).filter((id) => joinedLate(id)));
+    expect(held.length).toBeGreaterThan(0);
+    let differ = 0;
+    for (let seed = 1; seed <= 25; seed++) if (fightOf(plainGame(0, seed), 1) !== fightOf(without(plainGame(0, seed)), 1)) differ += 1;
+    expect(differ).toBeGreaterThan(0);
+  });
+
+  it('accepted: the numbers of a hero who was tempered early are theirs on any floor', () => {
+    // Pella tempered once before floor 6: the star, and the rise it gave to each of the four numbers.
+    const rise = TEMPER_STEPS[4].rise;
+    const tempered = (s: GameState): GameState => ({
+      ...s,
+      roster: s.roster.map((h) => (h.id === 'pella' ? { ...h, star: 4, stats: Object.fromEntries(Object.entries(h.stats).map(([k, v]) => [k, v + rise])) as HeroState['stats'] } : h)),
+    });
+    for (let floor = 1; floor <= 5; floor++) {
+      let differ = 0;
+      for (let seed = 1; seed <= 25; seed++) if (fightOf(tempered(plainGame(floor - 1, seed)), floor) !== fightOf(plainGame(floor - 1, seed), floor)) differ += 1;
+      expect([floor, differ > 0]).toEqual([floor, true]);
+    }
+  });
+
+  it('accepted: a training ground level gives its extra place at the track at once, before floor 6', () => {
+    const four = ['tobin', 'pella', 'hesper', 'vida'];
+    let s = hall(four.map((id) => cast(id)), 1, { highestFloor: 2, floorsKnown: [1, 2], lastSeenDate: '2030-01-01' });
+    for (const id of four) s = step(s, { type: 'setJob', id, job: 'training', push: false });
+    // Three places at level 1: the fourth waits.
+    expect(s.roster.filter((h) => h.job === 'training').length).toBe(3);
+    s = step(s, { type: 'upgradeBuilding', building: 'training' });
+    expect(s.buildings.training).toBe(2);
+    expect(trackPlaces(s)).toBe(4);
+    s = step(s, { type: 'setJob', id: 'vida', job: 'training', push: false });
+    expect(s.roster.filter((h) => h.job === 'training').length).toBe(4);
+    // The rank cap stays at 5 all the same.
+    expect(rankCap(s)).toBe(BASE_RANK_CAP);
   });
 
   it('no skill passes rank 5 before floor 6 is cleared, whatever level the training ground has', () => {

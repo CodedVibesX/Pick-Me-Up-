@@ -589,4 +589,24 @@ describe('the repair', () => {
     expect(once.roster[0].hallmarkOffer).toBeNull();
     expect(loadGame(saveGame(once))).toEqual(once);
   });
+
+  it('drops a sound offer of two when every slot is filled, so the tempering card can close', () => {
+    // Hesper, tempered once, already holds a pick in her one slot, yet a backup still keeps an offer and an open card.
+    const full = { ...makeHero('hesper', 'medic', 3), star: 4, hallmarks: ['kind_hands'], hallmarkOffer: ['braced', 'heavy_hand'] };
+    const card = { id: 'hesper', from: 3, to: 4, rose: 1, offer: ['braced', 'heavy_hand'], first: true, wardenAside: false };
+    const g = hall([full, makeHero('tobin', 'front', 3)], 1, { highestFloor: 6, temperCard: card });
+    // As it stands the card can never close: a pick is refused for want of a slot, and the card waits for the pick.
+    expect(step(g, { type: 'pickHallmark', id: 'hesper', hallmark: 'braced' })).toBe(g);
+    expect(step(g, { type: 'clearTemperCard' })).toBe(g);
+    const once = loadGame(saveGame(g))!;
+    const hesper = once.roster.find((h) => h.id === 'hesper')!;
+    expect(hesper.hallmarkOffer).toBeNull();
+    expect(hesper.hallmarks).toEqual(['kind_hands']);
+    expect(once.temperCard).toEqual(card);
+    expect(step(once, { type: 'clearTemperCard' }).temperCard).toBeNull();
+    expect(loadGame(saveGame(once))).toEqual(once);
+    // An offer for a slot that is still free is kept.
+    const room = { ...full, star: 5 };
+    expect(loadGame(saveGame({ ...g, roster: [room, g.roster[1]] }))!.roster[0].hallmarkOffer).toEqual(['braced', 'heavy_hand']);
+  });
 });

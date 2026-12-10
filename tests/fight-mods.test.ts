@@ -29,7 +29,8 @@ vi.mock('../src/engine/hallmarks', async (importOriginal) => {
 });
 vi.mock('../src/engine/mood', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/engine/mood')>();
-  return { ...real, lowInFight: (_s: GameState, h: HeroState) => fake.low.includes(h.id) };
+  // Who has Low Mood is said by hand, and the rule still waits for its own floor, as the real one does.
+  return { ...real, lowInFight: (s: GameState, h: HeroState) => s.highestFloor >= real.LOW_MOOD_FLOOR && fake.low.includes(h.id) };
 });
 
 vi.setConfig({ testTimeout: 60_000 });

@@ -57,10 +57,12 @@ function sumInto<K extends string>(into: Partial<Record<K, number>>, from: Parti
 
 /**
  * The numbers one hero brings to a fight on this floor, from the slot they stand in. Before floor 6 is cleared it
- * gives nothing at all. The table is the real one unless a test gives its own.
+ * gives nothing at all: no hallmark until they wake, and no Low Mood until its own floor. The table is the real one
+ * unless a test gives its own.
  */
 export function fightModsOf(state: GameState, hero: HeroState, floor: FloorDef, slot: number, table: HallmarkDef[] = HALLMARKS): FightMods {
-  if (!awake(state)) return { hero: {}, party: {}, low: false, marks: [] };
+  // Low Mood keeps to its own floor in mood.ts, and hallmarks to theirs, so each rule is held by its own check.
+  if (!awake(state)) return { hero: {}, party: {}, low: lowInFight(state, hero), marks: [] };
   const marks = [...new Set(hallmarksOf(state, hero))];
   const out: FightMods = { hero: {}, party: {}, low: lowInFight(state, hero), marks };
   for (const id of marks) {

@@ -214,7 +214,12 @@ describe('the Hall', () => {
     const two = [...one, giant('zed', 'caster')];
     el = await open({ ...newGame(1), phase: 'hall', dormLevel: 2, roster: two, everOwned: ['ana', 'zed'] });
     await press(el, 'button.place', 'Magic Hall');
-    // The hall is built now: with a measurer it makes catalysts, and shows the price and the odds before the press.
+    // The hall is built now, and its presses start once floor 5 is cleared.
+    expect(el.textContent).toContain('The presses start once Floor 5 is cleared!');
+    expect(el.textContent).not.toContain('Make a catalyst');
+    el = await open({ ...newGame(1), phase: 'hall', dormLevel: 2, roster: two, everOwned: ['ana', 'zed'], highestFloor: 5 });
+    await press(el, 'button.place', 'Magic Hall');
+    // From then it makes catalysts, and shows the price and the odds before the press.
     expect(el.textContent).toContain('Catalysts in hand: 0.');
     expect(el.textContent).toContain('Make a catalyst: 1000 Grit');
     expect(el.textContent).toContain('Works 8 times in 10.');

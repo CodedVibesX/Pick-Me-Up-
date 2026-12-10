@@ -37,6 +37,8 @@ export const BUILDING_WORDS = {
   sure: (cost: number) => `Buy a sure one: ${keys(cost)}`,
   sureNote: 'The Guild sells sure ones. They always work!',
   sureShut: (floor: number) => `The Guild sells sure ones after floor ${floor}.`,
+  /** The hall while a measurer lives and the presses' floor is not cleared yet. */
+  pressShut: (floor: number) => `The presses start once Floor ${floor} is cleared!`,
   /** The hall while no measurer lives on the island, for a game that has had one. */
   noMeasurer: 'The presses wait for a new measurer!',
   worked: 'It worked! One more catalyst, Master!',
@@ -134,7 +136,7 @@ function hadMeasurer(game: GameState): boolean {
   return game.everOwned.some((id) => castById(id)?.role === 'caster') || game.ossuary.some((d) => d.named && castById(d.id)?.role === 'caster');
 }
 
-/** The measurers' hall: make a catalyst for Grit, or buy a sure one. */
+/** The measurers' hall: make a catalyst for Grit, or buy a sure one. Before its floor, one line and no button. */
 function MagicHall(props: PlaceViewSlot) {
   const { game } = props;
   const [last, setLast] = useState<'worked' | 'failed' | 'bought' | null>(null);
@@ -143,6 +145,13 @@ function MagicHall(props: PlaceViewSlot) {
     const next = props.dispatch({ type: 'makeCatalyst', sure: false });
     if (next !== game) setLast(next.catalysts > game.catalysts ? 'worked' : 'failed');
   };
+  if (press.why === 'shut') {
+    return (
+      <div class="building">
+        <p class="system">{W.pressShut(R.pressFloor)}</p>
+      </div>
+    );
+  }
   return (
     <div class="building">
       <p class="system">{W.inHand(game.catalysts)}</p>
@@ -296,9 +305,14 @@ function Door(props: { label: string; note: string; onOpen: () => void; cls: str
   );
 }
 
+/** True once the measurers' hall has a door in the Hall footer: once it presses, or once the Guild sells. */
+function hallDoorOpen(game: GameState): boolean {
+  return (hallOpen(game) && game.highestFloor >= R.pressFloor) || sureOnSale(game);
+}
+
 /**
- * The doors of the buildings in the Hall footer, each once its place is open: the measurers' hall while a measurer
- * lives or once the Guild sells a sure catalyst, the recovery house from its floor, and the second ring from its
+ * The doors of the buildings in the Hall footer, each once its place is open: the measurers' hall once a living measurer
+ * can press or once the Guild sells a sure catalyst, the recovery house from its floor, and the second ring from its
  * floor until it is bought. On a phone the island picture is small, and a figure can stand on a place.
  */
 export function BuildingDoors(props: { game: GameState; onOpen: (place: Place) => void; places: Place[] }) {
@@ -310,7 +324,7 @@ export function BuildingDoors(props: { game: GameState; onOpen: (place: Place) =
   const hurt = game.roster.filter((h) => h.named && h.hurt).length;
   return (
     <>
-      {magic && (hallOpen(game) || sureOnSale(game)) && <Door cls="hall-door" label={magic.label} note={W.hallDoor(game.catalysts)} onOpen={() => props.onOpen(magic)} />}
+      {magic && hallDoorOpen(game) && <Door cls="hall-door" label={magic.label} note={W.hallDoor(game.catalysts)} onOpen={() => props.onOpen(magic)} />}
       {recovery && recoveryOpen(game) && <Door cls="recovery-door" label={recovery.label} note={W.recoveryDoor(hurt)} onOpen={() => props.onOpen(recovery)} />}
       {ring && game.highestFloor >= R.ringFloor && !hasRing(game) && <Door cls="ring-door" label={ring.label} note={W.ringDoor(R.ringGrit)} onOpen={() => props.onOpen(ring)} />}
     </>

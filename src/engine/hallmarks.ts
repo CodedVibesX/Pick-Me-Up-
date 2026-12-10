@@ -116,7 +116,8 @@ export function hallmarkAct(state: GameState, action: Action): GameState {
 
 /**
  * A loaded hero with the two hallmark fields sound: picked ids the table knows, with no repeats and not the one of
- * their own from birth, no more than one for each tempering; and an offer of two different known ids, or null.
+ * their own from birth, no more than one for each tempering; and an offer of two different known ids while a slot
+ * is free, or null.
  */
 export function repairHallmarks(hero: HeroState): HeroState {
   const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
@@ -128,7 +129,9 @@ export function repairHallmarks(hero: HeroState): HeroState {
     if (id !== own && !kept.includes(id) && defOf(id)) kept.push(id);
   }
   const o = hero.hallmarkOffer;
-  const offer = texts(o) && o.length === OFFER_SIZE && o[0] !== o[1] && o.every((id) => defOf(id)) ? o : null;
+  // An offer for a hero whose every slot is filled could never be picked, and would hold the tempering card open for good.
+  const room = kept.length < free;
+  const offer = room && texts(o) && o.length === OFFER_SIZE && o[0] !== o[1] && o.every((id) => defOf(id)) ? o : null;
   const sameList = texts(hero.hallmarks) && kept.length === hero.hallmarks.length;
   return sameList && offer === hero.hallmarkOffer ? hero : { ...hero, hallmarks: sameList ? hero.hallmarks : kept, hallmarkOffer: offer };
 }

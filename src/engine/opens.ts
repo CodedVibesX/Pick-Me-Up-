@@ -12,6 +12,8 @@ export const OPENS = {
   requests: 5,
   /** A sure catalyst from the Guild. */
   sure: 5,
+  /** The Grit press at the measurers' hall. */
+  press: 5,
   /** Hallmarks wake in the fight. */
   hallmarks: 6,
   /** Low Mood acts in the fight. */

@@ -84,13 +84,39 @@ describe("the measurers' hall", () => {
     expect(el.textContent).toContain('Catalysts in hand: 1.');
   });
 
-  it('sells a sure one for its price from floor 5, and refuses one the purse cannot pay', async () => {
-    let el = await open(at(4));
+  it('before floor 5, with a living measurer, says in one line when the presses start and has no button to press', async () => {
+    const early = at(4);
+    expect(early.roster.some((h) => h.named && h.role === 'caster')).toBe(true);
+    let el = await open(early);
     await press(el, 'button.place', 'Magic Hall');
-    expect(el.textContent).toContain('Buy a sure one: 60 Keystones');
-    expect(el.textContent).toContain('The Guild sells sure ones after floor 5.');
-    expect(button(el, 'Buy a sure one')!.disabled).toBe(true);
+    const hall = el.querySelector('.building')!;
+    expect(hall.textContent).toBe(W.pressShut(5));
+    expect(W.pressShut(5)).toBe('The presses start once Floor 5 is cleared!');
+    expect(hall.querySelectorAll('button').length).toBe(0);
+    expect(button(el, 'Make a catalyst')).toBeUndefined();
+    expect(button(el, 'Buy a sure one')).toBeUndefined();
+    expect(saved().grit).toBe(early.grit);
+    // From floor 5 the hall is as it was: the price, the odds and both buttons.
     el = await open(at(5));
+    await press(el, 'button.place', 'Magic Hall');
+    expect(el.textContent).not.toContain(W.pressShut(5));
+    expect(el.textContent).toContain('Make a catalyst: 1000 Grit');
+    expect(el.textContent).toContain('Works 8 times in 10. If it does not work, the Grit is spent.');
+    expect(button(el, 'Make a catalyst')!.disabled).toBe(false);
+    expect(button(el, 'Buy a sure one')!.disabled).toBe(false);
+  });
+
+  it('with no measurer and before floor 5 keeps the old sign, not the line about the presses', async () => {
+    const never = noCaster(at(4));
+    const fresh = { ...never, everOwned: never.everOwned.filter((id) => castById(id)?.role !== 'caster') };
+    const el = await open(fresh);
+    await press(el, 'button.place', 'Magic Hall');
+    expect(el.textContent).toContain('Opens with your first measurer.');
+    expect(el.textContent).not.toContain(W.pressShut(5));
+  });
+
+  it('sells a sure one for its price from floor 5, and refuses one the purse cannot pay', async () => {
+    let el = await open(at(5));
     await press(el, 'button.place', 'Magic Hall');
     expect(el.textContent).toContain(W.sureNote);
     await press(el, 'button', 'Buy a sure one');

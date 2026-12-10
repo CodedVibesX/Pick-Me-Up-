@@ -17,12 +17,12 @@ import { hall } from './helpers';
 
 describe('one table of the floors that open things', () => {
   it('holds the numbers of the design', () => {
-    expect(OPENS).toEqual({ track: 2, run: 5, store: 5, requests: 5, sure: 5, hallmarks: 6, lowMood: 6, growth: 6, recovery: 8, ring: 10 });
+    expect(OPENS).toEqual({ track: 2, run: 5, store: 5, requests: 5, sure: 5, press: 5, hallmarks: 6, lowMood: 6, growth: 6, recovery: 8, ring: 10 });
   });
 
   it('is what every rule reads', () => {
     expect([TRACK_FLOOR, BUILDING_RULES.trainingFloor]).toEqual([OPENS.track, OPENS.track]);
-    expect([RUN_FLOOR, STORE_FLOOR, REQUEST_NUMBERS.floor, BUILDING_RULES.sureFloor]).toEqual([OPENS.run, OPENS.store, OPENS.requests, OPENS.sure]);
+    expect([RUN_FLOOR, STORE_FLOOR, REQUEST_NUMBERS.floor, BUILDING_RULES.sureFloor, BUILDING_RULES.pressFloor]).toEqual([OPENS.run, OPENS.store, OPENS.requests, OPENS.sure, OPENS.press]);
     expect([HALLMARK_FLOOR, LOW_MOOD_FLOOR, GROWTH_FLOOR]).toEqual([OPENS.hallmarks, OPENS.lowMood, OPENS.growth]);
     expect([BUILDING_RULES.recoveryFloor, BUILDING_RULES.ringFloor]).toEqual([OPENS.recovery, OPENS.ring]);
   });

@@ -33,7 +33,8 @@ export const BUILDING_RULES = {
   /** The floor from which the Guild sells a sure catalyst, and its price in Keystones. */
   sureFloor: OPENS.sure,
   sureKeystones: 60,
-  /** The price of one press at the measurers' hall. */
+  /** The floor from which the measurers' hall presses catalysts for Grit, and the price of one press. */
+  pressFloor: OPENS.press,
   catalystGrit: 1000,
   /** The floor that opens the recovery house, and the price of one mend. */
   recoveryFloor: OPENS.recovery,
@@ -101,10 +102,14 @@ export function hallOpen(state: GameState): boolean {
   return state.roster.some((h) => h.named && h.role === 'caster');
 }
 
-/** A press at the measurers' hall: its price in Grit, its odds, and whether it can be pressed now. */
+/**
+ * A press at the measurers' hall: its price in Grit, its odds, and whether it can be pressed now. It needs a living
+ * measurer, and its floor cleared, so a new game cannot spend its Grit on a catalyst it cannot use yet.
+ */
 export function catalystOffer(state: GameState): { cost: number; odds: number; why: BuyWhy | null } {
   const cost = BUILDING_RULES.catalystGrit;
   if (!hallOpen(state)) return { cost, odds: CATALYST_ODDS, why: 'noCaster' };
+  if (state.highestFloor < BUILDING_RULES.pressFloor) return { cost, odds: CATALYST_ODDS, why: 'shut' };
   return { cost, odds: CATALYST_ODDS, why: state.grit < cost ? 'purse' : null };
 }
 

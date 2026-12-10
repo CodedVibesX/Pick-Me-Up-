@@ -67,8 +67,8 @@ These eight come from the owner's brief and outrank everything else.
 - Low Mood in the fight. Once floor 6 is cleared, a hero who starts a climb with mood under 40 strikes a tenth softer and does not join a Focus order.
 - The Guild Store, on every hero's page once floor 5 is cleared. Each hero likes two kinds of thing and minds one, and that shows only when it is found out. A liked gift gives a point of skill progress, a little mood and favour that fills the bond with the Master.
 - Requests. One hero at a time may ask for a day off, a thing, or a place beside someone. A kept promise lifts them, and a broken one costs the most.
-- Buildings. The training ground has six levels. The measurers' hall makes a catalyst for Grit with the odds shown first, and the Guild sells a sure one for Keystones. The recovery house mends one hurt hero a day. The second ring is bought once and adds 12 beds.
-- Nothing from growth acts in a fight before floor 6 is cleared, so the first floors stay as deadly as they were tuned.
+- Buildings. The training ground has six levels. From floor 5 the measurers' hall makes a catalyst for Grit with the odds shown first, and the Guild sells a sure one for Keystones. The recovery house mends one hurt hero a day. The second ring is bought once and adds 12 beds.
+- Before floor 6 is cleared, no hallmark, no Low Mood, no growth by use and no rank above 5 acts in a fight. Four things are not held back: the five written skills act from floor 1, a hero who is promoted early keeps the numbers, a hero grows in their own way from level 6, and a training ground level gives its extra place at once. With the five skills in the fight the first floors are a little softer: a careful player loses a first hero on floors 1 to 3 in about 27 of 100 games, where it was about 30.
 - The new systems draw lots from a number kept in the save and never from the game's dice. The same save always gives the same lot.
 - Refusals: a hero in grief or in low mood will not go up, and the party screen says who and why.
 - The Binding House, with real numbers before the choice and plain words after it.

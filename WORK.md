@@ -41,6 +41,7 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 
 - About 10 minutes of play with the new parts: a stone run, a gift, a promotion. The game in the browser now holds them, and an old save opens them at once if floor 5 is cleared.
 - A yes or a change for the growth choices in the decision log: 19 rows of 2026-12-09. The largest: a promotion adds 1 to each number, no seventh step is built, the card after a promotion says nothing of what was seen, and a hero holds one more hallmark for each promotion. About 15 minutes.
+- The first floors are a little softer since the five written skills act: a first hero is lost on floors 1 to 3 in about 27 of 100 careful games, where it was about 30. Keep, or have them tuned back. About 2 minutes.
 - What a seventh notch is. A save may hold one, and nothing in the game can make one.
 - The people's word for a hallmark. The app says Hallmark, and the fight log never names it.
 - The words of growth: 18 hallmark names with a sentence and a log line each, 14 things in the Guild Store, the lines of a request, the log of the stone run, and the app's lines on the new screens. The line after a promotion is one stand in for all 12: the hero comes out and says nothing for a while. About 30 minutes.
@@ -90,7 +91,7 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 
 ## Review
 
-- Hero growth: the reviewer has not passed over it yet.
+- Hero growth, pass by the reviewer: 83, clear. Top issue: the design page said that nothing from growth acts in a fight before floor 6 is cleared, and that was not true. The five written skills act from floor 1, and they made floors 1 to 3 a little softer. Fixed: the page and the decision log now name what is held back and what is not. Also fixed after the pass: the measurers' hall no longer takes a new player's last Grit on day 1, a repair drops a hallmark offer that could never be picked, and the test that nothing from growth acts early can now see Low Mood.
 - How it was built: 24 agents, none of whom checked their own work. Four researched, three attacked the design, three laid a shared ground that changed nothing, eight built in separate copies, one wrote a test player who uses growth, one tuned, two checked, and two fixed. The design attack threw out a promotion worth 3 on each number, a seventh step, and a card that told what the hero saw. The two checkers and a look in a real browser made 40 findings. The worst: a game with no living measurer could never promote anyone, and a save could stop loading back equal when a hero on an open card died. All are fixed.
 - Before the parts were built, 40 recorded games ended in the same state on the shared ground as on the old build, and 27 screens drew the same markup.
 - A storm of 270,000 random actions, the twelve new ones among them, found no error, no save that failed to load back equal, no purse under zero and no star above six.
@@ -101,7 +102,7 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 
 ## Done
 
-- 2026-12-09: Hero growth. Promotion to six stars, the stone run, skills to rank 10, hallmarks, the Guild Store, requests, Low Mood in the fight and buildings. 2,028 tests.
+- 2026-12-09: Hero growth. Promotion to six stars, the stone run, skills to rank 10, hallmarks, the Guild Store, requests, Low Mood in the fight and buildings. 2,036 tests.
 - 2026-12-09: Three, four and five stars only, and a floor system up to floor 20. 1,326 tests.
 - 2026-12-09: Three games side by side, with backups as a file or as text. 1,075 tests.
 - 2026-12-09: The cast can grow. A roster file, shared class skills, the importer, small pictures in lists, and the lines for the Master. 923 tests.

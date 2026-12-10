@@ -161,7 +161,7 @@ describe('the second ring', () => {
 describe('catalysts', () => {
   it('a press at the hall costs 1000 Grit and works when its lot is under 8 in 10', () => {
     for (const works of [true, false]) {
-      const s = rich(1, { salt: saltWhere(works) });
+      const s = rich(5, { salt: saltWhere(works) });
       const next = step(s, press);
       expect(s.grit - next.grit).toBe(1000);
       expect(next.presses).toBe(1);
@@ -171,13 +171,13 @@ describe('catalysts', () => {
   });
 
   it('a failed press takes the Grit and gives nothing else', () => {
-    const s = rich(1, { salt: saltWhere(false), catalysts: 2 });
+    const s = rich(5, { salt: saltWhere(false), catalysts: 2 });
     const next = step(s, press);
     expect(next).toEqual({ ...s, grit: s.grit - 1000, presses: 1 });
   });
 
   it('the same save gives the same result for the same press, and loading it again rolls nothing', () => {
-    let s = rich(1);
+    let s = rich(5);
     for (let i = 0; i < 20; i++) {
       const a = step(s, press);
       const b = step(loadGame(saveGame(s))!, press);
@@ -191,7 +191,7 @@ describe('catalysts', () => {
   it('works about 8 times in 10 over many seeded games', () => {
     let worked = 0;
     const games = 4000;
-    for (let seed = 1; seed <= games; seed++) worked += step(rich(1, { salt: seed * 7919 }), press).catalysts;
+    for (let seed = 1; seed <= games; seed++) worked += step(rich(5, { salt: seed * 7919 }), press).catalysts;
     expect(worked / games).toBeGreaterThan(0.77);
     expect(worked / games).toBeLessThan(0.83);
     expect(CATALYST_ODDS).toBe(0.8);
@@ -220,9 +220,37 @@ describe('catalysts', () => {
   });
 
   it('the Grit press is refused when the Grit is short', () => {
-    const s = rich(1, { grit: 999 });
+    const s = rich(5, { grit: 999 });
     expect(catalystOffer(s).why).toBe('purse');
     expect(step(s, press)).toBe(s);
+  });
+
+  it('the Grit press is shut until floor 5 is cleared, even with a living measurer and Grit enough', () => {
+    expect(R.pressFloor).toBe(5);
+    for (let floor = 0; floor < 5; floor++) {
+      const s = rich(floor);
+      expect(catalystOffer(s)).toEqual({ cost: 1000, odds: CATALYST_ODDS, why: 'shut' });
+      expect(step(s, press)).toBe(s);
+    }
+    // No measurer is still the reason given first.
+    expect(catalystOffer(hall([strong('ana', 'front')], 3, { grit: 5000, highestFloor: 2 })).why).toBe('noCaster');
+    const open = rich(5);
+    expect(catalystOffer(open).why).toBeNull();
+    expect(step(open, press).presses).toBe(1);
+  });
+
+  it("a new game cannot spend its Grit at the measurers' hall on day 1, whoever the first ten bring", () => {
+    let measurers = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = play(newGame(seed), [{ type: 'begin' }, { type: 'pickTutorial', id: 'tobin' }, { type: 'pull', banner: 'standard', count: 10 }, { type: 'answerOffer', accept: false }]);
+      expect(s.phase).toBe('hall');
+      expect(s.highestFloor).toBe(0);
+      // A game whose first ten bring a measurer, with the Grit for a press, is the one this guards.
+      if (s.roster.some((h) => h.named && h.role === 'caster') && s.grit >= R.catalystGrit) measurers += 1;
+      expect(catalystOffer(s).why === 'shut' || catalystOffer(s).why === 'noCaster').toBe(true);
+      expect(step(s, press)).toBe(s);
+    }
+    expect(measurers).toBeGreaterThan(0);
   });
 
   it('a sure one costs 60 Keystones, always works, and needs no measurer, from floor 5', () => {

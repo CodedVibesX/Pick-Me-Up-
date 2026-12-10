@@ -49,10 +49,12 @@ describe('the doors of the places that work', () => {
     expect(door(el, 'Second Ring')).toBeUndefined();
   });
 
-  it('the Magic Hall door is there while a measurer lives, even before floor 5', async () => {
-    const s = game(2);
+  it('the Magic Hall has no door before floor 5, even while a measurer lives, and has one from floor 5', async () => {
+    const s = game(4);
     expect(s.roster.some((h) => h.named && h.role === 'caster')).toBe(true);
-    const el = await open(s);
+    let el = await open(s);
+    expect(door(el, 'Magic Hall')).toBeUndefined();
+    el = await open(game(5));
     expect(text(door(el, 'Magic Hall'))).toContain(BUILDING_WORDS.hallDoor(0));
     await press(el, '.doors button.door', 'Magic Hall');
     expect(find(el, 'button', 'Make a catalyst')).toBeDefined();
