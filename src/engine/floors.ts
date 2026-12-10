@@ -60,7 +60,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   slackwater: {
     kind: 'slackwater', singular: 'Slackwater', plural: 'Slackwater', vague: 'the water',
-    hp: 999, attack: 50, power: 1, defence: 99, agility: 4, reach: 'back', killable: false, everyRounds: 2, holds: true,
+    hp: 999, attack: 48, power: 1, defence: 99, agility: 4, reach: 'back', killable: false, everyRounds: 2, holds: true,
     verb: 'drags down',
     tell: 'The still water stirs. It will reach for someone next round.',
   },
@@ -167,10 +167,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Keeper of floor 20, second stage only.
   thrum: {
     kind: 'thrum', singular: 'Thrum', plural: 'Thrums', vague: 'a deep sound',
-    hp: 1000, attack: 51, power: 1, defence: 18, agility: 6, reach: 'back', killable: true, everyRounds: 1, holds: false,
+    hp: 1000, attack: 50, power: 1, defence: 18, agility: 6, reach: 'back', killable: true, everyRounds: 1, holds: false,
     verb: 'hums through',
     charge: {
-      every: 3, power: 1.3,
+      every: 3, power: 1.27,
       warn: 'The deep note climbs and climbs. Next round it breaks over everyone. Strike it all together and the note cracks first.',
       lands: 'The note breaks over the whole party.',
       broken: 'Struck all together, the note cracks and fades. It only reaches one.',
@@ -465,7 +465,7 @@ export const FLOORS: FloorDef[] = [
     mission: 'escape',
     sentence: 'Climb out through the chimney before the way out closes.',
     roundsTarget: 6,
-    enemies: [{ kind: 'spouts', count: 4 }, { kind: 'sluice', count: 1 }, { kind: 'slabs', count: 1 }],
+    enemies: [{ kind: 'spouts', count: 3 }, { kind: 'sluice', count: 1 }, { kind: 'slabs', count: 1 }, { kind: 'seepers', count: 1 }],
     maxRounds: 30,
     levelLine: 11,
     cleanPay: 15,

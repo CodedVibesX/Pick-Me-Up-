@@ -11,7 +11,7 @@ import { canPull } from '../src/engine/summon';
 import { climberBunks, climbRefusal, dormUpgrade, newGame, step } from '../src/engine/game';
 import type { ClimbSetup, GameState, HeroState, Order } from '../src/engine/types';
 
-const FIRST = ['hesper', 'tobin', 'mave'];
+export const FIRST = ['hesper', 'tobin', 'mave'];
 
 export interface Campaign {
   games: number;
@@ -32,15 +32,15 @@ export interface Campaign {
   closed: number;
 }
 
-const add = (o: Record<number, number>, k: number, n = 1) => { o[k] = (o[k] ?? 0) + n; };
+export const add = (o: Record<number, number>, k: number, n = 1) => { o[k] = (o[k] ?? 0) + n; };
 
-function date(d: number): string {
+export function date(d: number): string {
   return new Date(Date.UTC(2030, 0, 1 + d)).toISOString().slice(0, 10);
 }
 
-const fit = (h: HeroState) => h.named && h.climber && !h.hurt && h.refusing.length === 0 && h.job !== 'cook' && (h.fracture ?? 0) < 5;
+export const fit = (h: HeroState) => h.named && h.climber && !h.hurt && h.refusing.length === 0 && h.job !== 'cook' && (h.fracture ?? 0) < 5;
 
-function giveBunks(s: GameState): GameState {
+export function giveBunks(s: GameState): GameState {
   const trainees = s.roster.filter((h) => h.named && !h.climber).sort((a, b) => b.level - a.level || b.star - a.star);
   for (const h of trainees) {
     const b = climberBunks(s);
@@ -50,10 +50,17 @@ function giveBunks(s: GameState): GameState {
   return s;
 }
 
-function partyFor(s: GameState, floorN: number, scout: boolean): ClimbSetup | null {
+/** What a second player may ask of the party picker: heroes to leave at home, and heroes to take if they are fit. */
+export interface PartyAsk {
+  skip?: string[];
+  must?: string[];
+}
+
+export function partyFor(s: GameState, floorN: number, scout: boolean, ask: PartyAsk = {}): ClimbSetup | null {
   const floor = floorByNumber(floorN)!;
   const room = floor.rule === 'narrow' ? 1 : 2;
-  let named = s.roster.filter(fit);
+  const skip = ask.skip ?? [];
+  let named = s.roster.filter((h) => fit(h) && !skip.includes(h.id));
   if (named.length === 0) return null;
   named = named.sort((a, b) => b.level - a.level || b.star - a.star);
   const fronts = named.filter((h) => h.role === 'front');
@@ -61,6 +68,7 @@ function partyFor(s: GameState, floorN: number, scout: boolean): ClimbSetup | nu
   const pick: HeroState[] = [];
   for (const h of fronts.slice(0, room)) pick.push(h);
   if (medics[0]) pick.push(medics[0]);
+  for (const id of ask.must ?? []) { const h = named.find((x) => x.id === id); if (h && pick.length < 5 && !pick.includes(h)) pick.push(h); }
   for (const h of named) if (pick.length < 5 && !pick.includes(h)) pick.push(h);
   let members = pick;
   if (members.length < 3) {
@@ -87,7 +95,7 @@ function partyFor(s: GameState, floorN: number, scout: boolean): ClimbSetup | nu
   return setup;
 }
 
-function fight(s: GameState): GameState {
+export function fight(s: GameState): GameState {
   let guard = 0;
   while (s.climb && !s.climb.done && guard < 400) {
     guard++;
@@ -107,7 +115,18 @@ function fight(s: GameState): GameState {
   return s;
 }
 
-function playGame(seed: number, climbsMax: number, st: Campaign): GameState {
+/**
+ * What a second player adds to the careful one. plan replaces the party picker and may act in the Hall first;
+ * started sees the game just after the party went up, and ended sees it once the result card is read.
+ */
+export interface CampaignHooks {
+  plan(s: GameState, floorN: number, scout: boolean): [GameState, ClimbSetup | null];
+  started?(s: GameState): void;
+  ended?(s: GameState): void;
+}
+
+/** One game from this seed, played by the careful player, or by the careful player with these hooks added. */
+export function playGame(seed: number, climbsMax: number, st: Campaign, hooks?: CampaignHooks): GameState {
   let s = newGame(seed);
   s = step(s, { type: 'begin' });
   s = step(s, { type: 'pickTutorial', id: FIRST[seed % 3] });
@@ -154,7 +173,9 @@ function playGame(seed: number, climbsMax: number, st: Campaign): GameState {
       repeatsInRow = 0;
       if (!s.floorsKnown.includes(target)) scout = true;
     }
-    const setup = partyFor(s, floorN, scout);
+    let setup: ClimbSetup | null;
+    if (hooks) [s, setup] = hooks.plan(s, floorN, scout);
+    else setup = partyFor(s, floorN, scout);
     if (!setup) {
       idle++;
       if (s.roster.filter((h) => h.named).length === 0 && canPull(s, 'standard', 1) && canPull(s, 'premium', 1)) { nobody = true; break; }
@@ -168,6 +189,7 @@ function playGame(seed: number, climbsMax: number, st: Campaign): GameState {
     idle = 0;
     s = step(s, { type: 'enterClimb', setup });
     if (!s.climb) throw new Error(`The careful player's climb was refused, seed ${seed}, climb ${climbs + 1}.`);
+    hooks?.started?.(s);
     s = fight(s);
     const c = s.climb!;
     const last = c.log.at(-1)?.text ?? '';
@@ -180,6 +202,7 @@ function playGame(seed: number, climbsMax: number, st: Campaign): GameState {
     add(st.deathsByFloor, floorN, dead.length);
     if (floorN <= 3 && dead.some((d) => starters.has(d.id))) lostEarly = true;
     s = step(s, { type: 'clearResult' });
+    hooks?.ended?.(s);
     if (climbs % 3 === 0) {
       day++;
       s = step(s, { type: 'returnTo', today: date(day) });
@@ -209,8 +232,10 @@ export function carefulGame(seed: number, climbsMax = 150): GameState {
 }
 
 /** Plays this many careful games from the first seed on, each of at most climbsMax climbs. */
+export const emptyCampaign = (): Campaign => ({ games: 0, reached: [], aliveAtEnd: [], firstSessionLostEarly: 0, nobodyLeft: 0, deathsByFloor: {}, climbsByFloor: {}, climbs: [], limited: 0, closed: 0 });
+
 export function campaign(games: number, from = 1, climbsMax = 150): Campaign {
-  const st: Campaign = { games: 0, reached: [], aliveAtEnd: [], firstSessionLostEarly: 0, nobodyLeft: 0, deathsByFloor: {}, climbsByFloor: {}, climbs: [], limited: 0, closed: 0 };
+  const st = emptyCampaign();
   for (let seed = from; seed < from + games; seed++) playGame(seed, climbsMax, st);
   return st;
 }
