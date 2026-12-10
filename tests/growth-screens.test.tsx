@@ -104,15 +104,17 @@ describe('the island places of growth', () => {
     expect([opens.magic, opens.recovery, opens.scaffold, opens.tempering, opens.craft]).toEqual(['building', 'building', 'building', 'tempering', 'locked']);
   });
 
-  it('keep their signs until their floor is cleared, then say they are coming soon, as before', async () => {
+  it('keep their signs until their floor is cleared, then open for business', async () => {
     // Kill line: placeOpen in src/ui/Buildings.tsx.
-    for (const [label, floor, note] of [['Recovery House', 8, 'Opens after floor 8.'], ['Second Ring', 10, 'Tier 2. Opens after floor 10, for a price.']] as const) {
+    // The buildings are built now: once open, each shows its own screen in place of the coming soon line.
+    for (const [label, floor, note, after] of [['Recovery House', 8, 'Opens after floor 8.', 'Mend one hurt hero a day'], ['Second Ring', 10, 'Tier 2. Opens after floor 10, for a price.', 'Buy the Second Ring: 12000 Grit']] as const) {
       let el = await open({ ...settled(), highestFloor: floor - 1 });
       await press(el, 'button.place', label);
       expect(el.textContent, label).toContain(note);
       el = await open({ ...settled(), highestFloor: floor });
       await press(el, 'button.place', label);
-      expect(el.textContent, label).toContain(COMING_SOON);
+      expect(el.textContent, label).toContain(after);
+      expect(el.textContent, label).not.toContain(COMING_SOON);
       expect(el.textContent, label).not.toContain(note);
     }
   });

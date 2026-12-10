@@ -214,7 +214,10 @@ describe('the Hall', () => {
     const two = [...one, giant('zed', 'caster')];
     el = await open({ ...newGame(1), phase: 'hall', dormLevel: 2, roster: two, everOwned: ['ana', 'zed'] });
     await press(el, 'button.place', 'Magic Hall');
-    expect(el.textContent).toContain('Unlocked! Coming soon, Master!');
+    // The hall is built now: with a measurer it makes catalysts, and shows the price and the odds before the press.
+    expect(el.textContent).toContain('Catalysts in hand: 0.');
+    expect(el.textContent).toContain('Make a catalyst: 1000 Grit');
+    expect(el.textContent).toContain('Works 8 times in 10.');
   });
 
   it('opens a place once its floor is cleared', async () => {

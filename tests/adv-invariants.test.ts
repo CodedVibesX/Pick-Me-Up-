@@ -7,7 +7,7 @@ import { isFit, pairKey, passivesOf } from '../src/engine/bonds';
 import { FLOORS, floorByNumber } from '../src/engine/floors';
 import { loadGame, newGame, saveGame, step } from '../src/engine/game';
 import { daysToNextRank, MAX_RANK, UNREAD_CAP } from '../src/engine/island';
-import { rankCap } from '../src/engine/progress';
+import { rankCap, trackPlaces } from '../src/engine/progress';
 import { nextFloat, seedRng } from '../src/engine/rng';
 import { startingRanks } from '../src/engine/summon';
 import type { Action, ClimbSetup, GameState, HeroState, Job, Order, ReportLine, RngState, Tactic } from '../src/engine/types';
@@ -318,7 +318,8 @@ function check(prev: GameState, action: Action, next: GameState, where: string, 
       }
       if (!dayTurned) {
         if (count(h, 'grief') < count(before, 'grief') || count(h, 'low') < count(before, 'low')) fail('refusals and hurts are spent only by a day turn', `${h.id} from ${JSON.stringify(before.refusing)} to ${JSON.stringify(h.refusing)}`);
-        if (before.hurt && !h.hurt) fail('refusals and hurts are spent only by a day turn', `${h.id} mended without a day`);
+        // The recovery house mends a hurt too, for Grit, once a day.
+        if (before.hurt && !h.hurt && action.type !== 'mend') fail('refusals and hurts are spent only by a day turn', `${h.id} mended without a day`);
         if (count(h, 'grief') > count(before, 'grief')) seen('grief made');
         if (count(h, 'low') > count(before, 'low')) seen('low made by a fall');
       }
@@ -399,7 +400,8 @@ function check(prev: GameState, action: Action, next: GameState, where: string, 
   }
 
   if (next.roster.filter((h) => h.job === 'cook').length > 1) fail('there is at most one cook', `${next.roster.filter((h) => h.job === 'cook').length} cooks`);
-  if (next.roster.filter((h) => h.job === 'training').length > 3) fail('there are at most three in training', `${next.roster.filter((h) => h.job === 'training').length} in training`);
+  // The training ground's level sets the places: three at level 1, one more for each level.
+  if (next.roster.filter((h) => h.job === 'training').length > trackPlaces(next)) fail('there are at most three in training', `${next.roster.filter((h) => h.job === 'training').length} in training`);
   if (next.reports.length > UNREAD_CAP) fail('there are never more than 5 reports', `${next.reports.length} reports`);
   if (next.roster.some((h) => h.job === 'cook')) seen('a cook');
   if (next.roster.some((h) => h.job === 'training')) seen('someone in training');

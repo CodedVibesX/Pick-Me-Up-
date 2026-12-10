@@ -1,0 +1,52 @@
+/* The buildings: the measurers' hall, the recovery house, the second ring, the training ground and the mend button. */
+
+.building {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.building-buy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.building-buy p,
+.track-upgrade p,
+.mend-row {
+  margin: 0;
+}
+
+.building-buy button,
+.mend button {
+  min-height: 44px;
+}
+
+.building-last {
+  font-weight: 600;
+}
+
+.mend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mend-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.track-upgrade {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}

@@ -420,7 +420,7 @@ describe('the parts of growth that are not built yet', () => {
 
   it('do nothing for any new action with no run open', () => {
     const s = hall([makeHero('ana', 'front', 3)], 1, { highestFloor: 10 });
-    for (const type of ['temper', 'pickHallmark', 'clearTemperCard', 'runStart', 'runOn', 'runHome', 'giveGift', 'answerRequest', 'upgradeBuilding', 'buyRing', 'makeCatalyst', 'mend'] as const) {
+    for (const type of ['temper', 'pickHallmark', 'clearTemperCard', 'runStart', 'runOn', 'runHome', 'giveGift', 'answerRequest'] as const) {
       expect(step(s, EVERY_ACTION[type]), type).toBe(s);
     }
   });
