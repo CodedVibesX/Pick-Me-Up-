@@ -13,7 +13,7 @@ import { withHeroDefaults } from './hero';
 import { MEAL_MOOD, UNREAD_CAP, passDay } from './island';
 import { BASE_BY_STAR, gainXp, levelAfter, xpToNext } from './leveling';
 import { BASE_RANK_CAP, TRACK_PLACES, topRank, trackPlaces } from './progress';
-import { onClimbStart, repairRequests, requestsAct } from './requests';
+import { onClimbStart, repairRequests, requestsAct, requestsAfter } from './requests';
 import { nextFloat, nextPick, seedRng } from './rng';
 import { afterClimbSkills } from './skillGrowth';
 import { repairRun, runAct } from './stoneRun';
@@ -282,7 +282,8 @@ export function firstOffer(state: GameState): string | null {
 /** The one door into the game. After any action, a hero whose mood fell under the line will sit out a climb. */
 export function step(state: GameState, action: Action): GameState {
   const next = act(state, action);
-  return next === state ? state : withLowMood(state, next);
+  // A request whose hero died or was bound in this action closes at no cost.
+  return next === state ? state : withLowMood(state, requestsAfter(next));
 }
 
 /** While a stone run is open the rest of the game waits. Only these actions do anything then. */

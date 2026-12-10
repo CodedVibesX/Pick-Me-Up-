@@ -1,0 +1,40 @@
+/* The open request in the Hall and on the hero page. Phone first: one column, large press targets. */
+
+.request-card {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+
+.request-card p,
+.request-note p {
+  margin: 0.25rem 0;
+}
+
+.request-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.request-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.request-answers button,
+.request-who {
+  min-height: 2.6rem;
+}
+
+.request-answers button {
+  flex: 1 1 8rem;
+}
+
+.request-note {
+  margin: 0.5rem 0;
+}

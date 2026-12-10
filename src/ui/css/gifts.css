@@ -1,0 +1,52 @@
+/* The Guild Store on the hero page, and the Low Mood tag. Phone first: one column, large press targets. */
+
+.gift-panel {
+  margin: 0.6rem 0;
+}
+
+.gift-panel .gift-list {
+  list-style: none;
+  margin: 0.2rem 0 0.6rem;
+  padding: 0;
+}
+
+.gift-panel .gift-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0;
+}
+
+.gift-panel .gift-name {
+  flex: 1 1 10rem;
+}
+
+.gift-panel .gift-row button {
+  min-height: 2.6rem;
+}
+
+.gift-panel h4 {
+  margin: 0.6rem 0 0.1rem;
+}
+
+.gift-mark {
+  font-size: 0.85em;
+  padding: 0 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 0.6rem;
+}
+
+.gift-mark.minded {
+  font-style: italic;
+}
+
+.gift-said,
+.gift-blocked {
+  margin: 0.4rem 0;
+}
+
+.mood-tag {
+  display: block;
+  font-size: 0.85em;
+}

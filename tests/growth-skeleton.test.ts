@@ -21,6 +21,12 @@ import { NEW_GAME_FIELDS, NEW_HERO_FIELDS } from './growthFields';
 import { hall, makeHero, setupOf } from './helpers';
 import { RECORD_GAMES, recordRun } from './recorded';
 
+// The recorded run proves the shared ground alone changes nothing. Low Mood in the fight is a rule that changes
+// fights on purpose, so in this file it stays asleep.
+vi.mock('../src/engine/mood', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/engine/mood')>()), lowInFight: () => false }));
+// Requests change mood on purpose too, so in this file nobody asks.
+vi.mock('../src/engine/requests', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/engine/requests')>()), requestsOnDay: (state: GameState) => ({ state, lines: [] }) }));
+
 vi.setConfig({ testTimeout: 120_000 });
 
 // The recorded run was taken before hallmarks acted. While it plays, hallmarks are set aside as the growth fields are.

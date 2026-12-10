@@ -15,7 +15,7 @@ import { Binding } from './Binding';
 import { BuildingView, MendButton } from './Buildings';
 import { Climb } from './Climb';
 import { COMING_SOON, FLOOR_WORDS, PLACES, ROLE_WORD, SAVES, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
-import { GiftPanel, MoodTag } from './Gifts';
+import { GiftPanel, MoodTag, bondFill } from './Gifts';
 import { CardWords, Hall, Portrait, Stars } from './Hall';
 import { HallmarkPanel } from './Hallmarks';
 import { Dining, Reports, Track, reportStrip, skillRows, statusWord, trainingNote } from './Island';
@@ -731,7 +731,7 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
           <RiseLine game={props.game} hero={hero} />
           <Meter label="Mood" value={hero.morale} max={100} tone={hero.morale < 20 ? 'bad' : ''} />
           <MoodTag game={props.game} hero={hero} />
-          <Meter label="Bond" value={hero.bond} max={5} />
+          <Meter label="Bond" value={hero.bond} max={5} fill={bondFill(hero)} />
           <Meter label="Stress" value={hero.fracture} max={5} tone="bad" />
           {refusal && (
             <p class="plain death-line">

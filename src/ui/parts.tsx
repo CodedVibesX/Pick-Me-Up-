@@ -30,12 +30,13 @@ export function WardenSays({ text }: { text: string }) {
   );
 }
 
-export function Meter({ label, value, max, tone }: { label: string; value: number; max: number; tone?: string }) {
+/** `fill`, from 0 to 1, draws the bar to that share in place of value over max. The number shown stays the value. */
+export function Meter({ label, value, max, tone, fill }: { label: string; value: number; max: number; tone?: string; fill?: number }) {
   return (
     <div class="meter">
       <span>{label}</span>
       <span class="track">
-        <span class={'fill ' + (tone ?? '')} style={{ width: Math.round((value / Math.max(1, max)) * 100) + '%' }} />
+        <span class={'fill ' + (tone ?? '')} style={{ width: Math.round((fill ?? value / Math.max(1, max)) * 100) + '%' }} />
       </span>
       <span class="num">
         {value} of {max}
