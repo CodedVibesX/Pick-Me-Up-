@@ -723,14 +723,16 @@ describe('the Hall doors', () => {
     expect(find(el, '.doors .door', 'Exploration')!.textContent).not.toContain('locked');
   });
 
-  it('the Daily Expedition door promises no next build once floor 5 is cleared', async () => {
-    // Kill line: the Daily Expedition door in the Hall footer in src/ui/App.tsx. Late note 22.
+  it('the Daily Expedition door opens once floor 5 is cleared and names the stone of the day', async () => {
+    // Kill line: RunDoor in src/ui/StoneRun.tsx, drawn in the Hall footer. Late note 22.
     let el = await open(gameAt(4));
     expect(find(el, '.doors .door', 'Daily Expedition')!.textContent).toContain('locked until floor 5');
     el = await open(gameAt(5));
-    const door = find(el, '.doors .door', 'Daily Expedition')!.textContent!;
-    expect(door).toContain(FLOOR_WORDS.dailyLater);
-    expect(door).not.toContain('next build');
+    const door = find(el, '.doors .door', 'Daily Expedition')!;
+    expect(door.tagName).toBe('BUTTON');
+    expect(door.textContent).toContain('stone today');
+    expect(door.textContent).not.toContain(FLOOR_WORDS.dailyLater);
+    expect(door.textContent).not.toContain('next build');
   });
 });
 

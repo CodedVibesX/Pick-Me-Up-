@@ -1,0 +1,54 @@
+/* The stone run: the Daily Expedition screen, the stone purse in the Hall bar and the line on the result card. */
+
+.stone-run {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.run-pick .tile.chosen {
+  border-color: var(--teal);
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+
+.run-picked {
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.run-chances ul,
+ul.run-chances {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.run-log {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.run-log p {
+  margin: 0;
+}
+
+.run-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.run-buttons button,
+.run-start {
+  min-height: 44px;
+  min-width: 120px;
+}
+
+.stone-purse {
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.stone-count {
+  white-space: nowrap;
+}

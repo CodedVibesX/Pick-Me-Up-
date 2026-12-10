@@ -1242,6 +1242,9 @@ describe('rule 12: saves', () => {
     delete now.stagesKnown;
     delete now.cleanPaid;
     for (const k of ['bonus', 'revealsSecond', 'reachedSecond', 'showsFloor', 'repeat']) delete now.lastResult.outcome[k];
+    // This clear opens the stone run, and the report says so: a line the older build did not have.
+    expect(end.reports.at(-1)!.lines).toContainEqual({ kind: 'opens', what: 'run' });
+    for (const r of now.reports) r.lines = r.lines.filter((l: { kind: string; what?: string }) => !(l.kind === 'opens' && l.what === 'run'));
     expect(now).toEqual(old);
     expect(end.lastResult!.outcome).toMatchObject({ bonus: 0, revealsSecond: false, reachedSecond: false, showsFloor: null, repeat: false });
   });
