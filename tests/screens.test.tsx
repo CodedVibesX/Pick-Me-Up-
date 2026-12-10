@@ -4,7 +4,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { CAST } from '../src/data/cast';
-import { FLOORS, floorByNumber } from '../src/engine/floors';
+import { ENEMIES, FLOORS, floorByNumber } from '../src/engine/floors';
 import { WARDEN_SAID, firstTalkFlag, newGame, step } from '../src/engine/game';
 import type { GameState, HeroState } from '../src/engine/types';
 import { FLOOR_WORDS, WARDEN } from '../src/ui/content';
@@ -141,10 +141,13 @@ describe('a climb on the screen', () => {
   });
 
   it('names what waits on a floor in the climbers\' own words, once someone has come back', async () => {
+    // The words come from the floor's own data: the count and the plural for more than one, "the" and the singular
+    // for one. The kind's key never shows.
     const el = await open({ ...settled(), highestFloor: 3, floorsKnown: [1, 2, 3, 4] });
     await press(el, '.door.open');
-    expect(el.textContent).toContain('Those who came home saw: 6 Drips, 2 Keel crabs.');
-    expect(el.textContent).not.toContain('keelCrabs');
+    const words = floorByNumber(4)!.enemies.map((g) => (g.count > 1 ? `${g.count} ${ENEMIES[g.kind].plural}` : `the ${ENEMIES[g.kind].singular}`)).join(', ');
+    expect(el.textContent).toContain(FLOOR_WORDS.sawHere(words));
+    for (const g of floorByNumber(4)!.enemies) if (g.kind !== ENEMIES[g.kind].plural) expect(el.textContent).not.toContain(g.kind);
   });
 
   it('keeps trainees out of the party until they are given a bunk', async () => {

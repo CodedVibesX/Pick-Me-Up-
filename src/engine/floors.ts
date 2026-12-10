@@ -50,7 +50,7 @@ export interface EnemyDef {
 export const ENEMIES: Record<string, EnemyDef> = {
   drips: {
     kind: 'drips', singular: 'Drip', plural: 'Drips', vague: 'a shape',
-    hp: 55, attack: 36, power: 1, defence: 2, agility: 9, reach: 'front', killable: true, everyRounds: 1, holds: false,
+    hp: 55, attack: 33, power: 1, defence: 2, agility: 9, reach: 'front', killable: true, everyRounds: 1, holds: false,
     verb: 'leaps at',
   },
   sounders: {
@@ -60,7 +60,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   slackwater: {
     kind: 'slackwater', singular: 'Slackwater', plural: 'Slackwater', vague: 'the water',
-    hp: 999, attack: 85, power: 1, defence: 99, agility: 4, reach: 'back', killable: false, everyRounds: 2, holds: true,
+    hp: 999, attack: 50, power: 1, defence: 99, agility: 4, reach: 'back', killable: false, everyRounds: 2, holds: true,
     verb: 'drags down',
     tell: 'The still water stirs. It will reach for someone next round.',
   },
@@ -77,12 +77,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   weighmen: {
     kind: 'weighmen', singular: 'Weighman', plural: 'Weighmen', vague: 'a figure',
-    hp: 250, attack: 60, power: 1, defence: 8, agility: 8, reach: 'front', killable: true, everyRounds: 1, holds: false,
+    hp: 250, attack: 44, power: 1, defence: 8, agility: 8, reach: 'front', killable: true, everyRounds: 1, holds: false,
     verb: 'presses on',
   },
   tolling: {
     kind: 'tolling', singular: 'Tolling', plural: 'Tolling', vague: 'something vast',
-    hp: 400, attack: 62, power: 1, defence: 10, agility: 3, reach: 'back', killable: true, everyRounds: 1, holds: false,
+    hp: 400, attack: 64, power: 1, defence: 10, agility: 3, reach: 'back', killable: true, everyRounds: 1, holds: false,
     verb: 'rings against',
   },
 
@@ -106,7 +106,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Keeper of floor 10, second stage only.
   capstone: {
     kind: 'capstone', singular: 'Capstone', plural: 'Capstones', vague: 'something huge',
-    hp: 900, attack: 40, power: 1, defence: 14, agility: 4, reach: 'back', killable: true, everyRounds: 1, holds: false,
+    hp: 500, attack: 40, power: 1, defence: 14, agility: 4, reach: 'back', killable: true, everyRounds: 1, holds: false,
     verb: 'grinds over',
     charge: {
       every: 3, power: 1.2,
@@ -130,14 +130,14 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   slabs: {
     kind: 'slabs', singular: 'Slab', plural: 'Slabs', vague: 'a flat shape',
-    hp: 200, attack: 64, power: 1, defence: 16, agility: 4, reach: 'front', killable: true, everyRounds: 2, holds: true,
+    hp: 200, attack: 58, power: 1, defence: 16, agility: 4, reach: 'front', killable: true, everyRounds: 2, holds: true,
     verb: 'falls on',
     tell: 'A flat stone tips forward. It will fall on someone next round.',
   },
   // Keeper of floor 15, second stage only.
   breaker: {
     kind: 'breaker', singular: 'Breaker', plural: 'Breakers', vague: 'a wall of water',
-    hp: 1000, attack: 48, power: 1, defence: 16, agility: 5, reach: 'back', killable: true, everyRounds: 1, holds: false,
+    hp: 700, attack: 48, power: 1, defence: 16, agility: 5, reach: 'back', killable: true, everyRounds: 1, holds: false,
     verb: 'crashes into',
     charge: {
       every: 4, power: 1.2,
@@ -155,7 +155,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   scree: {
     kind: 'scree', singular: 'Scree', plural: 'Scree', vague: 'loose stones',
-    hp: 90, attack: 58, power: 1, defence: 6, agility: 16, reach: 'front', killable: true, everyRounds: 1, holds: false,
+    hp: 90, attack: 54, power: 1, defence: 6, agility: 16, reach: 'front', killable: true, everyRounds: 1, holds: false,
     verb: 'rattles over',
   },
   sinkers: {
@@ -167,10 +167,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Keeper of floor 20, second stage only.
   thrum: {
     kind: 'thrum', singular: 'Thrum', plural: 'Thrums', vague: 'a deep sound',
-    hp: 1400, attack: 51, power: 1, defence: 18, agility: 6, reach: 'back', killable: true, everyRounds: 1, holds: false,
+    hp: 1000, attack: 51, power: 1, defence: 18, agility: 6, reach: 'back', killable: true, everyRounds: 1, holds: false,
     verb: 'hums through',
     charge: {
-      every: 3, power: 1.2,
+      every: 3, power: 1.3,
       warn: 'The deep note climbs and climbs. Next round it breaks over everyone. Strike it all together and the note cracks first.',
       lands: 'The note breaks over the whole party.',
       broken: 'Struck all together, the note cracks and fades. It only reaches one.',
@@ -273,7 +273,7 @@ export const FLOORS: FloorDef[] = [
       test: 'Clear the floor with nobody downed.',
       seen: 'There is time to look at the wall. One block carries a Dripstone quarry mark.',
     },
-    maxRounds: 7,
+    maxRounds: 10,
   },
   {
     number: 2, name: 'The Old Stair', mission: 'explore',
@@ -294,7 +294,7 @@ export const FLOORS: FloorDef[] = [
     chapter: 1, beat: 'gate', levelLine: 4,
     sentence: 'Keep the brace post standing.',
     roundsTarget: 8,
-    enemies: [{ kind: 'drips', count: 9 }, { kind: 'sounders', count: 2 }],
+    enemies: [{ kind: 'drips', count: 8 }, { kind: 'sounders', count: 3 }],
     rewards: { grit: 800, keystones: 15, xp: 170 },
     hidden: {
       flag: 'floor3.hidden.carvedNames', condition: 'postAboveHalf',
@@ -309,7 +309,7 @@ export const FLOORS: FloorDef[] = [
     chapter: 2, beat: 'opening', levelLine: 4,
     sentence: 'See the guild surveyor safely across.',
     roundsTarget: 6,
-    enemies: [{ kind: 'drips', count: 6 }, { kind: 'keelCrabs', count: 2 }],
+    enemies: [{ kind: 'drips', count: 6 }, { kind: 'keelCrabs', count: 1 }],
     rewards: { grit: 1000, keystones: 15, xp: 230 },
     hidden: {
       flag: 'floor4.hidden.surveySlate', condition: 'escortUnhurt',
@@ -338,23 +338,23 @@ export const FLOORS: FloorDef[] = [
     chapter: 2, beat: 'gate', levelLine: 6,
     sentence: 'Take the landing and hold it for five rounds.',
     roundsTarget: 5,
-    enemies: [{ kind: 'keelCrabs', count: 3 }, { kind: 'sounders', count: 2 }, { kind: 'weighmen', count: 1 }, { kind: 'tolling', count: 1 }],
+    enemies: [{ kind: 'keelCrabs', count: 2 }, { kind: 'sounders', count: 2 }, { kind: 'weighmen', count: 1 }, { kind: 'tolling', count: 1 }],
     rewards: { grit: 1800, keystones: 25, xp: 380 },
     hidden: {
       flag: 'floor6.hidden.quarryTally', condition: 'coverUsed',
       test: 'Hold the landing with the Cover order used at least once.',
       seen: 'The inner wall is raw quarry face. A tally is cut into it: blocks for Ashlar.',
     },
-    maxRounds: 8,
+    maxRounds: 10,
   },
 
   // Chapter 3, The First Ten.
   {
     number: 7, name: 'The Blind Arch', chapter: 3, beat: 'opening', rule: 'dark',
     mission: 'subjugate',
-    sentence: 'Clear the Press from under the blind arch.',
+    sentence: 'Clear the threats from under the blind arch.',
     roundsTarget: null,
-    enemies: [{ kind: 'drips', count: 4 }, { kind: 'seepers', count: 2 }, { kind: 'whistlers', count: 2 }],
+    enemies: [{ kind: 'drips', count: 4 }, { kind: 'seepers', count: 1 }, { kind: 'whistlers', count: 2 }],
     maxRounds: 30,
     levelLine: 6,
     cleanPay: 15,
@@ -370,8 +370,8 @@ export const FLOORS: FloorDef[] = [
     mission: 'defend',
     sentence: 'Keep the brace post standing for eight rounds.',
     roundsTarget: 8,
-    enemies: [{ kind: 'seepers', count: 5 }, { kind: 'dropweights', count: 3 }, { kind: 'whistlers', count: 2 }],
-    wardHp: 540,
+    enemies: [{ kind: 'seepers', count: 4 }, { kind: 'dropweights', count: 2 }, { kind: 'whistlers', count: 2 }],
+    wardHp: 420,
     maxRounds: 30,
     levelLine: 7,
     cleanPay: 15,
@@ -412,7 +412,7 @@ export const FLOORS: FloorDef[] = [
       sentence: 'Bring down the great stone that blocks the way on.',
       roundsTarget: null,
       enemies: [{ kind: 'capstone', count: 1 }, { kind: 'whistlers', count: 3 }],
-      maxRounds: 12,
+      maxRounds: 19,
     },
     levelLine: 8,
     cleanPay: 15,
@@ -430,7 +430,7 @@ export const FLOORS: FloorDef[] = [
     mission: 'explore',
     sentence: 'Walk the aqueduct and mark three weak points.',
     roundsTarget: 9,
-    enemies: [{ kind: 'seepers', count: 2 }, { kind: 'spouts', count: 3 }, { kind: 'slabs', count: 1 }],
+    enemies: [{ kind: 'seepers', count: 2 }, { kind: 'spouts', count: 2 }, { kind: 'slabs', count: 1 }],
     maxRounds: 30,
     levelLine: 9,
     cleanPay: 15,
@@ -446,7 +446,7 @@ export const FLOORS: FloorDef[] = [
     mission: 'survive',
     sentence: 'Hold the millrace for eight rounds.',
     roundsTarget: 8,
-    enemies: [{ kind: 'sluice', count: 1 }, { kind: 'spouts', count: 3 }, { kind: 'slabs', count: 2 }],
+    enemies: [{ kind: 'sluice', count: 1 }, { kind: 'spouts', count: 2 }, { kind: 'slabs', count: 1 }],
     maxRounds: 30,
     levelLine: 10,
     cleanPay: 15,
@@ -461,8 +461,8 @@ export const FLOORS: FloorDef[] = [
     number: 13, name: 'The Chimney', chapter: 4, beat: 'plain', rule: 'steep',
     mission: 'escape',
     sentence: 'Climb out through the chimney before the way out closes.',
-    roundsTarget: 4,
-    enemies: [{ kind: 'spouts', count: 4 }, { kind: 'sluice', count: 1 }, { kind: 'slabs', count: 2 }],
+    roundsTarget: 6,
+    enemies: [{ kind: 'spouts', count: 4 }, { kind: 'sluice', count: 1 }, { kind: 'slabs', count: 1 }],
     maxRounds: 30,
     levelLine: 11,
     cleanPay: 15,
@@ -495,7 +495,7 @@ export const FLOORS: FloorDef[] = [
     mission: 'defend',
     sentence: 'Keep the brace post standing for eight rounds.',
     roundsTarget: 8,
-    enemies: [{ kind: 'spouts', count: 3 }, { kind: 'slabs', count: 2 }, { kind: 'sluice', count: 1 }],
+    enemies: [{ kind: 'spouts', count: 2 }, { kind: 'slabs', count: 2 }, { kind: 'sluice', count: 1 }],
     wardHp: 260,
     maxRounds: 30,
     second: {
@@ -503,7 +503,7 @@ export const FLOORS: FloorDef[] = [
       sentence: 'Break the wave that waits behind the gate.',
       roundsTarget: null,
       enemies: [{ kind: 'breaker', count: 1 }, { kind: 'spouts', count: 3 }],
-      maxRounds: 13,
+      maxRounds: 19,
     },
     levelLine: 13,
     cleanPay: 15,
@@ -537,7 +537,7 @@ export const FLOORS: FloorDef[] = [
     mission: 'explore',
     sentence: 'Walk the stair and mark three weak points.',
     roundsTarget: 12,
-    enemies: [{ kind: 'scree', count: 4 }, { kind: 'groaners', count: 2 }, { kind: 'sinkers', count: 1 }],
+    enemies: [{ kind: 'scree', count: 4 }, { kind: 'groaners', count: 1 }, { kind: 'sinkers', count: 1 }],
     maxRounds: 30,
     levelLine: 15,
     cleanPay: 15,
@@ -553,7 +553,7 @@ export const FLOORS: FloorDef[] = [
     mission: 'defend',
     sentence: 'Keep the brace post standing for eight rounds.',
     roundsTarget: 8,
-    enemies: [{ kind: 'scree', count: 4 }, { kind: 'groaners', count: 2 }, { kind: 'sinkers', count: 2 }],
+    enemies: [{ kind: 'scree', count: 4 }, { kind: 'groaners', count: 2 }, { kind: 'sinkers', count: 1 }],
     wardHp: 580,
     maxRounds: 30,
     levelLine: 15,
@@ -587,14 +587,14 @@ export const FLOORS: FloorDef[] = [
     mission: 'survive',
     sentence: 'Hold the vault for eight rounds.',
     roundsTarget: 8,
-    enemies: [{ kind: 'undertow', count: 1 }, { kind: 'groaners', count: 2 }, { kind: 'sinkers', count: 3 }],
+    enemies: [{ kind: 'undertow', count: 1 }, { kind: 'groaners', count: 2 }, { kind: 'sinkers', count: 2 }],
     maxRounds: 30,
     second: {
       mission: 'subjugate',
       sentence: 'Silence the deep note that fills the vault.',
       roundsTarget: null,
-      enemies: [{ kind: 'thrum', count: 1 }, { kind: 'scree', count: 2 }],
-      maxRounds: 13,
+      enemies: [{ kind: 'thrum', count: 1 }, { kind: 'scree', count: 3 }],
+      maxRounds: 19,
     },
     levelLine: 17,
     cleanPay: 15,
