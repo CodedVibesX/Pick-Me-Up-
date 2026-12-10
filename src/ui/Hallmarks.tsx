@@ -6,6 +6,8 @@ import { awake, heldBy, isShown } from '../engine/hallmarks';
 import { TEMPER_STEPS } from '../engine/tempering';
 import { OPENS } from '../engine/opens';
 import type { GameState, HeroState } from '../engine/types';
+import { SIGN_PICTURE } from './content';
+import { ThingPicture } from './parts';
 import type { HeroPressSlot, HeroSlot, ReportWords, ResultSlot } from './slots';
 import './css/hallmarks.css';
 
@@ -60,7 +62,10 @@ export function HallmarkPanel({ game, hero, dispatch }: HeroPressSlot) {
   const more = hero.named && hero.star < TOP_STAR;
   return (
     <section class="hallmarks">
-      <h3>{HALLMARK_WORDS.title}</h3>
+      <h3 class="hallmarks-head">
+        <ThingPicture id={SIGN_PICTURE.hallmark} size={28} />
+        {HALLMARK_WORDS.title}
+      </h3>
       {slots.length > 0 ? (
         <ul class="hallmark-slots">
           {slots.map((s, i) => (
@@ -130,6 +135,7 @@ export function OfferChoice({ hero, dispatch }: HeroPressSlot) {
       <div class="hallmark-choices">
         {choices.map((d) => (
           <div key={d.id} class="hallmark-choice">
+            <ThingPicture id={SIGN_PICTURE.hallmark} size={40} />
             <strong>{d.name}</strong>
             <p class="muted">{d.what}</p>
             <button aria-label={HALLMARK_WORDS.pickLabel(d.name)} onClick={() => dispatch({ type: 'pickHallmark', id: hero.id, hallmark: d.id })}>

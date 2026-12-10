@@ -57,3 +57,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* The hallmark sign beside the heading, and on each card of the choice of two. */
+.hallmarks-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

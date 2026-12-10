@@ -16,6 +16,7 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
   - Skills go to rank 10 and also grow by use. The five skills of the 12 that were only words now act in the fight.
   - The training ground has six levels. The measurers' hall makes catalysts. The recovery house mends a hurt hero. The second ring adds 12 beds.
 - Once floor 6 is cleared, a hero who starts a climb with mood under 40 strikes a tenth softer and does not join a Focus order. The log says so.
+- The things of growth have pictures, drawn by Grok from the builder's words: the three stones, the catalyst, the 14 gifts, three small signs and four rooms. Every floor of the tower has a backdrop of its own.
 - The tower has 20 floors in five chapters. Each chapter opens gently and ends on its hardest floor. Floors 10, 15 and 20 are boss floors in two stages. Some floors carry a rule that the card hides until someone comes home: dark, steep, flooded or narrow.
 - The log warns one round before anything heavy. Before a keeper's blow and between the two stages of a boss floor the climb waits for an order, also with Auto on. A Focus order on the keeper breaks its blow.
 - The gate lists the next floor and every cleared floor. A cleared floor can be climbed again: it pays no Grit, and teaches only heroes who are still at or under that floor's level line.
@@ -39,6 +40,8 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 
 ## Waiting on the owner
 
+- Pick a new island map. Grok drew four tries, and they were sent in chat: the island seen closer, two new square maps and a new wide one. About 2 minutes.
+- Say which of the new pictures to draw again, if any. About 5 minutes.
 - About 10 minutes of play with the new parts: a stone run, a gift, a promotion. The game in the browser now holds them, and an old save opens them at once if floor 5 is cleared.
 - A yes or a change for the growth choices in the decision log: 19 rows of 2026-12-09. The largest: a promotion adds 1 to each number, no seventh step is built, the card after a promotion says nothing of what was seen, and a hero holds one more hallmark for each promotion. About 15 minutes.
 - The first floors are a little softer since the five written skills act: a first hero is lost on floors 1 to 3 in about 27 of 100 careful games, where it was about 30. Keep, or have them tuned back. About 2 minutes.
@@ -102,6 +105,7 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 
 ## Done
 
+- 2026-12-10: Pictures for the things of growth, and a backdrop for every floor. 2,059 tests.
 - 2026-12-09: Hero growth. Promotion to six stars, the stone run, skills to rank 10, hallmarks, the Guild Store, requests, Low Mood in the fight and buildings. 2,036 tests.
 - 2026-12-09: Three, four and five stars only, and a floor system up to floor 20. 1,326 tests.
 - 2026-12-09: Three games side by side, with backups as a file or as text. 1,075 tests.

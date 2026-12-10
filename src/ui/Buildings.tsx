@@ -20,7 +20,7 @@ import { BASE_RANK_CAP, rankCap, rankCapHeld, trainingLevel } from '../engine/pr
 import { castById } from '../data/cast';
 import type { GameState, HeroState } from '../engine/types';
 import type { Place } from './content';
-import { Panel } from './parts';
+import { Panel, RoomBanner } from './parts';
 import type { HeroPressSlot, PlaceViewSlot, PressSlot, ReportWords } from './slots';
 import './css/buildings.css';
 
@@ -258,12 +258,16 @@ function ShutHall(props: PlaceViewSlot) {
   );
 }
 
+/** The room picture of each building, drawn at the top of its screen. */
+export const ROOM_PICTURE: Record<string, string> = { magic: 'measurers-hall', recovery: 'recovery-house', scaffold: 'second-ring' };
+
 /** The screen of one building on the island. Before it opens, it says what its sign has always said. */
 export function BuildingView(props: PlaceViewSlot) {
   const { place } = props;
   const open = placeOpen(props.game, place);
   return (
     <Panel title={place.label} onBack={props.onBack}>
+      {ROOM_PICTURE[place.id] && <RoomBanner id={ROOM_PICTURE[place.id]} />}
       {!open && place.id === 'magic' && <ShutHall {...props} />}
       {!open && place.id !== 'magic' && <p class="system">{place.note ?? 'Locked.'}</p>}
       {open && place.id === 'magic' && <MagicHall {...props} />}

@@ -22,7 +22,10 @@ import { ResultStones } from './StoneRun';
 type Row = 'front' | 'back';
 type Send = (a: Action) => GameState;
 
-const floorArt = (n: number) => backgroundUrl(n >= 5 ? 'floor-5' : 'floor-1');
+/** How many floors have a backdrop of their own. A floor past the last one keeps the last picture. */
+export const FLOOR_PICTURES = 20;
+/** The backdrop of a floor: every floor has its own picture. */
+export const floorArt = (n: number) => backgroundUrl('floor-' + Math.min(Math.max(1, Math.floor(n)), FLOOR_PICTURES));
 
 /** What climbers call the groups on a floor: "6 Drips, the Sounder". */
 function enemyWords(enemies: FloorDef['enemies']): string {

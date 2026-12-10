@@ -4,9 +4,9 @@
 import { useState } from 'preact/hooks';
 import { RUN_FLOOR, RUN_LINES, RUN_STONES, canRun, hurtChance, runChances, runRefusal, secondChance, standingOf, stoneOfDay, type RunRefusal } from '../engine/stoneRun';
 import type { GameState, HeroState, RunState, Stone } from '../engine/types';
-import { nameList } from './content';
+import { STONE_PICTURE, nameList } from './content';
 import { Stars } from './Hall';
-import { Panel } from './parts';
+import { Panel, ThingPicture } from './parts';
 import type { DoorSlot, GameSlot, ReportWords, ResultSlot, ViewSlot } from './slots';
 import './css/stoneRun.css';
 
@@ -108,7 +108,10 @@ function Choose(props: ViewSlot) {
           <p class="system">{blocked === 'busy' && cardHero ? RUN_WORDS.cardOpen(cardHero) : RUN_WORDS.refused[blocked]}</p>
         ) : (
           <>
-            <p class="system">{RUN_WORDS.todayStone(stone)}</p>
+            <p class="system run-today">
+              <ThingPicture id={STONE_PICTURE[stoneOfDay(game.day)]} size={40} />
+              {RUN_WORDS.todayStone(stone)}
+            </p>
             <p class="system">{RUN_WORDS.pitch}</p>
             {fit.length === 0 ? (
               <p class="muted">{RUN_WORDS.nobodyFit}</p>
@@ -206,7 +209,10 @@ function Card(props: ViewSlot & { run: RunState }) {
     <Panel title={RUN_WORDS.cardTitle}>
       <div class="stone-run">
         <Log run={run} />
-        <p class="system run-brought">{RUN_WORDS.brought(run.stones, stone)}</p>
+        <p class="system run-brought">
+          {run.stones > 0 && <ThingPicture id={STONE_PICTURE[run.stone]} size={48} />}
+          {RUN_WORDS.brought(run.stones, stone)}
+        </p>
         {grew.length > 0 && <p class="system">{RUN_WORDS.learned(nameList(grew))}</p>}
         {hurt.length > 0 && <p class="system run-hurt">{RUN_WORDS.hurtOut(nameList(hurt))}</p>}
         <button
@@ -239,6 +245,7 @@ export function StonePurse(props: GameSlot) {
     <span class="purse stone-purse" title={RUN_WORDS.purseTitle}>
       {RUN_STONES.map((s) => (
         <span key={s} class={'stone-count ' + s}>
+          <ThingPicture id={STONE_PICTURE[s]} size={20} />
           {STONE_NAME[s]} {game.stones[s]}
         </span>
       ))}

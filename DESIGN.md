@@ -70,6 +70,7 @@ These eight come from the owner's brief and outrank everything else.
 - Buildings. The training ground has six levels. From floor 5 the measurers' hall makes a catalyst for Grit with the odds shown first, and the Guild sells a sure one for Keystones. The recovery house mends one hurt hero a day. The second ring is bought once and adds 12 beds.
 - Before floor 6 is cleared, no hallmark, no Low Mood, no growth by use and no rank above 5 acts in a fight. Four things are not held back: the five written skills act from floor 1, a hero who is promoted early keeps the numbers, a hero grows in their own way from level 6, and a training ground level gives its extra place at once. With the five skills in the fight the first floors are a little softer: a careful player loses a first hero on floors 1 to 3 in about 27 of 100 games, where it was about 30.
 - The new systems draw lots from a number kept in the save and never from the game's dice. The same save always gives the same lot.
+- Pictures for the things of growth: the three stones, the catalyst, the things in the Guild Store, three small signs and four rooms. Every floor of the tower has a backdrop of its own.
 - Refusals: a hero in grief or in low mood will not go up, and the party screen says who and why.
 - The Binding House, with real numbers before the choice and plain words after it.
 - Skills: 23 of the cast's skills work in the fight. A three star's skill that has a first use line stays hidden until it is used.

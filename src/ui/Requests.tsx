@@ -7,6 +7,8 @@ import { GIFT_MOOD, cheapestOf, priceOf } from '../engine/gifts';
 import { REQUEST_NUMBERS as N, answerRefusal, askLine, nameOf } from '../engine/requests';
 import type { GameState, PromiseOutcome, RequestState } from '../engine/types';
 import { canGainBond, canPractise } from './Gifts';
+import { SIGN_PICTURE } from './content';
+import { ThingPicture } from './parts';
 import type { GameSlot, HallSlot, HeroPressSlot, ReportWords, ResultSlot, Send } from './slots';
 import './css/requests.css';
 
@@ -179,6 +181,7 @@ export function HallNotes(props: HallSlot) {
   if (!r) return said ? <p class="request-card request-said system">{said}</p> : null;
   const head = (word: string) => (
     <p class="request-head">
+      <ThingPicture id={SIGN_PICTURE.request} size={28} />
       <strong class="system">{word}</strong>{' '}
       <button class="small quiet request-who" onClick={() => onHero(r.id)}>
         {nameOf(game, r.id)}

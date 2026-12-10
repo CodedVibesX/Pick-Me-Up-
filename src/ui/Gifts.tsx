@@ -8,6 +8,8 @@ import { MEAL_MOOD } from '../engine/island';
 import { lowInFight } from '../engine/mood';
 import { rankCap, trainingTarget } from '../engine/progress';
 import type { GameState, HeroState } from '../engine/types';
+import { SIGN_PICTURE } from './content';
+import { ThingPicture } from './parts';
 import type { HeroPressSlot, HeroSlot, ReportWords } from './slots';
 import './css/gifts.css';
 
@@ -112,6 +114,7 @@ export function GiftPanel(props: HeroPressSlot) {
     const why = giftRefusal(game, hero.id, thing.id);
     return (
       <li key={thing.id} class="gift-row">
+        <ThingPicture id={thing.picture} size={32} />
         <span class="gift-name">{thing.name}</span>
         {marked && <Mark hero={hero} kind={thing.kind} />}
         <button class="small" disabled={!!why} title={why === 'price' ? GIFT_WORDS.short : undefined} onClick={() => give(thing)}>
@@ -171,6 +174,7 @@ export function MoodTag(props: HeroSlot) {
   if (!lowInFight(game, going)) return null;
   return (
     <span class="mood-tag">
+      <ThingPicture id={SIGN_PICTURE.lowMood} size={20} />
       <strong>{GIFT_WORDS.lowMood}</strong>: {GIFT_WORDS.lowMoodMeans}
     </span>
   );
@@ -199,6 +203,7 @@ export function QuickGift(props: HeroPressSlot) {
   return (
     <div class="quick-gift">
       <button class="small" disabled={!!why} onClick={() => dispatch({ type: 'giveGift', id: hero.id, thing: thing.id })}>
+        <ThingPicture id={thing.picture} size={28} />
         {GIFT_WORDS.quick(name, priceText(thing))}
       </button>
       {why === 'today' && <span class="muted">{GIFT_WORDS.quickToday}</span>}

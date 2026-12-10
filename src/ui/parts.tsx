@@ -1,7 +1,8 @@
 // Small pieces that several screens share.
 
 import type { ComponentChildren } from 'preact';
-import { backgroundUrl, cardUrl } from './content';
+import { ROOM_SIZE, backgroundUrl, cardUrl, thingUrl } from './content';
+import './css/pictures.css';
 
 export function Panel(props: { title: string; onBack?: () => void; children: ComponentChildren; backdrop?: string; wide?: boolean }) {
   return (
@@ -42,5 +43,43 @@ export function Meter({ label, value, max, tone, fill }: { label: string; value:
         {value} of {max}
       </span>
     </div>
+  );
+}
+
+/**
+ * A thing's small picture, drawn at this size. With no name it stands beside the thing's name in words, so screen
+ * readers skip it. With a name it stands alone, and the name is what a screen reader says.
+ */
+export function ThingPicture(props: { id: string; size: number; name?: string; class?: string }) {
+  const alone = !!props.name;
+  return (
+    <img
+      class={'thing-picture' + (props.class ? ' ' + props.class : '')}
+      src={thingUrl(props.id)}
+      width={props.size}
+      height={props.size}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      alt={alone ? props.name : ''}
+      aria-hidden={alone ? undefined : 'true'}
+    />
+  );
+}
+
+/** A room's picture as a wide banner at the top of its screen. The screen's title names the room, so readers skip it. */
+export function RoomBanner(props: { id: string; class?: string }) {
+  return (
+    <img
+      class={'room-banner' + (props.class ? ' ' + props.class : '')}
+      src={backgroundUrl(props.id)}
+      width={ROOM_SIZE.width}
+      height={ROOM_SIZE.height}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      alt=""
+      aria-hidden="true"
+    />
   );
 }

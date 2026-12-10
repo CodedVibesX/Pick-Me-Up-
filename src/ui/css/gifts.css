@@ -75,3 +75,14 @@
   gap: 2px;
   font-size: 0.85em;
 }
+
+/* The picture of a thing before its name, in the store and on the one press gift, and the sign in the Low Mood tag. */
+.quick-gift button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mood-tag .thing-picture {
+  margin-right: 4px;
+}

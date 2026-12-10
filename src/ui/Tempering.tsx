@@ -7,11 +7,11 @@ import { HALLMARKS } from '../data/hallmarks';
 import { BUILDING_RULES } from '../engine/buildings';
 import { canTemper, isLit, PRIDE_COST, prideTargets, temperNeeds, type Blocker, type Need, type NeedKind } from '../engine/tempering';
 import type { GameState, HeroState } from '../engine/types';
-import { PLACES, starWords } from './content';
+import { PLACES, SIGN_PICTURE, STONE_PICTURE, starWords } from './content';
 import { SureCatalystBuy, sureOnSale } from './Buildings';
 import { Stars } from './Hall';
 import { OfferChoice } from './Hallmarks';
-import { Panel, WardenSays } from './parts';
+import { Panel, RoomBanner, ThingPicture, WardenSays } from './parts';
 import type { DoorSlot, HeroPressSlot, HeroSlot, ReportWords, ViewSlot, WallSlot } from './slots';
 import './css/tempering.css';
 
@@ -136,6 +136,39 @@ export function whereFrom(needs: Need[]): string {
   return parts.join(' ');
 }
 
+/** The door of the house as a room picture: dark until a hero qualifies and while a Promotion is under way, lit after. */
+export const DOOR_PICTURE = { dark: 'tempering-door-dark', lit: 'tempering-door' };
+
+/** The picture of each need that is a thing. Level and skill rank have none. */
+const NEED_PICTURE: Partial<Record<NeedKind, string>> = { ...STONE_PICTURE, catalyst: SIGN_PICTURE.catalyst };
+
+/** The picture of a name in the line of what is in hand, or undefined for any other words. */
+function handPicture(word: string): string | undefined {
+  if (word === 'Catalyst' || word === 'Catalysts') return SIGN_PICTURE.catalyst;
+  const stones: Record<string, string> = { Ember: STONE_PICTURE.ember, Tide: STONE_PICTURE.tide, Gale: STONE_PICTURE.gale };
+  return stones[word];
+}
+
+/** The line of what is in hand, with each thing's picture before its name. The words stay exactly as they are. */
+function HandLine({ text }: { text: string }) {
+  const parts = text.split(/(Ember|Tide|Gale|Catalysts?)/);
+  return (
+    <p class="system temper-hand">
+      {parts.map((part, i) => {
+        const picture = handPicture(part);
+        return picture ? (
+          <span key={i} class="hand-thing">
+            <ThingPicture id={picture} size={20} />
+            {part}
+          </span>
+        ) : (
+          part
+        );
+      })}
+    </p>
+  );
+}
+
 /** Each need of a step, with what is there and what is missing, and where the missing things come from. */
 function NeedList({ needs }: { needs: Need[] }) {
   const from = whereFrom(needs);
@@ -145,6 +178,7 @@ function NeedList({ needs }: { needs: Need[] }) {
       <ul class="temper-needs">
         {needs.map((n) => (
           <li key={n.kind} class={n.have >= n.need ? 'met' : 'short'}>
+            {NEED_PICTURE[n.kind] && <ThingPicture id={NEED_PICTURE[n.kind]!} size={28} />}
             {TEMPER_WORDS.needLine(TEMPER_WORDS.need[n.kind], n.have, n.need)} <span class="muted">{n.have >= n.need ? TEMPER_WORDS.needDone : TEMPER_WORDS.needShort(n.need - n.have)}</span>
           </li>
         ))}
@@ -170,6 +204,7 @@ function DoorBeat({ onDone }: { onDone: () => void }) {
     <div class="temper-door" role="status" onAnimationEnd={(e) => e.target === e.currentTarget && onDone()}>
       <span class="leaf left" aria-hidden="true" />
       <span class="leaf right" aria-hidden="true" />
+      <RoomBanner id={DOOR_PICTURE.dark} class="temper-door-art" />
       <p class="system">{TEMPER_WORDS.beat}</p>
       <button class="quiet" onClick={onDone}>
         {TEMPER_WORDS.skip}
@@ -188,6 +223,7 @@ function TemperCardView(props: ViewSlot) {
   const picked = pickedId ? HALLMARKS.find((d) => d.id === pickedId) : undefined;
   return (
     <Panel title={TEMPER_WORDS.heading} onBack={props.onBack}>
+      <RoomBanner id={DOOR_PICTURE.lit} />
       <div class="temper-card">
         <p class="system">{TEMPER_WORDS.cardLine}</p>
         <p class="temper-stars">
@@ -284,7 +320,7 @@ export function TemperingView(props: ViewSlot) {
   if (game.temperCard) return <TemperCardView {...props} />;
 
   // The Guild's sure catalyst, sold here dark or lit, so a game with no measurer can still promote someone.
-  const inHand = <p class="system">{TEMPER_WORDS.inHand(game.stones.ember, game.stones.tide, game.stones.gale, game.catalysts)}</p>;
+  const inHand = <HandLine text={TEMPER_WORDS.inHand(game.stones.ember, game.stones.tide, game.stones.gale, game.catalysts)} />;
   const sale = sureOnSale(game) && (
     <>
       <div class="temper-buy">
@@ -296,6 +332,7 @@ export function TemperingView(props: ViewSlot) {
   if (!isLit(game)) {
     return (
       <Panel title={label} onBack={props.onBack}>
+        <RoomBanner id={DOOR_PICTURE.dark} />
         <p class="system">{TEMPER_WORDS.shut}</p>
         {sureOnSale(game) && inHand}
         {sale}
@@ -315,6 +352,7 @@ export function TemperingView(props: ViewSlot) {
   const sorted = [...named].sort((a, b) => order(a) - order(b));
   return (
     <Panel title={label} onBack={props.onBack} wide>
+      <RoomBanner id={DOOR_PICTURE.lit} />
       <p class="system">{TEMPER_WORDS.litIntro}</p>
       {inHand}
       {sale}

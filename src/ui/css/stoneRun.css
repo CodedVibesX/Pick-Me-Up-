@@ -52,3 +52,21 @@ ul.run-chances {
 .stone-count {
   white-space: nowrap;
 }
+
+/* A stone's picture before its name: in the purse, on the door screen and on the card. */
+.stone-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.run-today,
+.run-brought {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stone-purse {
+  flex-wrap: wrap;
+}

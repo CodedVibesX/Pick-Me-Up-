@@ -24,7 +24,7 @@ The test runner is Vitest. Tests live in `tests/`.
 - `src/ui`: the screens. Each part of growth has its own screen file, and its own style file under `src/ui/css`.
 - `heroes`: one voice file for each hero who has a voice. A voice call sees only that hero's file. A hero with no file has no Talk button.
 - `docs`: the story bible with its decision log, the cast sheet and the art prompts.
-- `public/art`: portraits, pixel figures and backgrounds.
+- `public/art`: portraits, pixel figures, backgrounds, and small pictures of things.
 - `tests`: tests for the engine, the screens, the voice rules, the importer and the guard.
 - `scripts/guard.mjs`: the publish guard.
 - `scripts/import-cast.mjs`: the cast importer. Its rules are in `scripts/import-cast/`.

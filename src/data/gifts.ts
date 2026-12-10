@@ -17,6 +17,8 @@ export interface GiftDef {
   tier: GiftTier;
   /** True for the things the app pushes: listed first, with a bright line. */
   pushed?: boolean;
+  /** The file name of its picture under art/things, without the ending. */
+  picture: string;
 }
 
 /** What each tier costs, and the favour a liked thing of that tier brings. */
@@ -45,20 +47,20 @@ export const GIFT_KINDS: { id: GiftKind; name: string }[] = [
 
 /** The 14 things for sale. The two the app pushes come first. */
 export const GIFTS: GiftDef[] = [
-  { id: 'grit_purse', kind: 'coin', name: 'A purse of Grit', tier: 'low', pushed: true },
-  { id: 'commendation', kind: 'honours', name: 'A guild commendation', tier: 'keys', pushed: true },
-  { id: 'coarse_salt', kind: 'salt_tea', name: 'Coarse salt', tier: 'low' },
-  { id: 'black_tea', kind: 'salt_tea', name: 'Strong black tea', tier: 'low' },
-  { id: 'sweet_bun', kind: 'sweets', name: 'A sweet bun', tier: 'low' },
-  { id: 'wool_socks', kind: 'cloth', name: 'Thick wool socks', tier: 'high' },
-  { id: 'boiled_linen', kind: 'cloth', name: 'Clean boiled linen', tier: 'low' },
-  { id: 'whetstone', kind: 'iron', name: 'A good whetstone', tier: 'high' },
-  { id: 'paper_ink', kind: 'paper', name: 'Paper and a bottle of ink', tier: 'high' },
-  { id: 'white_chalk', kind: 'paper', name: 'A box of white chalk', tier: 'low' },
-  { id: 'fresh_herbs', kind: 'herbs', name: 'Fresh herbs', tier: 'low' },
-  { id: 'tonic', kind: 'herbs', name: 'A tonic', tier: 'keys' },
-  { id: 'hemp_rope', kind: 'rope', name: 'A hank of hemp rope', tier: 'low' },
-  { id: 'pine_tar', kind: 'oil', name: 'A pot of pine tar', tier: 'low' },
+  { id: 'grit_purse', kind: 'coin', name: 'A purse of Grit', tier: 'low', pushed: true, picture: 'gift-purse' },
+  { id: 'commendation', kind: 'honours', name: 'A guild commendation', tier: 'keys', pushed: true, picture: 'gift-commendation' },
+  { id: 'coarse_salt', kind: 'salt_tea', name: 'Coarse salt', tier: 'low', picture: 'gift-salt' },
+  { id: 'black_tea', kind: 'salt_tea', name: 'Strong black tea', tier: 'low', picture: 'gift-tea' },
+  { id: 'sweet_bun', kind: 'sweets', name: 'A sweet bun', tier: 'low', picture: 'gift-bun' },
+  { id: 'wool_socks', kind: 'cloth', name: 'Thick wool socks', tier: 'high', picture: 'gift-socks' },
+  { id: 'boiled_linen', kind: 'cloth', name: 'Clean boiled linen', tier: 'low', picture: 'gift-linen' },
+  { id: 'whetstone', kind: 'iron', name: 'A good whetstone', tier: 'high', picture: 'gift-whetstone' },
+  { id: 'paper_ink', kind: 'paper', name: 'Paper and a bottle of ink', tier: 'high', picture: 'gift-ink' },
+  { id: 'white_chalk', kind: 'paper', name: 'A box of white chalk', tier: 'low', picture: 'gift-chalk' },
+  { id: 'fresh_herbs', kind: 'herbs', name: 'Fresh herbs', tier: 'low', picture: 'gift-herbs' },
+  { id: 'tonic', kind: 'herbs', name: 'A tonic', tier: 'keys', picture: 'gift-tonic' },
+  { id: 'hemp_rope', kind: 'rope', name: 'A hank of hemp rope', tier: 'low', picture: 'gift-rope' },
+  { id: 'pine_tar', kind: 'oil', name: 'A pot of pine tar', tier: 'low', picture: 'gift-tar' },
 ];
 
 /** Who likes what among the written heroes: two kinds they like, and one they mind. Fergus likes only one. */

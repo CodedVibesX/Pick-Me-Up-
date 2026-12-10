@@ -158,3 +158,23 @@
 .temper-from {
   margin: 2px 0 6px;
 }
+
+/* The pictures of stones and catalysts: in the line of what is in hand, and before each need that is a thing. */
+.hand-thing {
+  white-space: nowrap;
+}
+
+.hand-thing .thing-picture {
+  margin-right: 3px;
+}
+
+.temper-needs .thing-picture {
+  margin-right: 6px;
+}
+
+/* The dark door during the beat: a framed picture above the leaves, beside the words. */
+.temper-door .temper-door-art {
+  position: relative;
+  z-index: 1;
+  width: min(320px, 80vw);
+}

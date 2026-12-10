@@ -2,7 +2,7 @@
 
 import { CLASS_WORDS, RACE_WORDS, tagsOf } from '../data/roster';
 import { OPENS } from '../engine/opens';
-import type { HeroDef } from '../engine/types';
+import type { HeroDef, Stone } from '../engine/types';
 
 export const TITLE = 'Everyone Holds';
 
@@ -13,6 +13,16 @@ export const thumbUrl = (id: string) => `${base}art/characters/${id}/thumb.webp`
 export const THUMB_SIZE = { width: 312, height: 468 };
 export const spriteUrl = (id: string) => `${base}art/characters/${id}/sprite.png`;
 export const backgroundUrl = (id: string) => `${base}art/backgrounds/${id}.webp`;
+/** The small square picture of a thing: a stone, a catalyst, a gift or a sign. */
+export const thingUrl = (id: string) => `${base}art/things/${id}.webp`;
+/** The size of a thing's picture as it was made. A screen draws it smaller. */
+export const THING_SIZE = 192;
+/** The size of a room picture as it was made. */
+export const ROOM_SIZE = { width: 1280, height: 720 };
+/** The picture of each stone. */
+export const STONE_PICTURE: Record<Stone, string> = { ember: 'stone-ember', tide: 'stone-tide', gale: 'stone-gale' };
+/** The pictures of the things that are not stones and not for sale. */
+export const SIGN_PICTURE = { catalyst: 'catalyst', hallmark: 'hallmark', request: 'request', lowMood: 'low-mood' };
 
 /**
  * The pictures to try for one hero, best first. A list asks for the small thumb, then the card.
