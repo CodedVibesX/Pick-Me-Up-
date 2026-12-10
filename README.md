@@ -15,6 +15,12 @@ The title is a working title.
 - Climb 20 floors in five chapters. Some floors have a rule that nobody knows until someone comes home. Boss floors come in two stages, the log warns one round before the worst blows, and the climb waits for your order.
 - Give people jobs: rest, the training track, the kitchen. A day turns when you clear a new floor or come back on a later date, and a hall report says what it did.
 - Watch a three star show a skill nobody knew they had.
+- Send up to three heroes on the Daily Expedition once floor 5 is cleared. They bring home a stone, and then you choose: come home, or keep going for a second one and risk someone coming back hurt.
+- Promote a hero at the Tempering House, one star at a time, up to six. It takes a level, a trained skill, three kinds of stone and a catalyst. You never see inside.
+- Pick one of two hallmarks at each promotion. A hallmark is a rare trait, and each of the 12 has one of their own.
+- Train skills up to rank 10, and watch them grow by use.
+- Give gifts from the Guild Store and find out what each hero likes. Answer a request, and keep the promise.
+- Raise the training ground, make catalysts at the measurers' hall, mend a hurt hero at the recovery house, and buy the second ring.
 - Open the Binding House after floor 3. It shows the real numbers first.
 - Visit the wall where the dead are named.
 - Keep up to three games side by side. Take a backup of a game as a file or as text, and load it back in.
@@ -56,7 +62,7 @@ This runs the type check, the tests and a production build.
 | Folder | What it holds |
 | --- | --- |
 | `src/engine` | The rules: summoning, the roster, climbs, saves. No screen code, and seeded dice that live in the save. |
-| `src/data` | The cast as data: the 12 written heroes, the roster file for every other hero, and the shared skills of each class. |
+| `src/data` | The cast as data: the 12 written heroes, the roster file for every other hero, and the shared skills of each class. Also the tables of growth: hallmarks, gifts and requests. |
 | `src/ports` | Who speaks for a hero, what one voice call may see, and where saves are kept in the browser. |
 | `src/ui` | The screens. |
 | `heroes` | One voice file per named hero. |

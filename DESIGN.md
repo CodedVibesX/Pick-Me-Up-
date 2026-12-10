@@ -29,7 +29,7 @@ These eight come from the owner's brief and outrank everything else.
 - Pretend currency only. The game never takes real money.
 - Death is permanent. Nothing brings a hero back.
 - Each named hero exists once. There are no duplicates.
-- A named hero is three, four or five star. Spare hands are not heroes and show no stars.
+- A named hero is born three, four or five star. Promotion can raise the star, one at a time, up to six. The birth star never changes. Spare hands are not heroes and show no stars.
 - Heroes speak in their own voices, each from their own file. One voice call speaks as one hero and sees only that hero's file.
 - Romance with adult heroes is allowed. Nothing explicit.
 - The base is one island seen from above. The player looks down on it and does not walk it.
@@ -37,7 +37,7 @@ These eight come from the owner's brief and outrank everything else.
 - The story, the names and the cast are original.
 - The cast grows to about 212: the 12 written heroes, and about 200 more that the owner makes with Grok. The 12 stay exactly as written. Every other hero is one row of data: a name, a star, a race and a class.
 - A class gives a hero a fight role and a shared set of skills. Race is a label, and no rule reads it. Only a four or five star can carry a skill of its own.
-- Once a hero is in the game, the name, the star and the class are locked, because a save may already hold that hero. The one exception so far was the owner's own: seven of the 12 were raised to three stars, and every save that held them was raised with them.
+- Once a hero is in the game, the name, the birth star and the class are locked, because a save may already hold that hero. The one exception so far was the owner's own: seven of the 12 were raised to three stars, and every save that held them was raised with them.
 - Three games can be kept side by side, and each one saves itself after every action. Inside the app a game only moves forward: there is no copy of a game to go back to. A backup is the save as text, kept outside the browser.
 - The platform is a web page app built with Vite, TypeScript and Preact. The rules live apart from the screens, and the dice state is stored inside the save.
 - A local version comes first, with a stand in voice read from the hero files and saves in the browser.
@@ -59,9 +59,20 @@ These eight come from the owner's brief and outrank everything else.
 - The dormitory can be upgraded for more beds.
 - Days on the island. A day turns on a first clear, or when the player comes back on a later date. A hall report says what the day did.
 - Jobs: rest, the training track and the cook. Mood moves with them.
+- Promotion, which the people call tempering. A named hero with a set level, one trained skill, three kinds of stone and a catalyst goes into the Tempering House and comes out one star higher, up to six. Each of the four numbers rises by 1, and by 2 at the last step. The player never sees inside, and the card after it says nothing of what was seen. The house is dark until someone first qualifies.
+- The Daily Expedition, which the people call the stone run. Once floor 5 is cleared, one to three named heroes go out once an island day and bring home a stone. It is a short log, not a fight, and nobody dies there. Then one choice with the numbers shown: come home, or keep going for a second stone with a larger chance of coming back hurt for two days.
+- Skills to rank 10. The training ground sets the top rank. A skill with no number to grow gains from rank too. From rank 6 a skill is seasoned and has a second small effect. Once floor 6 is cleared, a skill used on a first clear gains a point.
+- Hallmarks: rare traits. Each of the 12 has one of their own, and six more can be offered to anyone. A hero born at four or five holds their own from the start, and it shows the first time it acts. Each promotion brings a choice of two.
+- From level 6 each hero grows a little in their own way: one number faster, one slower, the same total.
+- Low Mood in the fight. Once floor 6 is cleared, a hero who starts a climb with mood under 40 strikes a tenth softer and does not join a Focus order.
+- The Guild Store, on every hero's page once floor 5 is cleared. Each hero likes two kinds of thing and minds one, and that shows only when it is found out. A liked gift gives a point of skill progress, a little mood and favour that fills the bond with the Master.
+- Requests. One hero at a time may ask for a day off, a thing, or a place beside someone. A kept promise lifts them, and a broken one costs the most.
+- Buildings. The training ground has six levels. The measurers' hall makes a catalyst for Grit with the odds shown first, and the Guild sells a sure one for Keystones. The recovery house mends one hurt hero a day. The second ring is bought once and adds 12 beds.
+- Nothing from growth acts in a fight before floor 6 is cleared, so the first floors stay as deadly as they were tuned.
+- The new systems draw lots from a number kept in the save and never from the game's dice. The same save always gives the same lot.
 - Refusals: a hero in grief or in low mood will not go up, and the party screen says who and why.
 - The Binding House, with real numbers before the choice and plain words after it.
-- Skills: 18 of the cast's skills work in the fight. A three star's skill that has a first use line stays hidden until it is used.
+- Skills: 23 of the cast's skills work in the fight. A three star's skill that has a first use line stays hidden until it is used.
 - A cast that grows without new code. A hero is one row in `src/data/roster.json`. 13 classes each have a shared set of four skills, and there are two shared passives. Every one uses a number the game already had. The roster is empty until the first new characters come in, so today the game plays with the 12.
 - A skill that works once a climb is shared: two heroes who hold the same one get one use between them.
 - The cast importer, `scripts/import-cast.mjs`. It reads a list of new characters and their pictures, checks every row, makes web pictures and a sheet for the owner to approve, and writes nothing into the game until the owner has.
@@ -73,14 +84,14 @@ These eight come from the owner's brief and outrank everything else.
 
 ## Not built yet
 
-- Floors past 20. The Daily Expedition and the Exploration door.
+- Floors past 20. The Exploration door.
 - Screens for a big cast: counts in place of the full pool list, filters on the roster, and island markers for people with no pixel figure.
 - Star frames and a bigger reveal. Voices for the new heroes.
 - The chapter beats as scenes, and overheard talk between heroes.
-- Upgrades for every building except the dormitory.
-- Tempering and the stone run.
-- Requests and gifts. An order refused at 3 Stress. The scout rule beyond a first draft.
-- A salve for the Item order. Five skills that are written and not yet in the fight. A use for rank in the skills that have no number to grow.
+- The forge, the armory and the warehouse, with gear, crafting and staff.
+- A seventh star. Joining two skills into one turn. Passing a hallmark in a binding.
+- An order refused at 3 Stress. The scout rule beyond a first draft.
+- A salve for the Item order.
 - Live voices. The hosted page.
 
 ## Not decided yet
@@ -89,6 +100,8 @@ These eight come from the owner's brief and outrank everything else.
 - The cast. The 12 are written and wait for the owner's sign off. Their race and class are drafts.
 - The words on screen for the 13 classes and 11 races, and the names and lines of the shared skills. The builder wrote them plainly, and they are the owner's to change.
 - The skills of their own for the four and five stars. The owner writes them with Grok.
+- What a seventh notch is, and the people's word for a hallmark.
+- The words of growth: the hallmark names and lines, the things in the Guild Store, the lines of a request and of the stone run, and what each hero says after a promotion. The builder wrote them plainly, and they are the owner's to change.
 - The beats for chapter 2.
 - Several rule gaps, listed as provisional in the decision log of the story bible.
 
