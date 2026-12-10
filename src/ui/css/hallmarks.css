@@ -1,0 +1,59 @@
+/* Hallmarks: the slots on the hero page, the choice of two, and the tags on the party picker. */
+
+.hallmark-slots {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+
+.hallmark-slot {
+  padding: 0.4rem 0.6rem;
+  margin-bottom: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+}
+
+.hallmark-slot.empty,
+.hallmark-slot.unseen {
+  border-style: dashed;
+}
+
+.hallmark-offer h4 {
+  margin: 0.6rem 0 0.2rem;
+}
+
+.hallmark-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.hallmark-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+}
+
+.hallmark-choice p {
+  margin: 0;
+  flex: 1;
+}
+
+.hallmark-choice button {
+  min-height: 44px;
+}
+
+.picker-marks {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+@media (max-width: 480px) {
+  .hallmark-choices {
+    grid-template-columns: 1fr;
+  }
+}
