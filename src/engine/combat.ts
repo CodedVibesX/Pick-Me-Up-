@@ -109,14 +109,27 @@ export function canPause(floor: FloorDef): boolean {
 /** A round limit under this many rounds is told in the log, so no climb ends on a count nobody heard. */
 export const TOLD_LIMIT = 20;
 
+/** Every floor fell back after this many rounds before floors had limits of their own. */
+export const OLD_ROUND_LIMIT = 30;
+
+/**
+ * The round limit of the stage being played, as it stood when that stage began. It is kept in the climb, so the
+ * count the log told the party stays true whatever a later build does to the floor. A climb saved by a build from
+ * before floors had limits of their own never heard a count, and keeps the old limit.
+ */
+export function roundLimit(c: ClimbState): number {
+  const kept = c.scratch.limit;
+  return typeof kept === 'number' && kept > 0 ? kept : OLD_ROUND_LIMIT;
+}
+
 /**
  * The count of stage rounds after which this stage ends by itself, when the party should hear it: the way out of
  * an escape, or a round limit under TOLD_LIMIT. Null when neither applies. An escape that closes first wins.
  */
-export function stageLimit(stage: StageDef): { rounds: number; escape: boolean } | null {
+export function stageLimit(stage: StageDef, maxRounds: number = stage.maxRounds): { rounds: number; escape: boolean } | null {
   const way = stage.mission === 'escape' && (stage.roundsTarget ?? 0) > 0 ? stage.roundsTarget! : 0;
-  if (way > 0 && way <= stage.maxRounds) return { rounds: way, escape: true };
-  if (stage.maxRounds < TOLD_LIMIT) return { rounds: stage.maxRounds, escape: false };
+  if (way > 0 && way <= maxRounds) return { rounds: way, escape: true };
+  if (maxRounds < TOLD_LIMIT) return { rounds: maxRounds, escape: false };
   return null;
 }
 
@@ -303,6 +316,7 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
     focusEnemy: -1, focusLeft: 0, coverHero: -1, coverLeft: 0, heldHero: -1, heldLeft: 0,
     ward: floor.wardHp ?? 0, wardMax: floor.wardHp ?? 0,
     points: 0, hold: 0, landing: 0, coverUsed: 0, anyDowned: 0, hiddenMet: 0, timedOut: 0,
+    limit: floor.maxRounds,
     guardLeft: 0, guardCut: 0, watchBy: -1, watchFor: -1, watchLeft: 0, braceLeft: 0,
   };
 
@@ -901,6 +915,7 @@ function nextStage(c: ClimbState, floor: FloorDef, text: string): void {
     points: 0, hold: 0, landing: 0,
     ward: second.wardHp ?? 0, wardMax: second.wardHp ?? 0,
     focusEnemy: -1, focusLeft: 0,
+    limit: second.maxRounds,
   });
   c.enemies.forEach((_, e) => {
     if (num(c, `e${e}_mark`) > 0) c.scratch[`e${e}_mark`] = 0;
@@ -993,7 +1008,7 @@ function endOfRound(c: ClimbState, floor: FloorDef): void {
     default:
       break;
   }
-  if (sr >= stage.maxRounds) {
+  if (sr >= roundLimit(c)) {
     c.scratch.timedOut = 1;
     fail(c, 'The Press does not tire. The party has to fall back.');
   }
@@ -1021,7 +1036,7 @@ function announce(c: ClimbState): void {
     c.pause = 'charge';
   });
   // A stage that ends by itself after a count of rounds says so once more, when two rounds are left. It never pauses.
-  const limit = stageLimit(stageOf(c));
+  const limit = stageLimit(stageOf(c), roundLimit(c));
   if (limit && limit.rounds - stageRound(c) === 2) log(c, { kind: 'warn', text: limitWarn(limit) });
 }
 
@@ -1240,7 +1255,8 @@ export function concludeClimb(state: GameState, climb: ClimbState): ClimbOutcome
     hiddenFlag: cleared && climb.scratch.hiddenMet === 1 ? floor.hidden.flag : null,
     firstClear,
     bonus,
-    revealsSecond: homeAlive && climb.stage === 2,
+    // As with a floor: whoever turned back before a single round of the second stage has seen nothing of it.
+    revealsSecond: homeAlive && climb.stage === 2 && stageRound(climb) >= 1,
     reachedSecond: climb.stage === 2,
     showsFloor: cleared && homeAlive && floor.shows !== undefined ? floor.shows : null,
     repeat,

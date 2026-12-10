@@ -162,7 +162,7 @@ Benedek Sorrel. Tall, grey, patient and cheerful. He stands in the lantern pavil
 **The tip board.** It hangs in the pavilion and always says the same four things:
 
 1. "Enhance your extras for fast growth!"
-2. "Do not get attached to one star heroes."
+2. "Do not get attached to three star heroes."
 3. "Scout with heroes you can spare."
 4. "Spend Keystones for better summons!"
 
@@ -434,7 +434,7 @@ Dated. Newest at the bottom. A later session continues from here and does not re
 | 2026-12-09 | Provisional: some floors carry one rule out of four: dark, steep, flooded and narrow. The floor card hides it until someone comes home. Narrow alone is shown from the start, because the way in can be seen. The climbers name the rule in the log in the first round of every visit. | Builder, waiting on the owner |
 | 2026-12-09 | Provisional: the log warns one round before anything that does not act every round, and before a keeper's heavy blow. A warning never lies, and no heavy blow of a keeper lands without one. | Builder, waiting on the owner |
 | 2026-12-09 | Provisional: at a keeper's warning and between the two stages the climb waits for the Master, also when Auto is on. A Focus order on the keeper breaks its blow. Falling back between the stages costs no order, and one order is given back there. | Builder, waiting on the owner |
-| 2026-12-09 | Provisional: whoever clears a landing and comes home has seen the first stage of the boss floor above it. This bends the rule that facts come home only from the floor itself. The second stage is known only once someone who reached it came home. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: whoever clears a landing and comes home has seen the first stage of the boss floor above it. This bends the rule that facts come home only from the floor itself. The second stage is known only once someone who fought a round of it came home. Falling back at the break brings nothing of it home. | Builder, waiting on the owner |
 | 2026-12-09 | Provisional: a floor from 7 up pays 15 Keystones once, on a clear where nobody in the party died. | Builder, waiting on the owner |
 | 2026-12-09 | Provisional: any cleared floor can be climbed again. A second clear pays no Grit and no Keystones, teaches only heroes at or under the floor's level line, grows no bond between heroes and turns no day. The rules used to pay half the Grit, but no screen let a player go back to a floor. | Builder, waiting on the owner |
 | 2026-12-09 | Provisional: the level line of a floor is two levels above what a fresh three star reaches from the first clears below it. | Builder, waiting on the owner |
@@ -445,3 +445,5 @@ Dated. Newest at the bottom. A later session continues from here and does not re
 | 2026-12-09 | Provisional: the floors are tuned for the heroes that exist today, the 12 written ones. A party built from the shared class skills is stronger and finds the same floors easier. So the floors are to be tuned once more when new heroes are in the roster. | Builder, waiting on the owner |
 | 2026-12-09 | Provisional: at a keeper's warning the app shows the orders and does not say which one answers the blow. The climbers' own warning says it, in their words. | Builder, waiting on the owner |
 | 2026-12-09 | Provisional: floor 20 has the working name The Barrel Vault. It was changed once, to keep clear of a name that is in use elsewhere. | Builder, waiting on the owner |
+| 2026-12-09 | The guide's tip said not to get attached to one star heroes. It names three star heroes now, the lowest there are. The owner may want other words. | Builder, waiting on the owner |
+| 2026-12-09 | Provisional: the round limit of a stage is fixed in the climb when the stage begins, so the count the log told stays true. A climb saved by an older build keeps the old limit of 30 rounds. | Builder, waiting on the owner |

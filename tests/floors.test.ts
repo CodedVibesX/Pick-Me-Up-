@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   REPEAT_GRIT_SHARE, REPEAT_GROWS_BONDS, REPEAT_XP_ABOVE_LINE, TOLD_LIMIT, applyClimb, canPause, chargeAnswered, concludeClimb, limitLine, limitWarn, rollDeathCheck, skipClimb,
-  stageLimit, stageRound, startClimb, stepClimb,
+  OLD_ROUND_LIMIT, roundLimit, stageLimit, stageRound, startClimb, stepClimb,
 } from '../src/engine/combat';
 import { CHAPTERS, ENEMIES, FLOORS, MISSION_TYPES, RULE_LINES, floorByNumber, type EnemyDef, type FloorDef } from '../src/engine/floors';
 import { climbRefusal, loadGame, saveGame, step } from '../src/engine/game';
@@ -992,11 +992,19 @@ describe('rule 8: what comes home', () => {
     expect(lost.reachedSecond).toBe(true);
     expect(reached.reachedSecond).toBe(true);
     expect(concludeClimb(s0, finished(s0, 960, wallSlots, { cleared: false })).reachedSecond).toBe(false);
-    // Falling back at the break counts: they saw the second stage arrive.
-    const back = play(step(s0, { type: 'enterClimb', setup: setupOf(960, wallSlots, 'ana') }), [
-      { type: 'climbSkip' }, { type: 'climbRound', order: { type: 'fallBack' } }, { type: 'climbConclude' },
-    ]);
-    expect(back.stagesKnown).toEqual([960]);
+    // Falling back at the break brings nothing of the second stage home: nobody fought a round of it.
+    // Kill line: the stageRound part of revealsSecond in concludeClimb in src/engine/combat.ts.
+    const atBreak = play(step(s0, { type: 'enterClimb', setup: setupOf(960, wallSlots, 'ana') }), [{ type: 'climbSkip' }]);
+    expect(atBreak.climb!.pause).toBe('break');
+    const back = play(atBreak, [{ type: 'climbRound', order: { type: 'fallBack' } }, { type: 'climbConclude' }]);
+    expect(back.lastResult!.outcome.revealsSecond).toBe(false);
+    expect(back.lastResult!.outcome.reachedSecond).toBe(true);
+    expect(back.stagesKnown).toEqual([]);
+    expect(back.floorsKnown).toEqual([960]);
+    // One round into the second stage and then called home: now they have seen it.
+    const fought = play(atBreak, [{ type: 'climbRound' }, { type: 'climbRound', order: { type: 'retreat' } }, { type: 'climbConclude' }]);
+    expect(fought.lastResult!.outcome.retreated).toBe(true);
+    expect(fought.stagesKnown).toEqual([960]);
   });
 
   it('a cleared landing shows the first stage of the floor it shows, and only that', () => {
@@ -1213,7 +1221,9 @@ describe('rule 12: saves', () => {
   });
 
   it('a save made before this build, with a climb under way on floor 5, loads and finishes as it would have', () => {
-    // Kill line: any new roll, or a changed number, on floors 1 to 6 in src/engine/combat.ts.
+    // What this proves: a climb saved on floor 5 by an older build loads, plays on and ends with the same people
+    // home and the same pay. It does not guard the numbers of the floor: the end state holds no health, and the
+    // numbers have moved since the fixture was made. The bands in tests/balance.test.ts guard those.
     const text = readFileSync('tests/fixtures/old-save-floor5.json', 'utf8');
     const read = readSave(text);
     expect(read.ok).toBe(true);
@@ -1297,5 +1307,51 @@ describe('rule 12: saves', () => {
   it('keeps the three rules of a second clear as named constants', () => {
     // Kill line: the three REPEAT constants at the top of src/engine/combat.ts.
     expect([REPEAT_GRIT_SHARE, REPEAT_XP_ABOVE_LINE, REPEAT_GROWS_BONDS]).toEqual([0, 0, false]);
+  });
+});
+
+// ----- the round limit a climb began with -----------------------------------------------
+
+describe('the round limit of a climb is the one it began with', () => {
+  it('keeps the limit in the climb, so a later change to the floor moves no climb under way', () => {
+    // Kill line: roundLimit in endOfRound in src/engine/combat.ts.
+    add(testFloor(970, { maxRounds: 6 }));
+    const c = begin(970);
+    expect(c.scratch.limit).toBe(6);
+    expect(roundLimit(c)).toBe(6);
+    // The floor is changed under the climb. The party was told six rounds, and six it stays.
+    floorByNumber(970)!.maxRounds = 3;
+    const end = steps(c, 6);
+    expect(end.done).toBe(true);
+    expect(end.round).toBe(6);
+    expect(end.scratch.timedOut).toBe(1);
+    expect(texts(end).filter((x) => x === limitWarn({ rounds: 6, escape: false }))).toHaveLength(1);
+    expect(end.log.find((l) => l.text === limitWarn({ rounds: 6, escape: false }))!.round).toBe(4);
+  });
+
+  it('a climb saved before floors had limits of their own keeps the old thirty rounds, and hears no count', () => {
+    // Kill line: OLD_ROUND_LIMIT in roundLimit in src/engine/combat.ts.
+    add(testFloor(971, { maxRounds: 6 }));
+    const old = begin(971);
+    delete old.scratch.limit;
+    expect(roundLimit(old)).toBe(OLD_ROUND_LIMIT);
+    const on = steps(old, 12);
+    expect(on.done).toBe(false);
+    expect(on.round).toBe(12);
+    expect(texts(on).some((x) => x.startsWith('Two rounds are left'))).toBe(false);
+    const end = steps(on, OLD_ROUND_LIMIT - 12);
+    expect(end.done).toBe(true);
+    expect(end.round).toBe(OLD_ROUND_LIMIT);
+    expect(end.scratch.timedOut).toBe(1);
+  });
+
+  it('the second stage brings its own limit', () => {
+    // Kill line: limit in the reset of nextStage in src/engine/combat.ts.
+    add(twoStage(972, { mission: 'subjugate', sentence: 'Clear the rest.', roundsTarget: null, enemies: [{ kind: 'tdummy', count: 1 }], maxRounds: 5 }, { maxRounds: 30 }));
+    let c = begin(972);
+    expect(roundLimit(c)).toBe(30);
+    while (!c.pause && !c.done) c = stepClimb(c);
+    expect(c.pause).toBe('break');
+    expect(roundLimit(c)).toBe(5);
   });
 });

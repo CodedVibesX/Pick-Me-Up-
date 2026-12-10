@@ -103,7 +103,7 @@ export const WARDEN = {
   },
   /** At the top of the Enhancement screen. */
   bindingPitch: 'Efficient growth, Master! One strong hero is worth two weak ones.',
-  tips: ['Enhance your extras for fast growth!', 'Do not get attached to one star heroes.', 'Scout with heroes you can spare.', 'Spend Keystones for better summons!'],
+  tips: ['Enhance your extras for fast growth!', 'Do not get attached to three star heroes.', 'Scout with heroes you can spare.', 'Spend Keystones for better summons!'],
   rumors: [
     'They say the Dripstone crews climbed in threes and never lost a three.',
     'A cook in the old days kept a whole floor standing. Nobody wrote down how.',
