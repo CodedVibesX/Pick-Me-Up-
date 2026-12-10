@@ -13,6 +13,7 @@ import { PLAYING_NAME, SLOT_KEYS, createStore, readSave, slotWriter, type KeySto
 import { hasVoice, speak, type Moment } from '../ports/voice';
 import { Binding } from './Binding';
 import { BuildingView, MendButton } from './Buildings';
+import { outFor } from '../engine/buildings';
 import { Climb } from './Climb';
 import { COMING_SOON, FLOOR_WORDS, PLACES, ROLE_WORD, SAVES, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
 import { GiftPanel, MoodTag, bondFill } from './Gifts';
@@ -742,7 +743,7 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
           {hero.hurt && (
             <p class="plain death-line">
               <span class="system">Needs a rest! </span>
-              {hero.name} is hurt and cannot go up until the next day.
+              {hero.name} is hurt and cannot go up {outFor(props.game, hero) > 1 ? `for ${outFor(props.game, hero)} days` : 'until the next day'}.
             </p>
           )}
           <MendButton game={props.game} hero={hero} dispatch={props.dispatch} />

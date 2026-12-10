@@ -1,10 +1,11 @@
-// The recorded run: 40 careful games from new games, each folded into a short hash of how it ended.
-// The hashes were taken before the growth fields existed and are kept in tests/fixtures/recorded-run.json.
-// The same games played today must end the same, once the fields added for growth are left out by name.
-// So this is the proof that adding those fields changed nothing in how the game plays.
+// The recorded run: 40 careful games from new games, each folded into a short mark of how it ended.
+// The marks are kept in tests/fixtures/recorded-run.json. The same games played today must end the same.
+// It was first taken before growth existed, to prove that the ground laid for growth changed nothing.
+// Now it holds the whole game as it plays, so a change that nobody meant shows up at once.
+// When play changes on purpose, take it again:
+//   WRITE_RECORDED=1 npx vitest run tests/growth-skeleton.test.ts
 
 import { carefulGame } from './campaign';
-import { withoutNewFields } from './growthFields';
 import type { GameState } from '../src/engine/types';
 
 export const RECORD_GAMES = 40;
@@ -22,7 +23,7 @@ function sortedJson(value: unknown): string {
 
 /** A short mark of a game: the length of its text and an FNV 1a hash of it. */
 export function shortHash(state: GameState): string {
-  const text = sortedJson(withoutNewFields(state));
+  const text = sortedJson(state);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

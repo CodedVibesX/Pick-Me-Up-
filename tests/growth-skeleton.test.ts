@@ -1,8 +1,7 @@
-// The shared ground that growth stands on, before any part of growth does anything. Old saves load and get every
-// new field, the salt holds still, the recorded games end as they did before, an open stone run holds the game,
-// and the shared helpers do what they say.
+// The shared ground that growth stands on. Old saves load and get every new field, the salt holds still,
+// the recorded games end as recorded, an open stone run holds the game, and the shared helpers do what they say.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { castById } from '../src/data/cast';
@@ -21,25 +20,7 @@ import { NEW_GAME_FIELDS, NEW_HERO_FIELDS } from './growthFields';
 import { hall, makeHero, setupOf } from './helpers';
 import { RECORD_GAMES, recordRun } from './recorded';
 
-// The recorded run proves the shared ground alone changes nothing. Low Mood in the fight is a rule that changes
-// fights on purpose, so in this file it stays asleep.
-vi.mock('../src/engine/mood', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/engine/mood')>()), lowInFight: () => false }));
-// Requests change mood on purpose too, so in this file nobody asks.
-vi.mock('../src/engine/requests', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/engine/requests')>()), requestsOnDay: (state: GameState) => ({ state, lines: [] }) }));
-
 vi.setConfig({ testTimeout: 120_000 });
-
-// The recorded run was taken before hallmarks acted. While it plays, hallmarks are set aside as the growth fields are.
-const hallmarksAside = vi.hoisted(() => ({ on: false }));
-vi.mock('../src/engine/hallmarks', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../src/engine/hallmarks')>();
-  return {
-    ...real,
-    hallmarksOf: (s: GameState, h: HeroState) => (hallmarksAside.on ? [] : real.hallmarksOf(s, h)),
-    noStrain: (s: GameState, h: HeroState) => (hallmarksAside.on ? false : real.noStrain(s, h)),
-    runEase: (s: GameState, ids: string[]) => (hallmarksAside.on ? 0 : real.runEase(s, ids)),
-  };
-});
 
 const fixtures = readdirSync('tests/fixtures').filter((f) => /^old-save-.*\.json$/.test(f));
 const text = (name: string) => readFileSync(path.join('tests/fixtures', name), 'utf8');
@@ -137,16 +118,15 @@ describe('the salt', () => {
 });
 
 describe('the recorded run', () => {
-  it(`${RECORD_GAMES} careful games end exactly as they did before growth, once its fields are set aside`, () => {
-    // Kill line: any change to how an old action plays, or to how often the game's dice are drawn.
-    const before = JSON.parse(readFileSync('tests/fixtures/recorded-run.json', 'utf8')) as { games: number; marks: string[] };
+  it(`${RECORD_GAMES} careful games end exactly as recorded`, () => {
+    // Kill line: any change to how an action plays, or to how often the game's dice are drawn.
+    // When play changes on purpose, take the run again: WRITE_RECORDED=1 npx vitest run tests/growth-skeleton.test.ts
+    const file = 'tests/fixtures/recorded-run.json';
+    const marks = recordRun();
+    if (process.env.WRITE_RECORDED === '1') writeFileSync(file, JSON.stringify({ games: RECORD_GAMES, marks }, null, 2) + String.fromCharCode(10));
+    const before = JSON.parse(readFileSync(file, 'utf8')) as { games: number; marks: string[] };
     expect(before.games).toBe(RECORD_GAMES);
-    hallmarksAside.on = true;
-    try {
-      expect(recordRun()).toEqual(before.marks);
-    } finally {
-      hallmarksAside.on = false;
-    }
+    expect(marks).toEqual(before.marks);
   });
 });
 

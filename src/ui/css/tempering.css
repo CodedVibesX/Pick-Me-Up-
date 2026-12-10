@@ -1,0 +1,136 @@
+/* Tempering: the house, the needs on the hero page, the closed door beat and the card. */
+
+.temper-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.temper-hero {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+
+.temper-needs {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+}
+
+.temper-needs li {
+  padding: 2px 0;
+}
+
+.temper-needs li.met::before {
+  content: '\2713  ';
+  color: var(--teal);
+}
+
+.temper-needs li.short::before {
+  content: '\25CB  ';
+  color: var(--muted);
+}
+
+.temper-ask {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 10px;
+  margin-top: 6px;
+}
+
+.temper-hero button,
+.temper-ask button {
+  min-height: 44px;
+}
+
+.temper-stars {
+  font-size: 1.3em;
+}
+
+.temper-card .primary {
+  min-height: 44px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.rise-line {
+  margin: 4px 0 8px;
+}
+
+/* The closed door beat: two leaves meet, hold, and the card follows. */
+.temper-door {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--deep);
+  overflow: hidden;
+  animation: temper-hold 2s ease-in-out forwards;
+}
+
+.temper-door .leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--edge);
+}
+
+.temper-door .leaf.left {
+  left: 0;
+  animation: temper-left 0.8s ease-out both;
+}
+
+.temper-door .leaf.right {
+  right: 0;
+  animation: temper-right 0.8s ease-out both;
+}
+
+.temper-door p,
+.temper-door button {
+  position: relative;
+  z-index: 1;
+}
+
+.temper-door button {
+  min-height: 44px;
+  min-width: 120px;
+}
+
+@keyframes temper-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes temper-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes temper-hold {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .temper-door {
+    display: none;
+  }
+}

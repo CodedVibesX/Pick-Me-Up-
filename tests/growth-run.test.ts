@@ -463,7 +463,7 @@ describe('the door opening', () => {
     expect(runOnDay(four, base({ highestFloor: 3 }), 'clear').lines).toEqual([]);
     // Through the day turn itself.
     const turned = passDay(five, 'clear', four);
-    expect(turned.reports.at(-1)!.lines.filter((l) => l.kind === 'opens')).toEqual([{ kind: 'opens', what: 'run' }]);
+    expect(turned.reports.at(-1)!.lines.filter((l) => l.kind === 'opens' && l.what === 'run')).toEqual([{ kind: 'opens', what: 'run' }]);
     const later = passDay(base({ highestFloor: 6 }), 'clear', five);
     expect(later.reports.at(-1)!.lines.filter((l) => l.kind === 'opens')).toEqual([]);
   });

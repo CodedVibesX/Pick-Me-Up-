@@ -39,7 +39,7 @@ export function baseStats(birthStar: number, role: Role): Stats {
 }
 
 /** Per role lean for growth: 1 grows faster, minus 1 slower, 0 even. Each role sums to 0. */
-const GROWTH_LEAN: Record<Role, Stats> = {
+export const GROWTH_LEAN: Record<Role, Stats> = {
   front: { strength: 1, intelligence: -1, stamina: 1, agility: -1 },
   back: { strength: 1, intelligence: -1, stamina: -1, agility: 1 },
   medic: { strength: -1, intelligence: 1, stamina: 1, agility: -1 },
