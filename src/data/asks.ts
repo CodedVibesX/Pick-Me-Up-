@@ -19,19 +19,19 @@ export const NEVER_ASKS: {
 };
 
 /**
- * What the hero says when they ask, in their own plain words. "{name}" is the one who asks, "{thing}" the kind of
- * thing in small letters, "{other}" the one they want beside them.
+ * What the hero says when they ask, in their own plain words. "{name}" is the one who asks, "{thing}" the cheapest
+ * thing of the kind in small letters (such as "a pot of pine tar"), "{other}" the one they want beside them.
  */
 export const ASK_LINES: Record<AskKind, string> = {
   rest: '{name} asks for a day off.',
-  thing: '{name} asks if there is any {thing} to be had.',
+  thing: '{name} asks if {thing} can be had.',
   company: '{name} asks to go up beside {other} next time.',
 };
 
 /** What was asked, as the hero names it in memory. Same slots as the lines above. */
 export const ASK_PHRASES: Record<AskKind, string> = {
   rest: 'a day off',
-  thing: 'some {thing}',
+  thing: '{thing}',
   company: 'a place beside {other} on the next climb',
 };
 

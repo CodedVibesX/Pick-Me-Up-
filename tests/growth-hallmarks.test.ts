@@ -9,7 +9,7 @@ import { concludeClimb, markFlag, rollDeathCheck, saveChance, skipClimb, startCl
 import { loadGame, saveGame, step } from '../src/engine/game';
 import {
   HALLMARK_FLOOR, OFFER_SIZE, afterClimbMarks, awake, drawOffer, hallmarkAct, hallmarksOf, heldBy, isShown, noStrain,
-  ownHallmark, ownOf, repairHallmarks, runEase, shownFlag, slotsAt,
+  ownHallmark, ownOf, repairHallmarks, runEase, shownFlag, slotsOf,
 } from '../src/engine/hallmarks';
 import { floorByNumber } from '../src/engine/floors';
 import { seedRng } from '../src/engine/rng';
@@ -363,18 +363,23 @@ describe('the hallmarks of the 12 in the real fight', () => {
     expect(c.scratch.p_chargeEase_by).toBe(1);
   });
 
-  it('Vida acts before everyone in round 1, even before a quicker scout', () => {
-    const quick = { ...GIANT, agility: 80 };
-    const roster = [born('ana', 'front', 3), born('vida', 'scout'), born('joss', 'scout', 3, { stats: quick })];
-    const setup = setupOf(1, ['ana', '', 'vida', 'joss', ''], 'ana');
-    const first = (c: ClimbState) => c.log.find((l) => l.round === 1 && (l.kind === 'strike' || l.kind === 'skill' || l.kind === 'hurt'))!;
-    for (const seed of [1, 2, 3]) {
-      const asleep = stepClimb(startClimb(hall(clone(roster), seed, { highestFloor: ASLEEP }), setup));
-      expect(first(asleep).actor).toBe('joss');
-      const c = stepClimb(startClimb(hall(clone(roster), seed, { highestFloor: AWAKE }), setup));
-      expect(first(c).actor).toBe('vida');
-      expect(count(c, lineFor('first_move', 'Vida'))).toBe(1);
-    }
+  it('Vida: blows on her land a tenth softer, and the log says so once', () => {
+    const firstHurt = (c: ClimbState, id: string) => {
+      for (const l of c.log) {
+        if (l.kind !== 'hurt' || l.actor !== id) continue;
+        const m = /(?:for|takes) (\d+)\./.exec(l.text);
+        if (m) return Number(m[1]);
+      }
+      return null;
+    };
+    expect(own('vida').hero).toEqual({ takenCut: 10 });
+    const roster = [born('vida', 'front', 4, { stats: { strength: 5, intelligence: 5, stamina: 30, agility: 5 } }), born('bo', 'back', 3), born('cy', 'medic', 3)];
+    const setup = setupOf(16, ['vida', '', 'bo', 'cy', ''], 'vida');
+    const { asleep, woke, state } = both(roster, 2, setup);
+    expect(firstHurt(asleep, 'vida')!).toBeGreaterThan(9);
+    expect(firstHurt(woke, 'vida')!).toBeLessThan(firstHurt(asleep, 'vida')!);
+    expect(count(woke, lineFor('first_move', 'Vida'))).toBe(1);
+    namedOnce(state, woke, 'vida', 'first_move', toEnd(startClimb(state, setup)));
   });
 
   it('Ambrose brings the number that lifts Low Mood for the whole party', () => {
@@ -523,11 +528,18 @@ describe('picks', () => {
     const room = hall([{ ...fergus, star: 5 }], 1, { highestFloor: 6 });
     const s = step(room, { type: 'pickHallmark', id: 'fergus', hallmark: 'heavy_hand' });
     expect(heldBy(s.roster[0])).toEqual(['narrow_guard', 'heavy_hand']);
-    expect(heldBy(s.roster[0]).length).toBe(slotsAt(5));
+    expect(heldBy(s.roster[0]).length).toBe(slotsOf(s.roster[0]));
   });
 
-  it('slots follow the star: none at three, then one more for each star', () => {
-    expect([1, 2, 3, 4, 5, 6, 7, 8].map(slotsAt)).toEqual([0, 0, 0, 1, 2, 3, 4, 0]);
+  it('slots are one for a hallmark of their own from birth, and one for each tempering', () => {
+    const at = (id: string, birth: number, stars: number[], extra: Partial<HeroState> = {}) =>
+      stars.map((star) => slotsOf({ ...makeHero(id, 'front', birth, extra), star }));
+    expect(at('tobin', 3, [3, 4, 5, 6])).toEqual([0, 1, 2, 3]);
+    expect(at('fergus', 4, [4, 5, 6])).toEqual([1, 2, 3]);
+    expect(at('wenna', 5, [5, 6])).toEqual([1, 2]);
+    // A hero with no hallmark of their own, and a spare hand, have only what tempering adds.
+    expect(at('newcomer', 4, [4, 5, 6])).toEqual([0, 1, 2]);
+    expect(at('spare-0001', 4, [4], { named: false })).toEqual([0]);
   });
 });
 

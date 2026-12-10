@@ -64,7 +64,7 @@ function playSaved(state: GameState, actions: Action[]): GameState {
 
 describe('the numbers and the lines', () => {
   it('keeps every number the pack asks for in one place', () => {
-    expect(N).toEqual({ floor: 5, gap: 2, chance: 0.6, lapse: 2, daysOut: 3, restMood: 50, keptMood: 8, keptFavour: 2, noCost: 5, lapseCost: 10, brokenCost: 15, brokenFavour: 2 });
+    expect(N).toEqual({ floor: 5, gap: 2, chance: 0.6, lapse: 2, daysOut: 3, restMood: 50, keptMood: 8, keptFavour: 2, noCost: 5, lapseCost: 10, brokenCost: 15, brokenFavour: 2, promiseDays: 4 });
   });
 
   it('names who never asks what', () => {
@@ -83,9 +83,9 @@ describe('the numbers and the lines', () => {
   it('fills the lines with names and the kind in small letters', () => {
     const s = island([written('tobin'), written('pella')]);
     expect(askLine(s, open('tobin', 'rest'))).toBe(`${heroOf(s, 'tobin').name} asks for a day off.`);
-    expect(askLine(s, open('tobin', 'thing', 'salt_tea'))).toBe(`${heroOf(s, 'tobin').name} asks if there is any salt and tea to be had.`);
+    expect(askLine(s, open('tobin', 'thing', 'salt_tea'))).toBe(`${heroOf(s, 'tobin').name} asks if coarse salt can be had.`);
     expect(askLine(s, open('pella', 'company', 'tobin'))).toBe(`${heroOf(s, 'pella').name} asks to go up beside ${heroOf(s, 'tobin').name} next time.`);
-    expect(memoryOf(s, open('tobin', 'thing', 'oil'), 'kept')).toBe('I asked the Master for some oil, tar and polish, and I got it.');
+    expect(memoryOf(s, open('tobin', 'thing', 'oil'), 'kept')).toBe('I asked the Master for a pot of pine tar, and I got it.');
     expect(memoryOf(s, open('tobin', 'rest'), 'no')).toBe('I asked the Master for a day off. The answer was no.');
   });
 });
@@ -243,7 +243,7 @@ describe('answers', () => {
     expect(mave.bond).toBe(1);
     expect(mave.favour).toBe(4 - FAVOUR_FILL[0]);
     expect(mave.giftsKnown).toEqual(['iron']);
-    expect(mave.memory.slice(-2)).toEqual(['The Master gave me a good whetstone. I was glad of it.', 'I asked the Master for some iron and steel, and I got it.']);
+    expect(mave.memory.slice(-2)).toEqual(['The Master gave me a good whetstone. I was glad of it.', 'I asked the Master for a good whetstone, and I got it.']);
     // The day's gift is not spent by it.
     expect(mave.giftDay).toBe(0);
   });
@@ -259,7 +259,8 @@ describe('answers', () => {
   it('yes to rest: the hero rests and it becomes a promise', () => {
     const s = { ...island([written('mave', { job: 'training', push: true })]), request: open('mave', 'rest') };
     const after = answer(s, true);
-    expect(after.request).toEqual({ ...open('mave', 'rest'), promised: true });
+    // The job they had is kept on the request, to give back when the promise settles.
+    expect(after.request).toEqual({ ...open('mave', 'rest'), promised: true, was: 'training' });
     expect(heroOf(after, 'mave').job).toBe('rest');
     expect(heroOf(after, 'mave').push).toBe(false);
     expect(heroOf(after, 'mave').morale).toBe(60);
@@ -328,9 +329,13 @@ describe('a lapse', () => {
     expect(two.reports.at(-1)!.lines).toContainEqual({ kind: 'requestLapsed', id: 'mave' });
   });
 
-  it('a promise never lapses', () => {
+  it('a promise does not lapse, and a promise of company that no climb settles ends at no cost four day turns after the yes', () => {
     const s = { ...island([written('pella'), written('tobin')], { lastSeenDate: '2030-01-01' }), request: open('pella', 'company', 'tobin', { promised: true }) };
-    expect(away(s, 4).request).toEqual(s.request);
+    expect(away(s, 3).request).toEqual(s.request);
+    const ended = away(s, 4);
+    expect(ended.request).toBeNull();
+    expect(lastMemory(ended, 'pella')).toContain('nobody is to blame');
+    expect(ended.reports.at(-1)!.lines).toContainEqual({ kind: 'promise', id: 'pella', outcome: 'void' });
   });
 
   it('no new request comes on the turn that closed one', () => {
@@ -491,15 +496,16 @@ describe('the hero who asked is gone', () => {
     expect(repairRequests(gone).request).toBeNull();
   });
 
-  it('a binding of the other in a promise of company leaves the promise to be void at the next climb', () => {
+  it('a binding of the other in a promise of company makes the promise void at once, at no cost', () => {
     const s = { ...island([written('pella'), written('tobin'), written('mave')]), request: open('pella', 'company', 'tobin', { promised: true }) };
     const bound = step(s, { type: 'bind', hostId: 'mave', donorIds: ['tobin'] });
-    expect(bound.request).toEqual(s.request);
-    // Pella grieves for Tobin. Once that is spent, she goes up.
-    const healed = { ...bound, roster: bound.roster.map((h) => (h.id === 'pella' ? { ...h, refusing: [] } : h)) };
-    const after = step(healed, { type: 'enterClimb', setup: setupOf(1, ['pella'], 'pella') });
-    expect(lastMemory(after, 'pella')).toContain('nobody is to blame');
-    expect(lastMemory(after, 'pella')).toContain(heroOf(s, 'tobin').name);
+    expect(bound.request).toBeNull();
+    expect(bound.lastRequestDay).toBe(s.day);
+    expect(lastMemory(bound, 'pella')).toContain('nobody is to blame');
+    expect(lastMemory(bound, 'pella')).toContain(heroOf(s, 'tobin').name);
+    // It costs nothing beyond what the binding costs.
+    const plain = step({ ...s, request: null }, { type: 'bind', hostId: 'mave', donorIds: ['tobin'] });
+    expect([heroOf(bound, 'pella').morale, heroOf(bound, 'pella').favour]).toEqual([heroOf(plain, 'pella').morale, heroOf(plain, 'pella').favour]);
   });
 });
 
@@ -580,9 +586,14 @@ describe('saves', () => {
 });
 
 describe('the kinds of thing', () => {
-  it('every gift kind has a word for the line', () => {
+  it('every gift kind names a thing in the line: the cheapest of the kind, not the shelf', () => {
     const s = island([written('mave')]);
-    for (const k of GIFT_KINDS) expect(askLine(s, open('mave', 'thing', k.id))).toContain(k.name.toLowerCase());
+    for (const k of GIFT_KINDS) {
+      const thing = cheapestOf(k.id)!;
+      const line = askLine(s, open('mave', 'thing', k.id));
+      expect(line).toContain(thing.name[0].toLowerCase() + thing.name.slice(1));
+    }
+    expect(askLine(s, open('mave', 'thing', 'oil'))).toBe(`${heroOf(s, 'mave').name} asks if a pot of pine tar can be had.`);
   });
 });
 

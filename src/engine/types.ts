@@ -296,10 +296,12 @@ export interface RequestState {
   kind: 'rest' | 'thing' | 'company';
   /** A gift kind for a thing. A hero id for company. */
   what?: string;
-  /** The island day it was made. */
+  /** The island day it was made. For a promise of company, the island day of the yes. */
   since: number;
   /** True once a yes to company was given. The hero's next climb settles it. */
   promised: boolean;
+  /** For a day off that was given: the job the hero had before it, given back when the promise settles. */
+  was?: Job;
 }
 
 export interface TemperCard {
@@ -464,12 +466,17 @@ export type ReportLine =
   | { kind: 'leftDown'; ids: string[] }
   | { kind: 'meal' }
   | { kind: 'refusing'; ids: string[] }
-  /** The Tempering House is lit. */
-  | { kind: 'lit' }
+  /** The Tempering House is lit. The id is the hero who was ready, when the line knows who. */
+  | { kind: 'lit'; id?: string }
   /** Something new is open. */
   | { kind: 'opens'; what: 'run' | 'store' | 'recovery' | 'ring' }
   | { kind: 'request'; id: string; ask: 'rest' | 'thing' | 'company'; what?: string }
-  | { kind: 'requestLapsed'; id: string };
+  | { kind: 'requestLapsed'; id: string }
+  /** A promise settled by a day turn. */
+  | { kind: 'promise'; id: string; outcome: PromiseOutcome };
+
+/** How a promise of rest or company ended. */
+export type PromiseOutcome = 'kept' | 'broken' | 'void';
 
 /** What the lowest hero minds most. */
 export type Grievance = 'death' | 'idle' | 'beds';
@@ -494,6 +501,8 @@ export interface ClimbReport {
   ate: boolean;
   /** The day that began with this clear, if it turned one. */
   newDay?: number;
+  /** A promise that this climb settled as it set out. */
+  promise?: { id: string; outcome: PromiseOutcome };
 }
 
 // ----- actions ---------------------------------------------------------------

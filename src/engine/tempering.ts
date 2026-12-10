@@ -199,6 +199,17 @@ export function temperAct(state: GameState, action: Action): GameState {
   return state;
 }
 
+/**
+ * Closes the card whose hero is gone: bound, dead on a climb, or otherwise off the roster. Every action passes
+ * through this, so the card never outlives its hero and a save loads back as it was. The choice of two was kept on
+ * the hero, so it went with them.
+ */
+export function temperingAfter(state: GameState): GameState {
+  const card = state.temperCard;
+  if (!card || state.roster.some((h) => h.id === card.id)) return state;
+  return { ...state, temperCard: null };
+}
+
 /** Is this a card the screens can draw, about a hero who is still here? */
 function cardSound(game: GameState, c: TemperCard): boolean {
   return (
@@ -221,5 +232,7 @@ export function repairTempering(game: GameState): GameState {
 /** At a day turn: the first time some hero qualifies, the Tempering House is lit for good and the report says so once. */
 export function temperOnDay(state: GameState, _prior: GameState, _cause: DayCause): DayTurn {
   if (state.flags.includes(LIT_FLAG) || !someoneQualifies(state)) return { state, lines: [] };
-  return { state: withFlag(state, LIT_FLAG), lines: [{ kind: 'lit' }] };
+  // The line names the first hero on the roster who is ready, so the report can say who.
+  const ready = state.roster.find((h) => h.named && temperNeeds(state, h).met)!;
+  return { state: withFlag(state, LIT_FLAG), lines: [{ kind: 'lit', id: ready.id }] };
 }

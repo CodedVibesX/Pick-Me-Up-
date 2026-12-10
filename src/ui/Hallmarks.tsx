@@ -2,7 +2,9 @@
 // and the hallmarks a climb showed.
 
 import { HALLMARKS, type HallmarkDef } from '../data/hallmarks';
-import { awake, heldBy, isShown, slotsAt } from '../engine/hallmarks';
+import { awake, heldBy, isShown } from '../engine/hallmarks';
+import { TEMPER_STEPS } from '../engine/tempering';
+import { OPENS } from '../engine/opens';
 import type { GameState, HeroState } from '../engine/types';
 import type { HeroPressSlot, HeroSlot, ReportWords, ResultSlot } from './slots';
 import './css/hallmarks.css';
@@ -12,10 +14,9 @@ export const HALLMARK_WORDS = {
   title: 'Hallmarks',
   unseen: 'Not seen yet',
   unseenNote: 'It shows itself the first time it acts.',
-  empty: 'Empty slot',
-  emptyNote: 'Promotion offers a choice of two for it.',
-  noSlot: 'No hallmark slot yet. A first slot comes with Promotion.',
-  asleep: 'Hallmarks wake once floor 6 is cleared.',
+  noSlot: 'No hallmark slot yet. Promotion adds one, with a choice of two.',
+  moreSlots: 'Each Promotion adds a slot, with a choice of two.',
+  asleep: `Hallmarks wake once floor ${OPENS.hallmarks} is cleared.`,
   offerTitle: 'Pick a hallmark',
   offerNote: 'One press picks. A pick is for good.',
   pick: 'Pick',
@@ -23,20 +24,26 @@ export const HALLMARK_WORDS = {
   shown: (hero: string, mark: string) => `Hallmark seen! ${hero}: ${mark}.`,
 };
 
+/** The floor from which the hero page shows the hallmarks: the floor where stones and catalysts can first be had. */
+const PANEL_FLOOR = OPENS.sure;
+
+/** The highest star a Promotion reaches in this build. */
+const TOP_STAR = Math.max(...Object.keys(TEMPER_STEPS).map(Number));
+
 const defOf = (id: string): HallmarkDef | undefined => HALLMARKS.find((d) => d.id === id);
 
-type Slot = { kind: 'known'; def: HallmarkDef } | { kind: 'unseen' } | { kind: 'empty' };
+type Slot = { kind: 'known'; def: HallmarkDef } | { kind: 'unseen' };
 
-/** What fills each slot of this hero's star, in order: their own from birth first, then those picked. */
-function slotsOf(game: GameState, hero: HeroState): Slot[] {
-  const held = heldBy(hero);
+/**
+ * The hallmarks this hero holds, in order: their own from birth first, then those picked. A slot a tempering added
+ * and that waits for its pick is not drawn as a slot: the choice of two stands in its place.
+ */
+function filledOf(game: GameState, hero: HeroState): Slot[] {
   const out: Slot[] = [];
-  for (let i = 0; i < slotsAt(hero.star); i++) {
-    const id = held[i];
-    const def = id ? defOf(id) : undefined;
-    if (!def) out.push({ kind: 'empty' });
-    else if (isShown(game, hero, def.id)) out.push({ kind: 'known', def });
-    else out.push({ kind: 'unseen' });
+  for (const id of heldBy(hero)) {
+    const def = defOf(id);
+    if (!def) continue;
+    out.push(isShown(game, hero, def.id) ? { kind: 'known', def } : { kind: 'unseen' });
   }
   return out;
 }
@@ -45,8 +52,12 @@ function slotsOf(game: GameState, hero: HeroState): Slot[] {
 export function HallmarkPanel({ game, hero, dispatch }: HeroPressSlot) {
   const offer = !!hero.hallmarkOffer?.length;
   if (!awake(game) && hero.hallmarks.length === 0 && !offer) return null;
-  const slots = slotsOf(game, hero);
+  // Before floor 5 a player can do nothing with hallmarks, whatever an old save holds.
+  if (game.highestFloor < PANEL_FLOOR && !offer) return null;
+  const slots = filledOf(game, hero);
   if (slots.length === 0 && !hero.named) return null;
+  // Below the top of the ladder a Promotion still adds a slot. At the top nothing more is promised.
+  const more = hero.named && hero.star < TOP_STAR;
   return (
     <section class="hallmarks">
       <h3>{HALLMARK_WORDS.title}</h3>
@@ -68,19 +79,13 @@ export function HallmarkPanel({ game, hero, dispatch }: HeroPressSlot) {
                   <span class="muted">{HALLMARK_WORDS.unseenNote}</span>
                 </>
               )}
-              {s.kind === 'empty' && (
-                <>
-                  <strong>{HALLMARK_WORDS.empty}</strong>
-                  <br />
-                  <span class="muted">{HALLMARK_WORDS.emptyNote}</span>
-                </>
-              )}
             </li>
           ))}
         </ul>
       ) : (
-        <p class="muted">{HALLMARK_WORDS.noSlot}</p>
+        !offer && more && <p class="muted">{HALLMARK_WORDS.noSlot}</p>
       )}
+      {slots.length > 0 && !offer && more && <p class="muted">{HALLMARK_WORDS.moreSlots}</p>}
       {!awake(game) && <p class="muted">{HALLMARK_WORDS.asleep}</p>}
       {offer && <OfferChoice game={game} hero={hero} dispatch={dispatch} />}
     </section>

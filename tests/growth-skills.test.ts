@@ -131,8 +131,10 @@ describe('ranks to 10 on two slopes', () => {
 describe('the cap the training ground sets', () => {
   it('is 5 at level 1 and one more for each level, to 10 at level 6', () => {
     for (let level = 1; level <= 6; level++) {
-      const s = hall([], 1, { buildings: { ...hall([], 1).buildings, training: level } });
+      const s = hall([], 1, { highestFloor: 6, buildings: { ...hall([], 1).buildings, training: level } });
       expect(rankCap(s), `level ${level}`).toBe(4 + level);
+      // Before floor 6 is cleared the cap holds at 5 whatever the level.
+      expect(rankCap({ ...s, highestFloor: 5 }), `level ${level} before floor 6`).toBe(5);
       // A skill in the fight trains to the cap, with or without a number. One not in the fight stays at 1,
       // and so does one whose rank gives nothing.
       expect(topRank('kit_dark_shot', rankCap(s))).toBe(4 + level);
@@ -152,7 +154,10 @@ describe('the cap the training ground sets', () => {
     expect(trainingTarget(hero(base, 'kit'), rankCap(base))).toBeNull();
     let s = away(base, 12);
     expect(hero(s, 'kit').skillRanks.kit_dark_shot).toBe(5);
-    const raised = { ...base, buildings: { ...base.buildings, training: 2 } };
+    // Level 2 before floor 6 still holds the cap at 5.
+    s = away({ ...base, buildings: { ...base.buildings, training: 2 } }, 10);
+    expect(hero(s, 'kit').skillRanks.kit_dark_shot).toBe(5);
+    const raised = { ...base, highestFloor: 6, buildings: { ...base.buildings, training: 2 } };
     s = away(raised, 10);
     expect(hero(s, 'kit').skillRanks.kit_dark_shot).toBe(6);
     s = away(s, 20);

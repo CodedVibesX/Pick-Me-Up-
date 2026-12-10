@@ -223,7 +223,10 @@ describe('the words', () => {
       ...Object.values(GIFT_WORDS.taken).map((f) => f('Tobin Rudd')),
       ...Object.values(GIFT_WORDS.refusal).map((f) => f('Tobin Rudd')),
       GIFT_WORDS.intro('Tobin Rudd'),
-      GIFT_WORDS.odds,
+      GIFT_WORDS.odds(true, true),
+      GIFT_WORDS.odds(true, false),
+      GIFT_WORDS.odds(false, true),
+      GIFT_WORDS.odds(false, false),
       GIFT_WORDS.bondTiers(1, 2, 3),
     ];
     for (const l of lines) expect(dashLines(l, 'message'), l).toEqual([]);

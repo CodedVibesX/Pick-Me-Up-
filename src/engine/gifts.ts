@@ -5,11 +5,12 @@ import { GIFTS, GIFT_KINDS, GIFT_MEMORY, GIFT_TIERS, LIKINGS, NEVER_LIKED, TIER_
 import type { DayCause, DayTurn } from './dayHook';
 import { softCost, withFavour } from './favour';
 import { lot } from './lots';
+import { OPENS } from './opens';
 import { gainProgress, rankCap } from './progress';
 import type { Action, GameState, HeroState } from './types';
 
 /** The floor whose first clear opens the store. */
-export const STORE_FLOOR = 5;
+export const STORE_FLOOR = OPENS.store;
 /** Mood a liked gift gives, up to 100. */
 export const GIFT_MOOD = 3;
 /** Mood a minded gift takes, never under the refusal line. */

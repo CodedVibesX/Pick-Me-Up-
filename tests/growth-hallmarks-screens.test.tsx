@@ -29,7 +29,7 @@ const panel = (el: HTMLElement) => el.querySelector<HTMLElement>('section.hallma
 const slots = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.hallmark-slot')].map((s) => s.textContent ?? '');
 
 describe('the hallmark panel on the hero page', () => {
-  it('shows one row for each slot the star gives, with a known one by name and what it does', async () => {
+  it('shows one row for each hallmark held, with a known one by name and what it does', async () => {
     const hesper = hero('hesper', 'medic', 3, { star: 5, hallmarks: ['dark_sense', 'kind_hands'] });
     const el = await heroPage(hall([hesper, hero('ana', 'front', 3)], 1, { highestFloor: 6 }), 'Hesper');
     expect(panel(el)!.querySelector('h3')!.textContent).toBe(HALLMARK_WORDS.title);
@@ -39,10 +39,20 @@ describe('the hallmark panel on the hero page', () => {
   it('shows a born one as not seen until it acts, then by name', async () => {
     const fergus = hero('fergus', 'front', 4, { star: 5 });
     let el = await heroPage(hall([fergus], 1, { highestFloor: 6 }), 'Fergus');
-    expect(slots(el)).toEqual([HALLMARK_WORDS.unseen + HALLMARK_WORDS.unseenNote, HALLMARK_WORDS.empty + HALLMARK_WORDS.emptyNote]);
+    // Born at four and not tempered: one slot, their own. No empty slot is drawn, and Promotion adds the next one.
+    expect(slots(el)).toEqual([HALLMARK_WORDS.unseen + HALLMARK_WORDS.unseenNote]);
+    expect(panel(el)!.textContent).toContain(HALLMARK_WORDS.moreSlots);
     expect(el.textContent).not.toContain(def('narrow_guard').name);
     el = await heroPage(hall([fergus], 1, { highestFloor: 6, flags: [shownFlag('fergus', 'narrow_guard')] }), 'Fergus');
     expect(slots(el)[0]).toBe(def('narrow_guard').name + def('narrow_guard').what);
+  });
+
+  it('while the choice for a new slot is open, shows what is held and the choice, and no line about more slots', async () => {
+    const fergus = hero('fergus', 'front', 4, { star: 5, hallmarkOffer: ['heavy_hand', 'braced'] });
+    const el = await heroPage(hall([fergus, hero('ana', 'front', 3)], 1, { highestFloor: 6 }), 'Fergus');
+    expect(slots(el)).toEqual([HALLMARK_WORDS.unseen + HALLMARK_WORDS.unseenNote]);
+    expect(el.querySelector('.hallmark-offer')).not.toBeNull();
+    expect(panel(el)!.textContent).not.toContain(HALLMARK_WORDS.moreSlots);
   });
 
   it('shows the one that acts outside the fight from the moment hallmarks wake', async () => {
@@ -82,7 +92,9 @@ describe('the hallmark panel on the hero page', () => {
     expect(choices.map((c) => c.querySelector('strong')!.textContent)).toEqual([def('dark_sense').name, def('kind_hands').name]);
     expect(choices[0].textContent).toContain(def('dark_sense').what);
     expect(choices[1].textContent).toContain(def('kind_hands').what);
-    expect(slots(el)).toEqual([HALLMARK_WORDS.empty + HALLMARK_WORDS.emptyNote]);
+    // The slot that waits for the pick is not drawn empty: the choice of two stands in its place.
+    expect(slots(el)).toEqual([]);
+    expect(panel(el)!.textContent).not.toContain(HALLMARK_WORDS.noSlot);
     await press(el, `.hallmark-choice button[aria-label="${HALLMARK_WORDS.pickLabel(def('kind_hands').name)}"]`);
     const after = saved().roster.find((h) => h.id === 'hesper')!;
     expect(after.hallmarks).toEqual(['kind_hands']);
@@ -114,7 +126,7 @@ describe('the choice of two, on its own', () => {
 });
 
 describe('the panel drawn on its own', () => {
-  it('draws nothing for a spare hand with no slot', async () => {
+  it('draws nothing for a spare hand, whatever its star', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const g = hall([], 1, { highestFloor: 6 });
@@ -122,7 +134,7 @@ describe('the panel drawn on its own', () => {
     await act(() => render(<HallmarkPanel game={g} hero={spare} dispatch={() => g} />, host));
     expect(host.innerHTML).toBe('');
     await act(() => render(<HallmarkPanel game={g} hero={{ ...spare, star: 4 }} dispatch={() => g} />, host));
-    expect(host.textContent).toContain(HALLMARK_WORDS.empty);
+    expect(host.innerHTML).toBe('');
     await act(() => render(null, host));
     host.remove();
   });

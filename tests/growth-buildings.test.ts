@@ -108,7 +108,9 @@ describe('the training ground', () => {
     s = play(s, ['a', 'b', 'c'].map((id) => ({ type: 'setJob', id, job: 'training' }) as Action));
     expect(jobRefusal(s, 'd', 'training')).toBe('The track has 3 places and all are taken.');
     s = step(s, upgrade);
-    expect([rankCap(s), trackPlaces(s)]).toEqual([6, 4]);
+    // Before floor 6 the top rank holds at 5. The place comes at once.
+    expect([rankCap(s), trackPlaces(s)]).toEqual([5, 4]);
+    expect(rankCap({ ...s, highestFloor: 6 })).toBe(6);
     expect(jobRefusal(s, 'd', 'training')).toBeNull();
     expect(step(s, { type: 'setJob', id: 'd', job: 'training' }).roster.filter((h) => h.job === 'training')).toHaveLength(4);
   });

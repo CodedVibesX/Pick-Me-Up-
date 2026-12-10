@@ -201,8 +201,9 @@ async function act(button: HTMLElement): Promise<void> {
   await run(() => button.click());
 }
 
+/** A hero page, with floor 5 cleared unless the state is past it: before that the page shows no Promotion panel. */
 async function heroPage(state: GameState, name: string): Promise<HTMLElement> {
-  const el = await open(state);
+  const el = await open({ ...state, highestFloor: Math.max(5, state.highestFloor) });
   await press(el, 'button', 'Roster');
   await press(el, '.roster .tile', name);
   return el;

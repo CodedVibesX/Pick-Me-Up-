@@ -14,6 +14,7 @@ import { TrackUpgrade } from './Buildings';
 import { Panel, WardenSays } from './parts';
 import { extraReportText } from './reportWords';
 import { SKILL_WORDS, nextGain, passiveNotes, rankTag, skillNotes } from './SkillNotes';
+import { REQUEST_WORDS } from './Requests';
 import { TEMPER_WORDS } from './Tempering';
 
 type Send = (a: Action) => GameState;
@@ -119,7 +120,8 @@ export function reportStrip(game: GameState): string {
   const parts: string[] = [];
   const count = (kind: ReportLine['kind']) => report.lines.filter((l) => l.kind === kind);
   const ids = (kind: 'rested' | 'idle' | 'leftDown' | 'refusing' | 'mended' | 'lifted') => (report.lines.find((l) => l.kind === kind) as { ids: string[] } | undefined)?.ids.length ?? 0;
-  if (count('opened').length || count('lit').length || count('opens').length) parts.push('a new place opened');
+  if (count('opened').length || count('opens').length) parts.push('a new place opened');
+  if (count('lit').length) parts.push(TEMPER_WORDS.litStrip);
   if (count('rankUp').length) parts.push(`${count('rankUp').length} rank up`);
   if (count('shown').length) parts.push(`${count('shown').length} new skill`);
   if (ids('refusing')) parts.push(`${ids('refusing')} taking a break`);
@@ -130,6 +132,7 @@ export function reportStrip(game: GameState): string {
   if (count('meal').length) parts.push('meal ready');
   if (count('request').length) parts.push('a new request');
   if (count('requestLapsed').length) parts.push('a request lapsed');
+  if (count('promise').length) parts.push(REQUEST_WORDS.stripPromise);
   if (parts.length === 0 && ids('rested')) parts.push(`${ids('rested')} rested`);
   const more = game.reports.length > 1 ? ` (${game.reports.length} reports)` : '';
   return `Day ${report.day}: ${parts.length ? parts.join(', ') : 'a quiet day'}.${more}`;

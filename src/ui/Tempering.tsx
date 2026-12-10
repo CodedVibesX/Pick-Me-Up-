@@ -3,14 +3,16 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { temperLineFor } from '../data/temperLines';
-import { BUILDING_RULES, sureCatalystOffer } from '../engine/buildings';
+import { HALLMARKS } from '../data/hallmarks';
+import { BUILDING_RULES } from '../engine/buildings';
 import { canTemper, isLit, PRIDE_COST, prideTargets, temperNeeds, type Blocker, type Need, type NeedKind } from '../engine/tempering';
 import type { GameState, HeroState } from '../engine/types';
 import { PLACES, starWords } from './content';
+import { SureCatalystBuy, sureOnSale } from './Buildings';
 import { Stars } from './Hall';
 import { OfferChoice } from './Hallmarks';
 import { Panel, WardenSays } from './parts';
-import type { HeroPressSlot, HeroSlot, ReportWords, ViewSlot, WallSlot } from './slots';
+import type { DoorSlot, HeroPressSlot, HeroSlot, ReportWords, ViewSlot, WallSlot } from './slots';
 import './css/tempering.css';
 
 /** The price of a sure catalyst, in Keystones. The Guild sells it; the buildings own the sale. */
@@ -29,14 +31,32 @@ export const TEMPER_WORDS = {
   /** The house while nobody has qualified yet. */
   shut: 'The door is dark for now. It lights up when a hero qualifies for Promotion. Each hero\'s page shows what they still need.',
   /** The last sentence of the training ground's first line. */
-  trackHint: 'Every skill rank counts toward Promotion!',
-  /** The hall report line when the house is lit. */
+  trackHint: 'The best rank of any one skill counts toward Promotion!',
+  /** The hall report line when the house is lit, with the hero who is ready when the line knows who. */
   lit: 'Promotion is open! A hero is ready to shine, Master.',
+  litFor: (name: string) => `Promotion is open! ${name} is ready to shine, Master.`,
+  /** The short form of the lit line on the report strip. */
+  litStrip: 'Promotion is open',
   /** The lit house. */
   litIntro: 'Promotion raises a hero by one star. It cannot be undone.',
   inHand: (ember: number, tide: number, gale: number, catalysts: number) => `In hand: ${ember} Ember, ${tide} Tide, ${gale} Gale, ${catalysts} ${catalysts === 1 ? 'Catalyst' : 'Catalysts'}.`,
   buyCatalyst: (price: number) => `Buy a sure Catalyst: ${price} Keystones`,
   hallNote: (hall: string) => `The ${hall} also makes Catalysts, for Grit.`,
+  /** Under a hero's needs: where the missing things come from. */
+  fromStones: 'Stones come from the Daily Expedition.',
+  fromCatalysts: (hall: string) => `Catalysts come from the ${hall} or the Guild.`,
+  /** Under a best skill rank of 0: why it is 0. */
+  rankUnseen: 'A skill shows itself the first time it is used.',
+  /** The fold of a hero who is not ready yet, in the lit house. */
+  toGo: (n: number) => `${n} ${n === 1 ? 'need' : 'needs'} to go.`,
+  /** The door in the Hall footer. */
+  doorReady: (name: string) => `${name} is ready!`,
+  doorCard: 'a card waits',
+  doorCatalysts: (n: number) => `${n} ${n === 1 ? 'catalyst' : 'catalysts'} in hand`,
+  /** The line in the Hall while a Promotion card was left open. */
+  cardWaits: (name: string) => `${name}'s Promotion card is still open! Tap to finish it.`,
+  /** On the card once the hallmark is picked. */
+  picked: (name: string) => `Picked: ${name}.`,
   heading: 'Promotion',
   next: (to: number) => `Next: ${starWords(to)}.`,
   notOpen: 'Not open yet.',
@@ -104,17 +124,40 @@ function lessMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** Each need of a step, with what is there and what is missing. */
+/** The name the app gives the measurers' hall. */
+const hallName = () => PLACES.find((p) => p.id === 'magic')?.label ?? 'Magic Hall';
+
+/** Where the missing things come from, in one short line, or '' when no stone and no catalyst is missing. */
+export function whereFrom(needs: Need[]): string {
+  const short = (k: NeedKind) => needs.some((n) => n.kind === k && n.have < n.need);
+  const parts: string[] = [];
+  if (short('ember') || short('tide') || short('gale')) parts.push(TEMPER_WORDS.fromStones);
+  if (short('catalyst')) parts.push(TEMPER_WORDS.fromCatalysts(hallName()));
+  return parts.join(' ');
+}
+
+/** Each need of a step, with what is there and what is missing, and where the missing things come from. */
 function NeedList({ needs }: { needs: Need[] }) {
+  const from = whereFrom(needs);
+  const unseen = needs.some((n) => n.kind === 'rank' && n.have === 0 && n.need > 0);
   return (
-    <ul class="temper-needs">
-      {needs.map((n) => (
-        <li key={n.kind} class={n.have >= n.need ? 'met' : 'short'}>
-          {TEMPER_WORDS.needLine(TEMPER_WORDS.need[n.kind], n.have, n.need)} <span class="muted">{n.have >= n.need ? TEMPER_WORDS.needDone : TEMPER_WORDS.needShort(n.need - n.have)}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul class="temper-needs">
+        {needs.map((n) => (
+          <li key={n.kind} class={n.have >= n.need ? 'met' : 'short'}>
+            {TEMPER_WORDS.needLine(TEMPER_WORDS.need[n.kind], n.have, n.need)} <span class="muted">{n.have >= n.need ? TEMPER_WORDS.needDone : TEMPER_WORDS.needShort(n.need - n.have)}</span>
+          </li>
+        ))}
+      </ul>
+      {unseen && <p class="muted temper-from">{TEMPER_WORDS.rankUnseen}</p>}
+      {from && <p class="muted temper-from">{from}</p>}
+    </>
   );
+}
+
+/** True once Promotion means something to a player: from the floor where stones and catalysts can first be had. */
+export function temperingShown(game: GameState): boolean {
+  return game.highestFloor >= BUILDING_RULES.sureFloor;
 }
 
 /** The closed door before the card. Skippable, and never drawn when the device asks for less motion. */
@@ -140,6 +183,9 @@ function TemperCardView(props: ViewSlot) {
   const card = props.game.temperCard!;
   const hero = props.game.roster.find((h) => h.id === card.id);
   const offerOpen = !!hero?.hallmarkOffer && hero.hallmarkOffer.length > 0;
+  // Once the pick is made, the card names it: the one of the two that the hero now holds.
+  const pickedId = !offerOpen && hero ? card.offer.find((id) => hero.hallmarks.includes(id)) : undefined;
+  const picked = pickedId ? HALLMARKS.find((d) => d.id === pickedId) : undefined;
   return (
     <Panel title={TEMPER_WORDS.heading} onBack={props.onBack}>
       <div class="temper-card">
@@ -156,6 +202,11 @@ function TemperCardView(props: ViewSlot) {
             <OfferChoice game={props.game} hero={hero} dispatch={props.dispatch} />
           </>
         )}
+        {picked && (
+          <p class="system temper-picked">
+            {TEMPER_WORDS.picked(picked.name)} <span class="muted">{picked.what}</span>
+          </p>
+        )}
         {card.wardenAside && <WardenSays text={TEMPER_WORDS.warden} />}
         <button class="primary" disabled={offerOpen} onClick={() => props.dispatch({ type: 'clearTemperCard' })}>
           {TEMPER_WORDS.close}
@@ -171,12 +222,29 @@ function HeroRow(props: ViewSlot & { hero: HeroState; asking: boolean; onAsk: (i
   const n = temperNeeds(game, hero);
   const ready = canTemper(game, hero);
   const proud = prideTargets(game, hero);
+  const head = (
+    <>
+      <strong>{hero.name}</strong> <Stars star={hero.star} birth={hero.birthStar} />{' '}
+      <span class="muted">{n.to === null ? TEMPER_WORDS.notOpen : TEMPER_WORDS.next(n.to)}</span>
+    </>
+  );
+  // A hero who does not meet every need yet is folded to one line that opens.
+  if (!n.met) {
+    const left = n.needs.filter((x) => x.have < x.need).length;
+    return (
+      <li class="temper-hero folded">
+        <details>
+          <summary>
+            {head} {n.to !== null && <span class="muted">{TEMPER_WORDS.toGo(left)}</span>}
+          </summary>
+          {n.to !== null && <NeedList needs={n.needs} />}
+        </details>
+      </li>
+    );
+  }
   return (
     <li class="temper-hero">
-      <p>
-        <strong>{hero.name}</strong> <Stars star={hero.star} birth={hero.birthStar} />{' '}
-        <span class="muted">{n.to === null ? TEMPER_WORDS.notOpen : TEMPER_WORDS.next(n.to)}</span>
-      </p>
+      <p>{head}</p>
       {n.to !== null && <NeedList needs={n.needs} />}
       {n.met && n.blocker && n.blocker !== 'top' && <p class="muted">{TEMPER_WORDS.blocked[n.blocker]}</p>}
       {ready && !props.asking && (
@@ -210,15 +278,28 @@ export function TemperingView(props: ViewSlot) {
   const [asking, setAsking] = useState<string | null>(null);
   const [beat, setBeat] = useState(false);
   const label = PLACES.find((p) => p.id === 'tempering')?.label ?? TEMPER_WORDS.heading;
-  const hall = PLACES.find((p) => p.id === 'magic')?.label ?? 'Magic Hall';
+  const hall = hallName();
 
   if (game.temperCard && beat) return <DoorBeat onDone={() => setBeat(false)} />;
   if (game.temperCard) return <TemperCardView {...props} />;
+
+  // The Guild's sure catalyst, sold here dark or lit, so a game with no measurer can still promote someone.
+  const inHand = <p class="system">{TEMPER_WORDS.inHand(game.stones.ember, game.stones.tide, game.stones.gale, game.catalysts)}</p>;
+  const sale = sureOnSale(game) && (
+    <>
+      <div class="temper-buy">
+        <SureCatalystBuy game={game} dispatch={props.dispatch} label={TEMPER_WORDS.buyCatalyst(SURE_CATALYST_PRICE)} note={TEMPER_WORDS.hallNote(hall)} />
+      </div>
+    </>
+  );
 
   if (!isLit(game)) {
     return (
       <Panel title={label} onBack={props.onBack}>
         <p class="system">{TEMPER_WORDS.shut}</p>
+        {sureOnSale(game) && inHand}
+        {sale}
+        {sureOnSale(game) && <p class="muted temper-from">{TEMPER_WORDS.fromStones + ' ' + TEMPER_WORDS.fromCatalysts(hall)}</p>}
       </Panel>
     );
   }
@@ -228,19 +309,17 @@ export function TemperingView(props: ViewSlot) {
     setAsking(null);
     if (after.temperCard) setBeat(!lessMotion());
   };
+  // Those who can be promoted now come first, then those who meet every need but wait on something, then the rest.
   const named = game.roster.filter((h) => h.named);
+  const order = (h: HeroState) => (canTemper(game, h) ? 0 : temperNeeds(game, h).met ? 1 : 2);
+  const sorted = [...named].sort((a, b) => order(a) - order(b));
   return (
     <Panel title={label} onBack={props.onBack} wide>
       <p class="system">{TEMPER_WORDS.litIntro}</p>
-      <p class="system">{TEMPER_WORDS.inHand(game.stones.ember, game.stones.tide, game.stones.gale, game.catalysts)}</p>
-      <p class="system temper-buy">
-        <button class="small" disabled={!sureCatalystOffer(game).can} onClick={() => props.dispatch({ type: 'makeCatalyst', sure: true })}>
-          {TEMPER_WORDS.buyCatalyst(SURE_CATALYST_PRICE)}
-        </button>{' '}
-        <span class="muted">{TEMPER_WORDS.hallNote(hall)}</span>
-      </p>
+      {inHand}
+      {sale}
       <ul class="temper-list">
-        {named.map((h) => (
+        {sorted.map((h) => (
           <HeroRow key={h.id} {...props} hero={h} asking={asking === h.id} onAsk={setAsking} onDone={() => promote(h.id)} />
         ))}
       </ul>
@@ -251,7 +330,8 @@ export function TemperingView(props: ViewSlot) {
 /** On the hero page: what this hero still lacks for the next star. */
 export function TemperPanel(props: HeroPressSlot) {
   const { game, hero } = props;
-  if (!hero.named) return null;
+  // Before stones and catalysts can be had, a player can do nothing with it.
+  if (!hero.named || !temperingShown(game)) return null;
   const n = temperNeeds(game, hero);
   return (
     <div class="temper-panel">
@@ -287,5 +367,35 @@ export function WallNote(props: WallSlot) {
   return <span class="plain wall-notches">{TEMPER_WORDS.wall(d.birthStar, d.star)} </span>;
 }
 
+/** The door in the Hall footer, once floor 5 is cleared: who is ready, a card that waits, or the catalysts in hand. */
+export function TemperDoor(props: DoorSlot) {
+  const { game } = props;
+  if (!temperingShown(game)) return null;
+  const label = PLACES.find((p) => p.id === 'tempering')?.label ?? TEMPER_WORDS.heading;
+  const ready = game.roster.find((h) => h.named && canTemper(game, h));
+  const note = game.temperCard ? TEMPER_WORDS.doorCard : ready ? TEMPER_WORDS.doorReady(ready.name) : TEMPER_WORDS.doorCatalysts(game.catalysts);
+  return (
+    <button class="door open temper-door-button" onClick={props.onOpen}>
+      {label} <em>{note}</em>
+    </button>
+  );
+}
+
+/** In the Hall while a Promotion card was left open with Back: one line that opens it. */
+export function CardWaits(props: DoorSlot) {
+  const card = props.game.temperCard;
+  if (!card) return null;
+  const name = props.game.roster.find((h) => h.id === card.id)?.name ?? card.id;
+  return (
+    <button class="card-waits system" onClick={props.onOpen}>
+      {TEMPER_WORDS.cardWaits(name)}
+    </button>
+  );
+}
+
 /** The words for tempering's own lines of the hall report. */
-export const reportText: ReportWords = (_game, line) => (line.kind === 'lit' ? TEMPER_WORDS.lit : '');
+export const reportText: ReportWords = (game, line) => {
+  if (line.kind !== 'lit') return '';
+  const name = line.id ? game.roster.find((h) => h.id === line.id)?.name : undefined;
+  return name ? TEMPER_WORDS.litFor(name) : TEMPER_WORDS.lit;
+};

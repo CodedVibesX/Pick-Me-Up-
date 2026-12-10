@@ -1,6 +1,7 @@
 // Words and places that the screens need. The warden's lines are fixed here: he never improvises.
 
 import { CLASS_WORDS, RACE_WORDS, tagsOf } from '../data/roster';
+import { OPENS } from '../engine/opens';
 import type { HeroDef } from '../engine/types';
 
 export const TITLE = 'Everyone Holds';
@@ -338,9 +339,9 @@ export const PLACES: Place[] = [
   { id: 'dining', label: 'Dining Hall', x: 396, y: 244, w: 92, h: 84, opens: 'dining', note: 'Opens after floor 4.', opensAfter: 4 },
   { id: 'wall', label: 'Hall of Rest', plain: 'the Plumb Wall', x: 902, y: 226, w: 160, h: 34, opens: 'wall' },
   { id: 'craft', label: 'Craft Row', x: 742, y: 262, w: 340, h: 118, opens: 'locked', note: 'Opens after floor 6.', opensAfter: 6 },
-  { id: 'recovery', label: 'Recovery House', x: 288, y: 344, w: 156, h: 100, opens: 'building', note: 'Opens after floor 8.', opensAfter: 8 },
-  { id: 'training', label: 'Training Ground', x: 512, y: 366, w: 246, h: 108, opens: 'track', note: 'Opens after floor 2.', opensAfter: 2 },
-  { id: 'scaffold', label: 'Second Ring', x: 918, y: 372, w: 110, h: 100, opens: 'building', note: 'Tier 2. Opens after floor 10, for a price.', opensAfter: 10 },
+  { id: 'recovery', label: 'Recovery House', x: 288, y: 344, w: 156, h: 100, opens: 'building', note: `Opens after floor ${OPENS.recovery}.`, opensAfter: OPENS.recovery },
+  { id: 'training', label: 'Training Ground', x: 512, y: 366, w: 246, h: 108, opens: 'track', note: `Opens after floor ${OPENS.track}.`, opensAfter: OPENS.track },
+  { id: 'scaffold', label: 'Second Ring', x: 918, y: 372, w: 110, h: 100, opens: 'building', note: `Tier 2. Opens after floor ${OPENS.ring}, for a price.`, opensAfter: OPENS.ring },
 ];
 
 /** Where the little figures stand on the island picture, by what they do. */

@@ -14,6 +14,7 @@ import { FLOOR_WORDS, WARDEN, backgroundUrl, nameList } from './content';
 import { MoodTag } from './Gifts';
 import { Portrait, Stars } from './Hall';
 import { PickerMarks, ResultMarks } from './Hallmarks';
+import { PickerPromise, ResultPromise } from './Requests';
 import { skillName } from './Island';
 import { ResultSkills } from './SkillNotes';
 import { ResultStones } from './StoneRun';
@@ -123,6 +124,7 @@ function ResultCard({ game, report, onDone }: { game: GameState; report: ClimbRe
           ))}
         <ResultSkills game={game} report={report} outcome={outcome} cameBack={cameBack} />
         <ResultMarks game={game} report={report} outcome={outcome} cameBack={cameBack} />
+        <ResultPromise game={game} report={report} outcome={outcome} cameBack={cameBack} />
         <p class="plain">{outcome.mvp ? `Best of those who came back: ${nameOf(outcome.mvp)}.` : 'There is no one to name.'}</p>
         {dead.length > 0 && (
           <p class="system">
@@ -648,6 +650,7 @@ function Gate({ game, dispatch, onBack }: { game: GameState; dispatch: Send; onB
         {noLeader && <p class="plain death-line">{noLeader}</p>}
         {game.meal && <p class="system">Climbers' Meal ready! Climbers in this party start with +5 Mood. Any climb eats it, a scout run too.</p>}
         {!game.meal && game.roster.some((h) => h.job === 'cook') && <p class="muted">No meal yet. The Chef serves when the day turns.</p>}
+        <PickerPromise game={game} />
         <h3 class="who-goes">{FLOOR_WORDS.whoGoes(floor.number)}</h3>
         <p class="muted">{narrow ? FLOOR_WORDS.rowsNarrow : 'Tap a person to place them. Tap again to change rows, and once more to take them out. Two in front, three behind. Empty places stay empty.'}</p>
         <div class="roster compact pickable-roster">

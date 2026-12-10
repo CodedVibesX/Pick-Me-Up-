@@ -12,11 +12,10 @@ import type { Action, Banner, GameState, HeroDef, HeroState, Job, SummonResult }
 import { PLAYING_NAME, SLOT_KEYS, createStore, readSave, slotWriter, type KeyStore, type Slot, type Store } from '../ports/saves';
 import { hasVoice, speak, type Moment } from '../ports/voice';
 import { Binding } from './Binding';
-import { BuildingView, MendButton } from './Buildings';
-import { outFor } from '../engine/buildings';
+import { BuildingDoors, BuildingView, MendButton, hurtLine, lostDayLine } from './Buildings';
 import { Climb } from './Climb';
 import { COMING_SOON, FLOOR_WORDS, PLACES, ROLE_WORD, SAVES, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
-import { GiftPanel, MoodTag, bondFill } from './Gifts';
+import { GiftPanel, MoodTag, QuickGift, bondFill } from './Gifts';
 import { CardWords, Hall, Portrait, Stars } from './Hall';
 import { HallmarkPanel } from './Hallmarks';
 import { Dining, Reports, Track, reportStrip, skillRows, statusWord, trainingNote } from './Island';
@@ -24,7 +23,7 @@ import { Meter, Panel, WardenSays } from './parts';
 import { HallNotes, RequestNote } from './Requests';
 import { Boundary, RawTexts, Saves, freshSeed, type Edges, type Opening } from './Saves';
 import { RunDoor, RunScreen, StonePurse } from './StoneRun';
-import { RiseLine, TemperPanel, TemperingView, WallNote } from './Tempering';
+import { CardWaits, RiseLine, TemperDoor, TemperPanel, TemperingView, WallNote } from './Tempering';
 
 // ----- the edges of the page, with real defaults -----
 
@@ -423,6 +422,7 @@ function Game(props: GameProps) {
             <em>Read</em>
           </button>
         )}
+        <CardWaits game={game} onOpen={() => setView({ name: 'tempering' })} />
         <HallNotes game={game} dispatch={dispatch} onHero={(id) => setView({ name: 'hero', id })} />
         <Hall game={game} onPlace={openPlace} onHero={(id) => setView({ name: 'hero', id })} onTalk={(id) => setView({ name: 'chat', id })} />
         <footer class="doors">
@@ -450,6 +450,8 @@ function Game(props: GameProps) {
             </button>
           )}
           <RunDoor game={game} onOpen={() => setView({ name: 'run' })} />
+          <TemperDoor game={game} onOpen={() => setView({ name: 'tempering' })} />
+          <BuildingDoors game={game} places={PLACES} onOpen={openPlace} />
           <span class="door">Exploration <em>{game.highestFloor >= 10 ? FLOOR_WORDS.exploreLater : 'locked until floor 10'}</em></span>
           <span class="spacer" />
           <button class="door open saves-door" onClick={openSaves}>
@@ -662,17 +664,28 @@ function Roster(props: { game: GameState; dispatch: (a: Action) => GameState; on
         </p>
       )}
       <div class="roster">
-        {props.game.roster.map((h) => (
-          <button key={h.id} class={'tile' + (h.named ? '' : ' spare')} onClick={() => h.named && props.onHero(h.id)}>
-            <Portrait hero={h} list />
-            <strong>{h.name}</strong>
-            <Stars star={h.star} birth={h.birthStar} />
-            <span class="muted">
-              {h.named ? (h.climber ? 'Climber' : 'Trainee') : 'Spare hand'} · Lv {h.level}
-            </span>
-            {h.named && <span class={'status' + (h.morale < 20 || h.refusing.length > 0 || h.hurt || h.job === 'none' ? ' warn' : '')}>{statusWord(h)}</span>}
-          </button>
-        ))}
+        {props.game.roster.map((h) => {
+          const tile = (
+            <button key={h.id} class={'tile' + (h.named ? '' : ' spare')} onClick={() => h.named && props.onHero(h.id)}>
+              <Portrait hero={h} list />
+              <strong>{h.name}</strong>
+              <Stars star={h.star} birth={h.birthStar} />
+              <span class="muted">
+                {h.named ? (h.climber ? 'Climber' : 'Trainee') : 'Spare hand'} · Lv {h.level}
+              </span>
+              {h.named && <span class={'status' + (h.morale < 20 || h.refusing.length > 0 || h.hurt || h.job === 'none' ? ' warn' : '')}>{statusWord(h)}</span>}
+            </button>
+          );
+          // A hero whose liked kind is known gets one press for a gift of it, beside the tile and not inside it.
+          return QuickGift.shows(props.game, h) ? (
+            <div key={h.id} class="roster-cell">
+              {tile}
+              <QuickGift game={props.game} hero={h} dispatch={props.dispatch} />
+            </div>
+          ) : (
+            tile
+          );
+        })}
       </div>
     </Panel>
   );
@@ -743,7 +756,7 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
           {hero.hurt && (
             <p class="plain death-line">
               <span class="system">Needs a rest! </span>
-              {hero.name} is hurt and cannot go up {outFor(props.game, hero) > 1 ? `for ${outFor(props.game, hero)} days` : 'until the next day'}.
+              {hurtLine(props.game, hero)}
             </p>
           )}
           <MendButton game={props.game} hero={hero} dispatch={props.dispatch} />
@@ -765,7 +778,7 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
             )}
           </div>
           <p class="muted">
-            {hero.hurt && 'A day lost to a strain gives no rest and no training. '}
+            {hero.hurt && lostDayLine(props.game, hero) + ' '}
             {hero.job === 'none' && 'Idle heroes lose 2 Mood on each day they do not climb.'}
             {hero.job === 'rest' && (hero.climber ? 'Resting gives a Climber 8 Mood on each day they do not climb.' : 'Resting gives a Trainee 4 Mood each day.')}
             {hero.job === 'training' && trainingNote(hero, props.game)}

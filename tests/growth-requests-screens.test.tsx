@@ -58,7 +58,7 @@ describe('the Hall card', () => {
     expect(text).toContain(W.request);
     expect(text).toContain(name);
     expect(text).toContain(`${name} asks for a day off.`);
-    expect(text).toContain(`Yes: ${name} rests until the day turns. Kept: +8 Mood and 2 Bond progress.`);
+    expect(text).toContain(`Yes: ${name} rests until the day turns, then goes back to the job they had. Kept: +8 Mood and 2 Bond progress.`);
     expect(text).toContain('A broken Promise costs 15 Mood and 2 Bond progress.');
     expect(text).toContain('No: costs 5 Mood.');
     expect(text).toContain('Waits until the end of Day 5. Left unanswered, it costs 10 Mood.');
@@ -94,8 +94,9 @@ describe('the Hall card', () => {
     const s = game(ask('thing', 'iron'));
     const el = await open(s);
     const name = tobinOf(s).name;
-    expect(cardText(el)).toContain(`${name} asks if there is any iron and steel to be had.`);
-    expect(cardText(el)).toContain('Yes: buys a good whetstone for 800 Grit and gives it. +11 Mood, 4 Bond progress and a point of skill practice.');
+    expect(cardText(el)).toContain(`${name} asks if a good whetstone can be had.`);
+    // Tobin has no shown skill the track could raise yet, so the card promises no practice.
+    expect(cardText(el)).toContain('Yes: buys a good whetstone for 800 Grit and gives it. +11 Mood and 4 Bond progress.');
     expect(cardText(el)).not.toContain('broken Promise');
     expect(yesButton(el).textContent).toBe('Yes, for 800 Grit');
     await press(el, '.request-answers button', 'Yes, for 800 Grit');

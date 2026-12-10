@@ -39,7 +39,10 @@ describe('the hero page', () => {
     const kit = makeHero('kit', 'back', 3, { skillRanks: { kit_dark_shot: 3 } });
     let el = await heroPage([kit], 'Kit');
     expect(find(el, '.skills li', 'Dark Shot')!.textContent).toContain('Rank 3 of 5');
+    // Before floor 6 the cap holds at 5 whatever the level.
     el = await heroPage([kit], 'Kit', {}, 3);
+    expect(find(el, '.skills li', 'Dark Shot')!.textContent).toContain('Rank 3 of 5');
+    el = await heroPage([kit], 'Kit', { highestFloor: 6 }, 3);
     expect(find(el, '.skills li', 'Dark Shot')!.textContent).toContain('Rank 3 of 7');
     // Kill line: skillRows called without the game reads the cap as 5.
     expect(find(el, '.skills li', 'Dark Shot')!.textContent).not.toContain('Rank 3 of 5');
@@ -126,7 +129,7 @@ describe('the track', () => {
   });
 
   it('names the skill in training with its rank, Seasoned once it is, and what the very next rank gives', () => {
-    const s = withLevel(hall([], 1), 6);
+    const s = withLevel(hall([], 1, { highestFloor: 6 }), 6);
     expect(trainingNote(trainee({ kit_dark_shot: 6 }), s)).toBe('Dark Shot (Seasoned), Rank 6: 0 of 12 points to Rank 7. Top rank for now: 10.');
     expect(trainingNote(trainee({ kit_dark_shot: 5 }), s)).toBe('Dark Shot, Rank 5: 0 of 10 points to Rank 6. Top rank for now: 10. Rank 6: Seasoned!');
     const fergus = makeHero('fergus', 'front', 4, { job: 'training', skillRanks: { fergus_gate_shove: 5, fergus_next_watch: 3 } });
@@ -170,7 +173,9 @@ describe('the report strip', () => {
   it('counts the kinds of line that growth added', () => {
     const s = hall([makeHero('kit', 'back', 3)], 1);
     const withLines = (lines: GameState['reports'][number]['lines']): GameState => ({ ...s, reports: [{ day: 4, cause: 'away', lines, complaint: null }] });
-    expect(reportStrip(withLines([{ kind: 'lit' }]))).toBe('Day 4: a new place opened.');
+    // The Tempering House was always on the island: the strip says Promotion is open, not that a place opened.
+    expect(reportStrip(withLines([{ kind: 'lit' }]))).toBe('Day 4: Promotion is open.');
+    expect(reportStrip(withLines([{ kind: 'promise', id: 'kit', outcome: 'kept' }]))).toBe('Day 4: a promise settled.');
     expect(reportStrip(withLines([{ kind: 'opens', what: 'run' }, { kind: 'opened', place: 'track' }]))).toBe('Day 4: a new place opened.');
     expect(reportStrip(withLines([{ kind: 'request', id: 'kit', ask: 'rest' }]))).toBe('Day 4: a new request.');
     expect(reportStrip(withLines([{ kind: 'requestLapsed', id: 'kit' }]))).toBe('Day 4: a request lapsed.');

@@ -3,6 +3,7 @@
 // Every number a tuner may want to change is in one of the tables at the top of this file.
 
 import type { ClimbOutcome, GameState, SkillEffect } from './types';
+import { OPENS } from './opens';
 import { gainProgress, rankCap } from './progress';
 
 // ----- the tables --------------------------------------------------------------
@@ -14,7 +15,7 @@ import { gainProgress, rankCap } from './progress';
 export const RANK_SLOPES = { low: 0.1, high: 0.05, turn: 5 };
 
 /** The highest floor that must be cleared before a climb grows skills, or a skill's rank table or seasoned effect acts. */
-export const GROWTH_FLOOR = 6;
+export const GROWTH_FLOOR = OPENS.growth;
 
 /**
  * What a skill with no number to grow gains from rank, keyed on the kind of effect.

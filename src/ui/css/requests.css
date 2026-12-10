@@ -38,3 +38,8 @@
 .request-note {
   margin: 0.5rem 0;
 }
+
+/* The name that opens a hero's page from the request card: 44 px to fit a finger. */
+.request-card button {
+  min-height: 44px;
+}

@@ -50,3 +50,10 @@
   gap: 0.35rem;
   margin: 0.5rem 0;
 }
+
+/* Every press of the buildings: 44 px to fit a finger. */
+.building button,
+.mend button,
+.track-upgrade button {
+  min-height: 44px;
+}

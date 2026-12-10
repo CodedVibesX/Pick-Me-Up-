@@ -15,7 +15,9 @@ import {
   sureCatalystOffer,
   trainingOffer,
 } from '../engine/buildings';
-import { rankCap, trainingLevel } from '../engine/progress';
+import { OPENS } from '../engine/opens';
+import { BASE_RANK_CAP, rankCap, rankCapHeld, trainingLevel } from '../engine/progress';
+import { castById } from '../data/cast';
 import type { GameState, HeroState } from '../engine/types';
 import type { Place } from './content';
 import { Panel } from './parts';
@@ -35,6 +37,8 @@ export const BUILDING_WORDS = {
   sure: (cost: number) => `Buy a sure one: ${keys(cost)}`,
   sureNote: 'The Guild sells sure ones. They always work!',
   sureShut: (floor: number) => `The Guild sells sure ones after floor ${floor}.`,
+  /** The hall while no measurer lives on the island, for a game that has had one. */
+  noMeasurer: 'The presses wait for a new measurer!',
   worked: 'It worked! One more catalyst, Master!',
   failed: 'No catalyst this time. The Grit is spent.',
   bought: 'One sure catalyst, bought!',
@@ -42,7 +46,13 @@ export const BUILDING_WORDS = {
   mendIntro: (cost: number) => `Mend one hurt hero a day, right away, for ${grit(cost)}! A mend heals a hurt and nothing else.`,
   nobodyHurt: 'Nobody is hurt. Wonderful!',
   outNext: 'Out until the next day.',
-  outMore: (days: number) => `Out for ${days} more days.`,
+  outMore: (days: number) => `Out for ${days} days, counting today.`,
+  /** On the hero page of a hurt hero: one line with the one count of days. */
+  hurtNext: (name: string) => `${name} is hurt and cannot go up until the next day.`,
+  hurtFor: (name: string, days: number) => `${name} is hurt and cannot go up for ${days} days, counting today.`,
+  /** Under the jobs of a hurt hero: a strain from the track, or a hurt from a Daily Expedition. */
+  lostToStrain: 'A day lost to a strain gives no rest and no training.',
+  lostToHurt: 'A day lost to a hurt gives no rest and no training.',
   mend: (cost: number) => `Mend: ${grit(cost)}`,
   spent: "One mend a day, and today's is used. The next one comes with the next day!",
   // The second ring.
@@ -52,6 +62,7 @@ export const BUILDING_WORDS = {
   // The training ground.
   trainingLevel: (level: number, top: number, rank: number) => `Training Ground level ${level} of ${top}. Top rank ${rank}.`,
   trainingNext: (rank: number) => `Next level: top rank ${rank}. One more place.`,
+  rankHeld: (rank: number, floor: number) => `Ranks past ${rank} open once Floor ${floor} is cleared. A new level gives its place at once!`,
   upgrade: (cost: string) => `Upgrade: ${cost}`,
   trainingTop: 'This is the top level!',
   needsRing: (cap: number) => `Levels above ${cap} need the Second Ring.`,
@@ -61,6 +72,10 @@ export const BUILDING_WORDS = {
   // The hall report.
   reportRecovery: (cost: number) => `The Recovery House is open! Mend a hurt hero for ${grit(cost)}.`,
   reportRing: (cost: number) => `The Second Ring is for sale, Master! ${grit(cost)}.`,
+  // The doors in the Hall footer.
+  hallDoor: (catalysts: number) => `${catalysts} ${catalysts === 1 ? 'catalyst' : 'catalysts'} in hand`,
+  recoveryDoor: (hurt: number) => (hurt === 0 ? 'nobody hurt' : `${hurt} hurt`),
+  ringDoor: (cost: number) => `for sale, ${grit(cost)}`,
 };
 
 const W = BUILDING_WORDS;
@@ -86,19 +101,47 @@ export function buildingShut(game: GameState, place: Place): boolean {
   return !placeOpen(game, place);
 }
 
+/** True while the Guild's sale of a sure catalyst is open: from its floor, whether or not a measurer lives. */
+export function sureOnSale(game: GameState): boolean {
+  return game.highestFloor >= R.sureFloor;
+}
+
+/**
+ * The Guild's sure catalyst: the button with its price, a note, and why it cannot be bought when it cannot.
+ * The measurers' hall and the Tempering House both show it, so a game with no measurer can still buy one.
+ */
+export function SureCatalystBuy(props: PressSlot & { label?: string; note?: string; onBought?: () => void }) {
+  const { game } = props;
+  const sure = sureCatalystOffer(game);
+  const buy = () => {
+    const next = props.dispatch({ type: 'makeCatalyst', sure: true });
+    if (next !== game) props.onBought?.();
+  };
+  const why = whyText(sure.why, 'keystones');
+  return (
+    <div class="building-buy sure-buy">
+      <button disabled={!sure.can} onClick={buy}>
+        {props.label ?? W.sure(sure.cost)}
+      </button>
+      <p class="muted">{sure.why === 'shut' ? W.sureShut(R.sureFloor) : (props.note ?? W.sureNote)}</p>
+      {why && <p class="muted">{why}</p>}
+    </div>
+  );
+}
+
+/** True if a measurer has ever lived on this island: one who was called, whether or not they live now. */
+function hadMeasurer(game: GameState): boolean {
+  return game.everOwned.some((id) => castById(id)?.role === 'caster') || game.ossuary.some((d) => d.named && castById(d.id)?.role === 'caster');
+}
+
 /** The measurers' hall: make a catalyst for Grit, or buy a sure one. */
 function MagicHall(props: PlaceViewSlot) {
   const { game } = props;
   const [last, setLast] = useState<'worked' | 'failed' | 'bought' | null>(null);
   const press = catalystOffer(game);
-  const sure = sureCatalystOffer(game);
   const makeOne = () => {
     const next = props.dispatch({ type: 'makeCatalyst', sure: false });
     if (next !== game) setLast(next.catalysts > game.catalysts ? 'worked' : 'failed');
-  };
-  const buySure = () => {
-    const next = props.dispatch({ type: 'makeCatalyst', sure: true });
-    if (next !== game) setLast('bought');
   };
   return (
     <div class="building">
@@ -110,13 +153,7 @@ function MagicHall(props: PlaceViewSlot) {
         <p class="system">{W.odds(Math.round(press.odds * 10))}</p>
         {whyText(press.why) && <p class="muted">{whyText(press.why)}</p>}
       </div>
-      <div class="building-buy">
-        <button disabled={!sure.can} onClick={buySure}>
-          {W.sure(sure.cost)}
-        </button>
-        <p class="muted">{sure.why === 'shut' ? W.sureShut(R.sureFloor) : W.sureNote}</p>
-        {whyText(sure.why, 'keystones') && <p class="muted">{whyText(sure.why, 'keystones')}</p>}
-      </div>
+      <SureCatalystBuy game={game} dispatch={props.dispatch} onBought={() => setLast('bought')} />
       {last && (
         <p class="system building-last" role="status">
           {W[last]}
@@ -190,13 +227,36 @@ function SecondRing(props: PlaceViewSlot) {
   );
 }
 
+/** The measurers' hall while no measurer lives: its sign, and the Guild's sure catalyst once that is on sale. */
+function ShutHall(props: PlaceViewSlot) {
+  const { game } = props;
+  const [bought, setBought] = useState(false);
+  return (
+    <div class="building">
+      <p class="system">{hadMeasurer(game) ? W.noMeasurer : (props.place.note ?? 'Locked.')}</p>
+      {sureOnSale(game) && (
+        <>
+          <p class="system">{W.inHand(game.catalysts)}</p>
+          <SureCatalystBuy game={game} dispatch={props.dispatch} onBought={() => setBought(true)} />
+          {bought && (
+            <p class="system building-last" role="status">
+              {W.bought}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 /** The screen of one building on the island. Before it opens, it says what its sign has always said. */
 export function BuildingView(props: PlaceViewSlot) {
   const { place } = props;
   const open = placeOpen(props.game, place);
   return (
     <Panel title={place.label} onBack={props.onBack}>
-      {!open && <p class="system">{place.note ?? 'Locked.'}</p>}
+      {!open && place.id === 'magic' && <ShutHall {...props} />}
+      {!open && place.id !== 'magic' && <p class="system">{place.note ?? 'Locked.'}</p>}
       {open && place.id === 'magic' && <MagicHall {...props} />}
       {open && place.id === 'recovery' && <RecoveryHouse {...props} />}
       {open && place.id === 'scaffold' && <SecondRing {...props} />}
@@ -210,10 +270,50 @@ export function MendButton(props: HeroPressSlot) {
   const spent = mendOffer(props.game, props.hero.id).why === 'spent';
   return (
     <p class="mend-row">
-      <span class="muted">{outText(props.game, props.hero)} </span>
       <Mend game={props.game} hero={props.hero} dispatch={props.dispatch} />
       {spent && <span class="muted"> {W.spent}</span>}
     </p>
+  );
+}
+
+/** The hurt line on the hero page, with the one count of days, and the line under the jobs. */
+export function hurtLine(game: GameState, hero: HeroState): string {
+  const days = outFor(game, hero);
+  return days > 1 ? W.hurtFor(hero.name, days) : W.hurtNext(hero.name);
+}
+
+/** The line under the jobs of a hurt hero: a hurt from a run lasts past the next day turn, a strain does not. */
+export function lostDayLine(game: GameState, hero: HeroState): string {
+  return hero.hurtUntil > game.day ? W.lostToHurt : W.lostToStrain;
+}
+
+/** One door in the Hall footer. */
+function Door(props: { label: string; note: string; onOpen: () => void; cls: string }) {
+  return (
+    <button class={'door open ' + props.cls} onClick={props.onOpen}>
+      {props.label} <em>{props.note}</em>
+    </button>
+  );
+}
+
+/**
+ * The doors of the buildings in the Hall footer, each once its place is open: the measurers' hall while a measurer
+ * lives or once the Guild sells a sure catalyst, the recovery house from its floor, and the second ring from its
+ * floor until it is bought. On a phone the island picture is small, and a figure can stand on a place.
+ */
+export function BuildingDoors(props: { game: GameState; onOpen: (place: Place) => void; places: Place[] }) {
+  const { game } = props;
+  const place = (id: string) => props.places.find((p) => p.id === id);
+  const magic = place('magic');
+  const recovery = place('recovery');
+  const ring = place('scaffold');
+  const hurt = game.roster.filter((h) => h.named && h.hurt).length;
+  return (
+    <>
+      {magic && (hallOpen(game) || sureOnSale(game)) && <Door cls="hall-door" label={magic.label} note={W.hallDoor(game.catalysts)} onOpen={() => props.onOpen(magic)} />}
+      {recovery && recoveryOpen(game) && <Door cls="recovery-door" label={recovery.label} note={W.recoveryDoor(hurt)} onOpen={() => props.onOpen(recovery)} />}
+      {ring && game.highestFloor >= R.ringFloor && !hasRing(game) && <Door cls="ring-door" label={ring.label} note={W.ringDoor(R.ringGrit)} onOpen={() => props.onOpen(ring)} />}
+    </>
   );
 }
 
@@ -224,6 +324,7 @@ export function TrackUpgrade(props: PressSlot) {
   return (
     <div class="track-upgrade">
       <p class="system">{W.trainingLevel(trainingLevel(game), R.trainingCap, rankCap(game))}</p>
+      {(rankCapHeld(game) || (offer && game.highestFloor < OPENS.growth)) && <p class="muted rank-held">{W.rankHeld(BASE_RANK_CAP, OPENS.growth)}</p>}
       {offer ? (
         <div class="building-buy">
           <p class="system">{W.trainingNext(offer.rankCap)}</p>

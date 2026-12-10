@@ -4,13 +4,11 @@
 
 import { HALLMARKS, type HallmarkDef } from '../data/hallmarks';
 import { lot } from './lots';
+import { OPENS } from './opens';
 import type { Action, ClimbOutcome, GameState, HeroState } from './types';
 
 /** The floor whose clear wakes hallmarks. */
-export const HALLMARK_FLOOR = 6;
-
-/** Hallmark slots by current star, for stars 1 to 7. */
-const SLOTS = [0, 0, 0, 1, 2, 3, 4];
+export const HALLMARK_FLOOR = OPENS.hallmarks;
 
 /** The lowest birth star that comes with a hallmark of one's own. */
 export const OWN_FROM_BIRTH = 4;
@@ -56,9 +54,14 @@ export function hallmarksOf(state: GameState, hero: HeroState): string[] {
   return awake(state) ? heldBy(hero) : [];
 }
 
-/** How many hallmark slots a hero of this star has. */
-export function slotsAt(star: number): number {
-  return SLOTS[star - 1] ?? 0;
+/**
+ * How many hallmark slots this hero has: one for their own if they were born with it, and one for each tempering.
+ * Every slot can be filled: their own fills itself, and each tempering offers a choice of two for the slot it adds.
+ */
+export function slotsOf(hero: HeroState): number {
+  const own = ownHallmark(hero) ? 1 : 0;
+  const tempered = Number.isInteger(hero.star) && Number.isInteger(hero.birthStar) ? Math.max(0, hero.star - hero.birthStar) : 0;
+  return own + tempered;
 }
 
 /**
@@ -101,7 +104,7 @@ export function hallmarkAct(state: GameState, action: Action): GameState {
   const hero = state.roster.find((h) => h.id === action.id);
   if (!hero || !hero.hallmarkOffer || !hero.hallmarkOffer.includes(action.hallmark)) return state;
   if (!defOf(action.hallmark) || heldBy(hero).includes(action.hallmark)) return state;
-  if (heldBy(hero).length >= slotsAt(hero.star)) return state;
+  if (heldBy(hero).length >= slotsOf(hero)) return state;
   const picked: HeroState = { ...hero, hallmarks: [...hero.hallmarks, action.hallmark], hallmarkOffer: null };
   const flag = shownFlag(hero.id, action.hallmark);
   return {
@@ -113,12 +116,12 @@ export function hallmarkAct(state: GameState, action: Action): GameState {
 
 /**
  * A loaded hero with the two hallmark fields sound: picked ids the table knows, with no repeats and not the one of
- * their own from birth, no more than the slots of their star leave free; and an offer of two different known ids, or null.
+ * their own from birth, no more than one for each tempering; and an offer of two different known ids, or null.
  */
 export function repairHallmarks(hero: HeroState): HeroState {
   const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
   const own = ownHallmark(hero);
-  const free = Math.max(0, slotsAt(hero.star) - (own ? 1 : 0));
+  const free = Math.max(0, slotsOf(hero) - (own ? 1 : 0));
   const kept: string[] = [];
   for (const id of texts(hero.hallmarks) ? hero.hallmarks : []) {
     if (kept.length >= free) break;

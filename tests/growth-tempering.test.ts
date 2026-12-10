@@ -366,14 +366,15 @@ describe('the lit door', () => {
   it('the hook gives the line only when the flag is not set and someone qualifies', () => {
     const s = ready();
     const turned = temperOnDay(s, s, 'away');
-    expect(turned.lines).toEqual([{ kind: 'lit' }]);
+    // The line names the hero who is ready, so the report can say who.
+    expect(turned.lines).toEqual([{ kind: 'lit', id: 'tobin' }]);
     expect(turned.state.flags).toEqual([LIT_FLAG]);
     expect(temperOnDay(turned.state, s, 'clear')).toEqual({ state: turned.state, lines: [] });
   });
 
   it('a hero who qualifies but is hurt still lights it: the door shows what they need', () => {
     const s = ready({}, { hurt: true });
-    expect(temperOnDay(s, s, 'away').lines).toEqual([{ kind: 'lit' }]);
+    expect(temperOnDay(s, s, 'away').lines).toEqual([{ kind: 'lit', id: 'tobin' }]);
   });
 });
 
@@ -437,7 +438,8 @@ describe('a lean of one\'s own', () => {
         expect(Math.abs(plain / N - leaned / N), `${role} ${lean.up} ${lean.down}`).toBeLessThan(0.04);
       }
     }
-  });
+    // Hundreds of thousands of level rises: under a full run with every file at once it needs more than the default.
+  }, 60_000);
 
   it('shapes growth from level 6 and keeps what the last level added', () => {
     const h = makeHero('vida', 'scout', 3, { level: 5, xp: 0 });

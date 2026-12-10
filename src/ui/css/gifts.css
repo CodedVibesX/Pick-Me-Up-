@@ -50,3 +50,28 @@
   display: block;
   font-size: 0.85em;
 }
+
+/* Every press of the store, and the one press gift on the roster list: 44 px to fit a finger. */
+.gift-panel button,
+.quick-gift button {
+  min-height: 44px;
+}
+
+/* A roster tile with its one press gift under it. */
+.roster-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.roster-cell .tile {
+  flex: 1;
+}
+
+.quick-gift {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85em;
+}

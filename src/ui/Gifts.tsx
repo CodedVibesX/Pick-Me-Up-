@@ -3,9 +3,11 @@
 import { useState } from 'preact/hooks';
 import { GIFTS, GIFT_KINDS, GIFT_TIERS, type GiftDef } from '../data/gifts';
 import { favourShare, FAVOUR_FILL } from '../engine/favour';
-import { GIFT_MOOD, GIFT_STING, giftRefusal, knownReaction, priceOf, reactionOf, storeOpen, type Reaction } from '../engine/gifts';
+import { GIFT_MOOD, GIFT_STING, cheapestOf, giftRefusal, knownReaction, priceOf, reactionOf, storeOpen, type Reaction } from '../engine/gifts';
+import { MEAL_MOOD } from '../engine/island';
 import { lowInFight } from '../engine/mood';
-import type { HeroState } from '../engine/types';
+import { rankCap, trainingTarget } from '../engine/progress';
+import type { GameState, HeroState } from '../engine/types';
 import type { HeroPressSlot, HeroSlot, ReportWords } from './slots';
 import './css/gifts.css';
 
@@ -15,7 +17,9 @@ export const GIFT_WORDS = {
   close: 'Close the store',
   heading: 'Guild Store',
   intro: (name: string) => `Treat ${name}! One gift a day for each hero.`,
-  odds: `A gift they like: +${GIFT_MOOD} Mood, a point of skill practice, and Bond progress. Some heroes are picky: a gift they mind costs ${GIFT_STING} Mood.`,
+  /** What a liked gift gives this hero: Mood always, practice and Bond progress only when they can be had. */
+  odds: (practice: boolean, bond: boolean) =>
+    `A gift they like: +${GIFT_MOOD} Mood${practice && bond ? ', a point of skill practice, and Bond progress' : practice ? ' and a point of skill practice' : bond ? ' and Bond progress' : ''}. Some heroes are picky: a gift they mind costs ${GIFT_STING} Mood.`,
   bondTiers: (low: number, high: number, keys: number) => `Bond progress for a liked gift: ${low} for ${GIFT_TIERS.low.grit} Grit, ${high} for ${GIFT_TIERS.high.grit} Grit, ${keys} for ${GIFT_TIERS.keys.keystones} Keystones.`,
   wallet: (grit: number, keystones: number) => `You have ${grit} Grit and ${keystones} Keystones.`,
   pushed: 'Top picks! Everyone loves these!',
@@ -37,12 +41,25 @@ export const GIFT_WORDS = {
   lowMood: 'Low Mood',
   lowMoodMeans: 'softer hits, skips Focus orders',
   storeOpens: 'The Guild Store is open, Master! Treat your heroes from their page!',
+  /** The one press gift on the roster list. */
+  quick: (thing: string, price: string) => `Give ${thing}: ${price}`,
+  quickToday: "Today's gift is given!",
 };
 
 /** The fill of the Bond meter out of 1: the bond, plus the share toward its next step while favour can still raise it. */
 export function bondFill(hero: HeroState): number {
   const toNext = hero.bond < FAVOUR_FILL.length ? favourShare(hero) : 0;
   return Math.min(5, hero.bond + toNext) / 5;
+}
+
+/** True when a liked gift would give this hero a point of skill practice: some skill can still take it. */
+export function canPractise(game: GameState, hero: HeroState): boolean {
+  return trainingTarget(hero, rankCap(game)) !== null;
+}
+
+/** True when a liked gift would give this hero Bond progress: favour fills the bond only up to its third step. */
+export function canGainBond(hero: HeroState): boolean {
+  return hero.bond < FAVOUR_FILL.length;
 }
 
 const priceText = (thing: GiftDef): string => {
@@ -116,8 +133,8 @@ export function GiftPanel(props: HeroPressSlot) {
     <div class="gift-panel open">
       <h3>{GIFT_WORDS.heading}</h3>
       <p class="system">{GIFT_WORDS.intro(hero.name)}</p>
-      <p class="muted">{GIFT_WORDS.odds}</p>
-      <p class="muted">{GIFT_WORDS.bondTiers(t.low.favour, t.high.favour, t.keys.favour)}</p>
+      <p class="muted">{GIFT_WORDS.odds(canPractise(game, hero), canGainBond(hero))}</p>
+      {canGainBond(hero) && <p class="muted">{GIFT_WORDS.bondTiers(t.low.favour, t.high.favour, t.keys.favour)}</p>}
       <p class="muted gift-wallet">{GIFT_WORDS.wallet(game.grit, game.keystones)}</p>
       {said && <p class="plain gift-said">{said}</p>}
       {blocked && <p class="plain gift-blocked">{blocked}</p>}
@@ -143,15 +160,56 @@ export function GiftPanel(props: HeroPressSlot) {
   );
 }
 
-/** By the Mood meter on the hero page, and on each row of the party picker: Low Mood, and what it means. Draws no button. */
+/**
+ * By the Mood meter on the hero page, and on each row of the party picker: Low Mood, and what it means. Draws no
+ * button. It judges mood as the fight will: a climber eats a meal that is ready before the climb starts.
+ */
 export function MoodTag(props: HeroSlot) {
-  if (!lowInFight(props.game, props.hero)) return null;
+  const { game, hero } = props;
+  const fed = game.meal && hero.named && hero.climber;
+  const going = fed ? { ...hero, morale: Math.min(100, hero.morale + MEAL_MOOD) } : hero;
+  if (!lowInFight(game, going)) return null;
   return (
     <span class="mood-tag">
       <strong>{GIFT_WORDS.lowMood}</strong>: {GIFT_WORDS.lowMoodMeans}
     </span>
   );
 }
+
+/** The cheapest thing of a kind this hero is known to like, or null when no liked kind is known yet. */
+function quickThing(hero: HeroState): GiftDef | null {
+  const known = GIFT_KINDS.filter((k) => knownReaction(hero, k.id) === 'liked')
+    .map((k) => cheapestOf(k.id))
+    .filter((g): g is GiftDef => !!g);
+  const cost = (g: GiftDef) => priceOf(g).grit + priceOf(g).keystones * 1000;
+  return [...known].sort((a, b) => cost(a) - cost(b))[0] ?? null;
+}
+
+/**
+ * On the roster list, beside a named hero whose liked kind is known: one press gives the cheapest thing of that kind.
+ * Off, with why, when today's gift is given or the price cannot be paid. The store on the hero page stays for finding
+ * out what a hero likes.
+ */
+export function QuickGift(props: HeroPressSlot) {
+  const { game, hero, dispatch } = props;
+  const thing = quickThing(hero);
+  if (!thing || !QuickGift.shows(game, hero)) return null;
+  const why = giftRefusal(game, hero.id, thing.id);
+  const name = thing.name[0].toLowerCase() + thing.name.slice(1);
+  return (
+    <div class="quick-gift">
+      <button class="small" disabled={!!why} onClick={() => dispatch({ type: 'giveGift', id: hero.id, thing: thing.id })}>
+        {GIFT_WORDS.quick(name, priceText(thing))}
+      </button>
+      {why === 'today' && <span class="muted">{GIFT_WORDS.quickToday}</span>}
+      {why === 'price' && <span class="muted">{GIFT_WORDS.short}</span>}
+      {(why === 'refusing' || why === 'climbing') && <span class="muted">{GIFT_WORDS.refusal[why](hero.name)}</span>}
+    </div>
+  );
+}
+
+/** True when the roster list shows a one press gift for this hero: the store is open and a liked kind is known. */
+QuickGift.shows = (game: GameState, hero: HeroState): boolean => storeOpen(game) && hero.named && quickThing(hero) !== null;
 
 /** The words for the gifts' own lines of the hall report. */
 export const reportText: ReportWords = (_game, line) => (line.kind === 'opens' && line.what === 'store' ? GIFT_WORDS.storeOpens : '');

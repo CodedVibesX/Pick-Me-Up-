@@ -10,18 +10,22 @@ import type { DayCause, DayTurn } from './dayHook';
 import { softCost, withFavour } from './favour';
 import { canPay, cheapestOf, giveThing, likedKinds, storeOpen } from './gifts';
 import { lot } from './lots';
-import type { Action, ClimbSetup, GameState, HeroState, ReportLine, RequestState } from './types';
+import { OPENS } from './opens';
+import { trackPlaces } from './progress';
+import type { Action, ClimbSetup, ClimbState, GameState, HeroState, Job, PromiseOutcome, ReportLine, RequestState } from './types';
 
 /** Every number of requests, in one place for the tuner. */
 export const REQUEST_NUMBERS = {
   /** The floor whose first clear lets requests begin. */
-  floor: 5,
+  floor: OPENS.requests,
   /** Day turns after one request closes before the next can come. */
   gap: 2,
   /** The chance that a request comes on a day turn when one may. */
   chance: 0.6,
   /** Day turns an unanswered request waits before it lapses. */
   lapse: 2,
+  /** Day turns after a yes that a promise of company waits for the next climb before it comes to nothing. */
+  promiseDays: 4,
   /** Day turns running out on climbs or runs that make a hero want a day off. */
   daysOut: 3,
   /** Under this mood a hero wants a day off. */
@@ -63,11 +67,18 @@ export function kindWord(kind: string): string {
   return name[0].toLowerCase() + name.slice(1);
 }
 
+/** The thing a request of this kind names: the cheapest thing of the kind, in small letters, such as "a pot of pine tar". */
+export function thingWord(kind: string): string {
+  const thing = cheapestOf(kind);
+  if (!thing) return kindWord(kind);
+  return thing.name[0].toLowerCase() + thing.name.slice(1);
+}
+
 /** Fills the slots of a line for this request. */
 function filled(state: GameState, r: { id: string; kind: AskKind; what?: string }, text: string): string {
   return text
     .replace('{name}', nameOf(state, r.id))
-    .replace('{thing}', r.kind === 'thing' && r.what ? kindWord(r.what) : '')
+    .replace('{thing}', r.kind === 'thing' && r.what ? thingWord(r.what) : '')
     .replace('{other}', r.kind === 'company' && r.what ? nameOf(state, r.what) : '');
 }
 
@@ -145,6 +156,16 @@ function mapHero(state: GameState, id: string, change: (h: HeroState) => HeroSta
   return { ...state, roster: state.roster.map((h) => (h.id === id ? change(h) : h)) };
 }
 
+/**
+ * The job a hero given a day off goes back to when the promise settles: the one they had, if they still rest and the
+ * job has room. A place at the track that was taken meanwhile leaves them resting.
+ */
+function jobBack(state: GameState, hero: HeroState, was: Job | undefined): Job {
+  if (!was || hero.job !== 'rest') return hero.job;
+  if (was === 'training' && state.roster.filter((h) => h.id !== hero.id && h.job === 'training').length >= trackPlaces(state)) return hero.job;
+  return was;
+}
+
 /** Closes the open request as it ended: mood, favour and a memory line for the one who asked. */
 function settle(state: GameState, outcome: AskOutcome, day: number): GameState {
   const r = state.request!;
@@ -153,6 +174,11 @@ function settle(state: GameState, outcome: AskOutcome, day: number): GameState {
   const closed = { ...state, request: null, lastRequestDay: day };
   return mapHero(closed, r.id, (hero) => {
     let h = hero;
+    // A day off ends when its promise settles, kept or broken: the hero goes back to the job they had.
+    if (r.kind === 'rest' && r.promised) {
+      const job = jobBack(state, hero, r.was);
+      if (job !== hero.job) h = { ...h, job };
+    }
     if (outcome === 'kept') h = withFavour({ ...h, morale: Math.min(100, h.morale + n.keptMood) }, n.keptFavour);
     else if (outcome === 'broken') h = withFavour(softCost(h, n.brokenCost), -n.brokenFavour);
     else if (outcome === 'no') h = softCost(h, n.noCost);
@@ -170,6 +196,8 @@ export function answerRefusal(state: GameState, yes: boolean): AnswerRefusal | n
   const hero = named(state, r.id);
   if (!hero) return 'gone';
   if (!yes) return null;
+  // Nobody is promised a place beside someone who is gone.
+  if (r.kind === 'company' && !(r.what && named(state, r.what))) return 'gone';
   // A day off cannot be given to someone who has already been out today.
   if (r.kind === 'rest' && hero.climbed) return 'out';
   if (r.kind === 'thing') {
@@ -189,19 +217,26 @@ export function requestsAct(state: GameState, action: Action): GameState {
     const given = giveThing(state, r.id, r.what!);
     return given ? settle(given, 'kept', state.day) : state;
   }
-  const promised: GameState = { ...state, request: { ...r, promised: true } };
-  if (r.kind === 'company') return promised;
-  // A day off: the hero rests from now. If the cook is sent to rest, the meal is thrown away, as with any job change.
+  // The promise counts its days from the yes.
+  if (r.kind === 'company') return { ...state, request: { ...r, since: state.day, promised: true } };
+  // A day off: the hero rests from now, and the job they had is kept to give back when it ends.
+  // If the cook is sent to rest, the meal is thrown away, as with any job change.
   const hero = named(state, r.id)!;
   const meal = hero.job === 'cook' ? false : state.meal;
-  return mapHero({ ...promised, meal }, r.id, (h) => ({ ...h, job: 'rest', push: false }));
+  const request: RequestState = hero.job === 'rest' ? { ...r, promised: true } : { ...r, promised: true, was: hero.job };
+  return mapHero({ ...state, request, meal }, r.id, (h) => ({ ...h, job: 'rest', push: false }));
 }
 
-/** Closes a request whose hero is dead or bound, at no cost. Every action passes through this. */
+/**
+ * Closes a request whose hero is dead or bound, at no cost. A request to go up beside someone who is dead or bound
+ * comes to nothing at once, also at no cost, and the one who asked remembers it. Every action passes through this.
+ */
 export function requestsAfter(state: GameState): GameState {
   const r = state.request;
-  if (!r || named(state, r.id)) return state;
-  return { ...state, request: null, lastRequestDay: state.day };
+  if (!r) return state;
+  if (!named(state, r.id)) return { ...state, request: null, lastRequestDay: state.day };
+  if (r.kind === 'company' && !(r.what && named(state, r.what))) return settle(state, 'void', state.day);
+  return state;
 }
 
 /** Is this a request the rules could read, from a named hero who lives here? */
@@ -210,11 +245,13 @@ function requestSound(game: GameState, v: unknown): v is RequestState {
   const r = v as Partial<RequestState>;
   if (typeof r.id !== 'string' || !game.roster.some((h) => h.id === r.id && h.named)) return false;
   if (!Number.isInteger(r.since) || (r.since as number) < 0 || typeof r.promised !== 'boolean') return false;
-  if (r.kind === 'rest') return r.what === undefined;
+  if (r.kind === 'rest') return r.what === undefined && (r.was === undefined || JOBS.includes(r.was));
   if (r.kind === 'thing') return typeof r.what === 'string' && GIFT_KINDS.some((k) => k.id === r.what);
   if (r.kind === 'company') return typeof r.what === 'string';
   return false;
 }
+
+const JOBS: Job[] = ['none', 'rest', 'training', 'cook'];
 
 /** A loaded game with its request kept only if it is sound and its hero lives, and null otherwise. */
 export function repairRequests(game: GameState): GameState {
@@ -242,10 +279,14 @@ export function requestsOnDay(state: GameState, prior: GameState, _cause: DayCau
       // Kept if the hero stayed home and kept resting until the day turned. A climb or a run breaks it.
       const was = prior.roster.find((h) => h.id === r.id);
       const went = !!was?.climbed || hero.daysOut > 0;
-      s = settle(s, went || was?.job !== 'rest' ? 'broken' : 'kept', day);
-    } else if (r.kind === 'company' && !hero.climber) {
-      // One who is no longer a climber has no next climb to keep it on.
+      const outcome = went || was?.job !== 'rest' ? 'broken' : 'kept';
+      s = settle(s, outcome, day);
+      lines.push({ kind: 'promise', id: r.id, outcome });
+    } else if (r.kind === 'company' && (!hero.climber || day - r.since >= REQUEST_NUMBERS.promiseDays)) {
+      // One who is no longer a climber has no next climb to keep it on, and a promise nobody could keep for days
+      // comes to nothing rather than block every request after it.
       s = settle(s, 'void', day);
+      lines.push({ kind: 'promise', id: r.id, outcome: 'void' });
     }
   }
   const fresh = drawRequest(s);
@@ -256,16 +297,36 @@ export function requestsOnDay(state: GameState, prior: GameState, _cause: DayCau
   return { state: s, lines };
 }
 
+/** The codes a climb keeps in its scratch for a promise it settled as it set out. Nothing in the fight reads them. */
+const PROMISE_CODES: PromiseOutcome[] = ['kept', 'broken', 'void'];
+
+/** Settles the promise as the climb sets out, and marks the climb so its result card can say how it ended. */
+function settledByClimb(state: GameState, outcome: PromiseOutcome): GameState {
+  const id = state.request!.id;
+  const s = settle(state, outcome, state.day);
+  const climb = s.climb;
+  const at = climb ? climb.heroes.findIndex((h) => h.id === id) : -1;
+  if (!climb || at < 0) return s;
+  return { ...s, climb: { ...climb, scratch: { ...climb.scratch, promise: PROMISE_CODES.indexOf(outcome) + 1, promiseBy: at } } };
+}
+
 /** Called once a climb has started, with the party that went. Settles a promise that this party settles. */
 export function onClimbStart(state: GameState, setup: ClimbSetup): GameState {
   const r = state.request;
   if (!r || !r.promised) return state;
   const party = setup.slots.filter((id) => id !== '');
   if (!party.includes(r.id)) return state;
-  if (r.kind === 'rest') return settle(state, 'broken', state.day);
+  if (r.kind === 'rest') return settledByClimb(state, 'broken');
   if (r.kind !== 'company') return state;
-  if (r.what && party.includes(r.what)) return settle(state, 'kept', state.day);
+  if (r.what && party.includes(r.what)) return settledByClimb(state, 'kept');
   const other = r.what ? state.roster.find((h) => h.id === r.what) : undefined;
   const cannot = !other || other.hurt || other.refusing.length > 0 || !other.climber || other.job === 'cook';
-  return settle(state, cannot ? 'void' : 'broken', state.day);
+  return settledByClimb(state, cannot ? 'void' : 'broken');
+}
+
+/** The promise a climb settled as it set out, read back from its scratch for the result card, or null. */
+export function promiseOfClimb(climb: ClimbState): { id: string; outcome: PromiseOutcome } | null {
+  const outcome = PROMISE_CODES[(climb.scratch.promise ?? 0) - 1];
+  const hero = climb.heroes[climb.scratch.promiseBy ?? -1];
+  return outcome && hero ? { id: hero.id, outcome } : null;
 }

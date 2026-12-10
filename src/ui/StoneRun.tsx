@@ -26,7 +26,7 @@ export const RUN_WORDS = {
   todayStone: (stone: string) => `Today's stone: ${stone}.`,
   pitch: 'Pick one to three heroes. If anyone stays on their feet, they bring home a stone, and each of them gets a little skill practice too!',
   pickHint: 'Tap a hero to pick them. Tap again to take them out.',
-  whoStays: 'Hurt, worn down or sheared heroes, the Chef and spare hands stay home.',
+  whoStays: 'Heroes who are hurt, taking a break or at full Stress stay home, and so do the Chef and spare hands.',
   nobodyFit: 'Nobody is fit to go today.',
   climber: 'Climber',
   trainee: 'Trainee',
@@ -43,6 +43,8 @@ export const RUN_WORDS = {
     party: 'Pick one to three heroes.',
     unfit: 'Someone picked cannot go today.',
   } as Record<RunRefusal, string>,
+  /** The refusal while a Promotion card was left open, naming it. */
+  cardOpen: (name: string) => `Finish ${name}'s Promotion card first! It waits in the Hall.`,
   inHand: (n: number, stone: string) => (n === 0 ? 'Nothing in hand yet.' : `In hand: ${n} ${stone} stone${plural(n)}.`),
   choiceHead: 'Keep going, or come home?',
   secondChance: (n: number) => `Keep going: ${n} in 100 to find a second stone.`,
@@ -93,6 +95,8 @@ function Choose(props: ViewSlot) {
   const stone = STONE_NAME[stoneOfDay(game.day)];
   const why = runRefusal(game, ['?']);
   const blocked = why === 'shut' || why === 'spent' || why === 'busy' ? why : null;
+  // An open Promotion card is the only thing that can stop a run from the Hall with nothing in sight: name it.
+  const cardHero = game.temperCard && !game.climb && !game.lastResult && !game.run ? nameOf(game, game.temperCard.id) : null;
   const fit = game.roster.filter(canRun);
   const live = picked.filter((id) => fit.some((h) => h.id === id));
   const toggle = (h: HeroState) => setPicked(live.includes(h.id) ? live.filter((id) => id !== h.id) : live.length >= 3 ? live : [...live, h.id]);
@@ -101,7 +105,7 @@ function Choose(props: ViewSlot) {
     <Panel title={RUN_WORDS.door} onBack={props.onBack}>
       <div class="stone-run">
         {blocked ? (
-          <p class="system">{RUN_WORDS.refused[blocked]}</p>
+          <p class="system">{blocked === 'busy' && cardHero ? RUN_WORDS.cardOpen(cardHero) : RUN_WORDS.refused[blocked]}</p>
         ) : (
           <>
             <p class="system">{RUN_WORDS.todayStone(stone)}</p>
@@ -177,7 +181,7 @@ function Choice(props: ViewSlot & { run: RunState }) {
         <p class="system">{RUN_WORDS.onChanceHead}</p>
         <ul class="run-chances">
           {standing.map((h) => (
-            <li key={h.id}>{RUN_WORDS.chance(h.name, hurtChance(game, h, run.party, 2))}</li>
+            <li key={h.id}>{RUN_WORDS.chance(h.name, hurtChance(game, h, run.party, 2, standing.map((s) => s.id)))}</li>
           ))}
         </ul>
         <p class="muted">{RUN_WORDS.hurtMeans}</p>

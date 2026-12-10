@@ -65,10 +65,11 @@ export const HALLMARKS: HallmarkDef[] = [
     party: { limitPlus: 1 },
   },
   {
-    id: 'first_move', own: 'vida', name: 'First Move',
-    what: 'She acts before everyone in round 1 of each stage.',
-    line: '{name} saw their hands twitch and was already on them.',
-    hero: { firstPlus: 1 },
+    // The id stays as it was, so a save that has seen it still knows it.
+    id: 'first_move', own: 'vida', name: 'Quick Eyes',
+    what: 'Blows on her land 10 in 100 softer.',
+    line: '{name} reads the blow before it comes.',
+    hero: { takenCut: 10 },
   },
   {
     id: 'lifts_low_mood', own: 'ambrose', name: 'Lifts Low Mood',

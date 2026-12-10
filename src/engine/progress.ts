@@ -3,6 +3,7 @@
 
 import { castById } from '../data/cast';
 import { effectOf } from '../data/skills';
+import { OPENS } from './opens';
 import type { GameState, HeroState, SkillEffect } from './types';
 
 /** How many can train at the track at once, with the training ground at level 1. */
@@ -21,20 +22,42 @@ export const RANKLESS_KINDS: ReadonlySet<SkillEffect['kind']> = new Set<SkillEff
 /** Days at the track to take a skill from this rank to the next. */
 export const daysToNextRank = (rank: number) => 2 * rank;
 
-/** The training ground's level: a whole number from 1 to 6, and 1 when the save holds nothing sound. */
+/** The training ground's top level. */
+export const TRAINING_TOP = 6;
+
+/** The training ground's level: a whole number from 1 to its top, and 1 when the save holds nothing sound. */
 export function trainingLevel(state: GameState): number {
   const level = state.buildings?.training;
-  return Number.isInteger(level) && level >= 1 ? Math.min(6, level) : 1;
+  return Number.isInteger(level) && level >= 1 ? Math.min(TRAINING_TOP, level) : 1;
 }
 
-/** The highest rank any skill can reach in this game. 5 with the training ground at level 1. */
+/** The top rank a level of the training ground gives, once growth is awake: 5 at level 1, one more for each level. */
+export function rankCapAt(level: number): number {
+  return BASE_RANK_CAP - 1 + level;
+}
+
+/** The places at the track a level of the training ground gives: 3 at level 1, one more for each level. */
+export function placesAt(level: number): number {
+  return TRACK_PLACES - 1 + level;
+}
+
+/**
+ * The highest rank any skill can reach in this game. 5 with the training ground at level 1. Until the floor that wakes
+ * growth is cleared it stays at 5 whatever the level, so no rank past 5 ever acts in a fight before then.
+ */
 export function rankCap(state: GameState): number {
-  return 4 + trainingLevel(state);
+  if (state.highestFloor < OPENS.growth) return BASE_RANK_CAP;
+  return rankCapAt(trainingLevel(state));
+}
+
+/** True while the floor that wakes growth is not cleared and the training ground's level would give a higher cap. */
+export function rankCapHeld(state: GameState): boolean {
+  return rankCap(state) < rankCapAt(trainingLevel(state));
 }
 
 /** How many places the track has in this game. 3 with the training ground at level 1. */
 export function trackPlaces(state: GameState): number {
-  return TRACK_PLACES + trainingLevel(state) - 1;
+  return placesAt(trainingLevel(state));
 }
 
 /**

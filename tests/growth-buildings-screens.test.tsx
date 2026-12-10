@@ -3,6 +3,7 @@
 // every price and chance on screen before the press, and the plain line after it.
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { castById } from '../src/data/cast';
 import { CATALYST_ODDS } from '../src/engine/buildings';
 import { lot } from '../src/engine/lots';
 import type { GameState, ReportLine } from '../src/engine/types';
@@ -36,11 +37,28 @@ function saltWhere(works: boolean): number {
 const button = (el: HTMLElement, text: string) => find(el, 'button', text) as HTMLButtonElement | undefined;
 
 describe("the measurers' hall", () => {
-  it('keeps its sign while no measurer lives, and sells nothing then', async () => {
-    const el = await open(noCaster(at(6)));
+  it('keeps its sign while no measurer has come, makes nothing with none, and still sells the sure one', async () => {
+    // A game that never had a measurer keeps the old sign.
+    const never = noCaster(at(6));
+    const fresh = { ...never, everOwned: never.everOwned.filter((id) => castById(id)?.role !== 'caster') };
+    let el = await open(fresh);
     await press(el, 'button.place', 'Magic Hall');
     expect(el.textContent).toContain('Opens with your first measurer.');
     expect(button(el, 'Make a catalyst')).toBeUndefined();
+    expect(button(el, 'Buy a sure one')!.disabled).toBe(false);
+    // A game whose measurers are all gone does not say it opens with the first one.
+    el = await open(never);
+    await press(el, 'button.place', 'Magic Hall');
+    expect(el.textContent).not.toContain('Opens with your first measurer.');
+    expect(el.textContent).toContain(W.noMeasurer);
+    expect(button(el, 'Make a catalyst')).toBeUndefined();
+    await press(el, 'button', 'Buy a sure one');
+    expect(saved().catalysts).toBe(never.catalysts + 1);
+    expect(el.textContent).toContain(W.bought);
+    // Before floor 5 the Guild sells nothing, and the hall says when it will.
+    el = await open(noCaster(at(4)));
+    await press(el, 'button.place', 'Magic Hall');
+    expect(button(el, 'Buy a sure one')).toBeUndefined();
   });
 
   it('shows the catalysts in hand, the price and the odds before the press, and says when a press did not work', async () => {
@@ -104,7 +122,7 @@ describe('the recovery house', () => {
     expect(el.textContent).toContain(W.mendIntro(400));
     const rowOf = (name: string) => [...el.querySelectorAll<HTMLElement>('.mend-list li')].find((li) => li.textContent!.includes(name))!;
     expect(rowOf(a.name).textContent).toContain('Out until the next day.');
-    expect(rowOf(b.name).textContent).toContain('Out for 2 more days.');
+    expect(rowOf(b.name).textContent).toContain('Out for 2 days, counting today.');
     expect(rowOf(a.name).textContent).toContain('Mend: 400 Grit');
     expect(el.textContent).not.toContain(W.spent);
     await press(rowOf(a.name), 'button', 'Mend');
@@ -162,11 +180,20 @@ describe('the training ground on the track screen', () => {
     expect(el.textContent).toContain('Training Ground level 1 of 6. Top rank 5.');
     expect(el.textContent).toContain('Next level: top rank 6. One more place.');
     expect(el.textContent).toContain('Places taken: 0 of 3.');
+    expect(el.textContent).toContain('Ranks past 5 open once Floor 6 is cleared. A new level gives its place at once!');
     await press(el, 'button', 'Upgrade: 1500 Grit');
-    expect(el.textContent).toContain('Training Ground level 2 of 6. Top rank 6.');
+    // Before floor 6 the top rank holds at 5, and the place comes at once.
+    expect(el.textContent).toContain('Training Ground level 2 of 6. Top rank 5.');
     expect(el.textContent).toContain('Places taken: 0 of 4.');
     expect(el.textContent).toContain('Upgrade: 3000 Grit');
     expect(saved().buildings.training).toBe(2);
+  });
+
+  it('says nothing of a held rank once floor 6 is cleared, and the level gives its top rank', async () => {
+    const el = await open({ ...at(6), buildings: { ...at(6).buildings, training: 2 } });
+    await press(el, '.doors button', 'Training');
+    expect(el.textContent).toContain('Training Ground level 2 of 6. Top rank 6.');
+    expect(el.querySelector('.rank-held')).toBeNull();
   });
 
   it('says when the next level needs the second ring, and when the purse is short', async () => {
@@ -210,7 +237,9 @@ describe('the mend button on the hero page', () => {
     const g = at(8);
     const [a, b] = named(g);
     const el = await heroPage(hurt(g, [a.id, b.id], g.day + 3), a.name);
-    expect(el.querySelector('.mend-row')!.textContent).toContain('Out for 3 more days.');
+    // The count of days is said once on the page, in the hurt line, and the mend row holds only the press.
+    expect(el.textContent).toContain(W.hurtFor(a.name, 3));
+    expect(el.querySelector('.mend-row')!.textContent).not.toContain('days');
     await press(el, 'button', 'Mend: 400 Grit');
     expect(el.querySelector('.mend-row')).toBeNull();
     expect(saved().roster.find((h) => h.id === a.id)!.hurt).toBe(false);

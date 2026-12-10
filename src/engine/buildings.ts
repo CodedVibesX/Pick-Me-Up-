@@ -5,14 +5,16 @@
 
 import type { DayCause, DayTurn } from './dayHook';
 import { lot } from './lots';
+import { OPENS } from './opens';
+import { TRAINING_TOP, placesAt, rankCapAt } from './progress';
 import type { Action, GameState, HeroState } from './types';
 
 /** Every price and number of the buildings, in one place for the tuner. */
 export const BUILDING_RULES = {
   /** The floor that opens the training ground. The same floor opens the track. */
-  trainingFloor: 2,
+  trainingFloor: OPENS.track,
   /** The training ground's top level. */
-  trainingCap: 6,
+  trainingCap: TRAINING_TOP,
   /** The highest level any building may reach before the second ring is bought. */
   capBeforeRing: 3,
   /** The price of each level of the training ground, by the level it raises to. */
@@ -24,17 +26,17 @@ export const BUILDING_RULES = {
     6: { cost: 200, currency: 'keystones' },
   } as Record<number, { cost: number; currency: 'grit' | 'keystones' }>,
   /** The floor that puts the second ring on offer, its price, the tier it sets, and the beds it adds. */
-  ringFloor: 10,
+  ringFloor: OPENS.ring,
   ringGrit: 12000,
   ringTier: 2,
   ringBeds: 12,
   /** The floor from which the Guild sells a sure catalyst, and its price in Keystones. */
-  sureFloor: 5,
+  sureFloor: OPENS.sure,
   sureKeystones: 60,
   /** The price of one press at the measurers' hall. */
   catalystGrit: 1000,
   /** The floor that opens the recovery house, and the price of one mend. */
-  recoveryFloor: 8,
+  recoveryFloor: OPENS.recovery,
   mendGrit: 400,
 };
 
@@ -78,8 +80,7 @@ export function trainingOffer(state: GameState): TrainingOffer | null {
   const level = trainingAt(state) + 1;
   if (level > BUILDING_RULES.trainingCap) return null;
   const price = BUILDING_RULES.trainingPrices[level];
-  // The two numbers the skeleton reads from the level: the top rank is 4 plus the level, the places 2 plus the level.
-  const offer = { level, cost: price.cost, currency: price.currency, rankCap: 4 + level, places: 2 + level };
+  const offer = { level, cost: price.cost, currency: price.currency, rankCap: rankCapAt(level), places: placesAt(level) };
   let why: BuyWhy | null = null;
   if (state.highestFloor < BUILDING_RULES.trainingFloor) why = 'shut';
   else if (level > levelCap(state, BUILDING_RULES.trainingCap)) why = 'ring';

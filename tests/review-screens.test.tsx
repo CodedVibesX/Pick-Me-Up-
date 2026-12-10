@@ -228,6 +228,6 @@ describe('the words at the track', () => {
     expect(find(el, '.job-list li', 'Tobin')!.textContent).toContain('Set Wedge, Rank 1: 1 of 2 points to Rank 2.');
     expect(el.textContent).not.toContain('days to Rank');
     expect(el.textContent).toContain('no progress that day or the next');
-    expect(el.textContent).toContain('Every skill rank counts toward Promotion!');
+    expect(el.textContent).toContain('The best rank of any one skill counts toward Promotion!');
   });
 });

@@ -12,13 +12,14 @@ import { afterClimbMarks, hallmarkAct } from './hallmarks';
 import { withHeroDefaults } from './hero';
 import { MEAL_MOOD, UNREAD_CAP, passDay } from './island';
 import { BASE_BY_STAR, gainXp, levelAfter, xpToNext } from './leveling';
+import { OPENS } from './opens';
 import { BASE_RANK_CAP, TRACK_PLACES, topRank, trackPlaces } from './progress';
-import { onClimbStart, repairRequests, requestsAct, requestsAfter } from './requests';
+import { onClimbStart, promiseOfClimb, repairRequests, requestsAct, requestsAfter } from './requests';
 import { nextFloat, nextPick, seedRng } from './rng';
 import { afterClimbSkills } from './skillGrowth';
 import { repairRun, runAct } from './stoneRun';
 import { DORM_CAP, bedsAt, climberBunks, dormUpgrade, grantNamed, pull, startsUnseen } from './summon';
-import { repairTempering, temperAct } from './tempering';
+import { repairTempering, temperAct, temperingAfter } from './tempering';
 import type { Action, ClimbReport, ClimbSetup, ClimbState, DayReport, DeadRecord, GameState, HeroState, Job, Order, ReportLine, Stone, TemperCard } from './types';
 
 export { DORM_CAP, TRACK_PLACES, climberBunks, dormUpgrade };
@@ -113,7 +114,7 @@ function advanceClimb(climb: ClimbState, order?: Order): ClimbState {
 }
 
 /** The floor that opens the training track, and the floor that opens the dining hall. */
-export const TRACK_FLOOR = 2;
+export const TRACK_FLOOR = OPENS.track;
 export const DINING_FLOOR = 4;
 
 /** Why this hero cannot be given this job, in plain words. Null means they can. */
@@ -282,8 +283,9 @@ export function firstOffer(state: GameState): string | null {
 /** The one door into the game. After any action, a hero whose mood fell under the line will sit out a climb. */
 export function step(state: GameState, action: Action): GameState {
   const next = act(state, action);
-  // A request whose hero died or was bound in this action closes at no cost.
-  return next === state ? state : withLowMood(state, requestsAfter(next));
+  // A request whose hero, or whose other one, died or was bound in this action closes at no cost, and so does a
+  // tempering card whose hero is gone.
+  return next === state ? state : withLowMood(state, temperingAfter(requestsAfter(next)));
 }
 
 /** While a stone run is open the rest of the game waits. Only these actions do anything then. */
@@ -444,7 +446,11 @@ function act(state: GameState, action: Action): GameState {
       // The warden says his chapter 1 sentence once: on the first card that lists a death.
       const wardenAside = outcome.checks.some((k) => !k.survived) && !state.flags.includes(WARDEN_SAID);
       const told = wardenAside ? withFlag(next, WARDEN_SAID) : next;
-      const done: GameState = { ...told, climb: null, lastResult: { outcome: card, party, scout: climb.setup.scout, wardenAside, ate: climb.scratch.ate === 1 } };
+      const lastResult: ClimbReport = { outcome: card, party, scout: climb.setup.scout, wardenAside, ate: climb.scratch.ate === 1 };
+      // A promise this climb settled as it set out goes on the card, so the player is told.
+      const promise = promiseOfClimb(climb);
+      if (promise) lastResult.promise = promise;
+      const done: GameState = { ...told, climb: null, lastResult };
       if (!outcome.firstClear) return done;
       // The first clear of a floor turns the day. Refusals made by this climb are in place before it turns, so the report can list them.
       const turned = passDay(withLowMood(state, done), 'clear', state);
@@ -586,8 +592,11 @@ function isReportLine(line: unknown): line is ReportLine {
     case 'strained':
       return typeof l.id === 'string';
     case 'meal':
-    case 'lit':
       return true;
+    case 'lit':
+      return l.id === undefined || typeof l.id === 'string';
+    case 'promise':
+      return typeof l.id === 'string' && (l.outcome === 'kept' || l.outcome === 'broken' || l.outcome === 'void');
     case 'opens':
       return l.what === 'run' || l.what === 'store' || l.what === 'recovery' || l.what === 'ring';
     case 'request':

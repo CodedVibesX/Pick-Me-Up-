@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { castById } from '../src/data/cast';
 import { FAVOUR_FILL, favourShare, softCost, withFavour } from '../src/engine/favour';
 import { TRACK_PLACES, jobRefusal, loadGame, newGame, saveGame, step } from '../src/engine/game';
-import { slotsAt } from '../src/engine/hallmarks';
+import { slotsOf } from '../src/engine/hallmarks';
 import { blankHero, withHeroDefaults } from '../src/engine/hero';
 import { passDay } from '../src/engine/island';
 import { gainXp, growStats, xpToNext } from '../src/engine/leveling';
@@ -294,8 +294,11 @@ describe('the training ground and ranks', () => {
   it('gives today\'s numbers at level 1, and grows with the level', () => {
     const s = hall([], 1);
     expect([trainingLevel(s), rankCap(s), trackPlaces(s)]).toEqual([1, 5, TRACK_PLACES]);
-    const up = { ...s, buildings: { ...s.buildings, training: 3 } };
+    const up = { ...s, highestFloor: 6, buildings: { ...s.buildings, training: 3 } };
     expect([trainingLevel(up), rankCap(up), trackPlaces(up)]).toEqual([3, 7, 5]);
+    // Before floor 6 is cleared the cap holds at 5 whatever the level, and the places still grow.
+    const early = { ...up, highestFloor: 5 };
+    expect([trainingLevel(early), rankCap(early), trackPlaces(early)]).toEqual([3, 5, 5]);
     expect(trainingLevel({ ...s, buildings: { ...s.buildings, training: 99 } })).toBe(6);
     expect(trainingLevel({ ...s, buildings: {} })).toBe(1);
   });
@@ -394,8 +397,8 @@ describe('growth by level', () => {
 // ----- the stubs ------------------------------------------------------------------------------------------
 
 describe('the parts of growth that are not built yet', () => {
-  it('give hallmark slots by star and nothing else', () => {
-    expect([1, 2, 3, 4, 5, 6, 7].map(slotsAt)).toEqual([0, 0, 0, 1, 2, 3, 4]);
+  it('give hallmark slots by tempering and nothing else', () => {
+    expect([3, 4, 5, 6, 7].map((star) => slotsOf({ ...makeHero('ana', 'front', 3), star }))).toEqual([0, 1, 2, 3, 4]);
   });
 
   it('change nothing a hero repair would not', () => {

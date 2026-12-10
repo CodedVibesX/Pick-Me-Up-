@@ -6,11 +6,12 @@ import type { DayCause, DayTurn } from './dayHook';
 import { FLOORS, floorByNumber } from './floors';
 import { runEase } from './hallmarks';
 import { lot } from './lots';
+import { OPENS } from './opens';
 import { gainProgress, rankCap } from './progress';
 import type { Action, GameState, HeroState, RunState, Stone } from './types';
 
 /** The floor whose first clear opens the door. */
-export const RUN_FLOOR = 5;
+export const RUN_FLOOR = OPENS.run;
 
 /** Every number of the stone run, in one place for the tuner. Chances are in points of 100. */
 export const RUN = {
@@ -92,12 +93,16 @@ export function runLine(state: GameState): number {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** One hero's chance to be hurt, in points of 100, for a part of the run, in this party as it was picked. */
-export function hurtChance(state: GameState, hero: HeroState, party: string[], part: 1 | 2): number {
+/**
+ * One hero's chance to be hurt, in points of 100, for a part of the run, in this party as it was picked. A hallmark
+ * that eases the run helps only while its holder stands: `standing` names those still on their feet, the whole
+ * party unless given.
+ */
+export function hurtChance(state: GameState, hero: HeroState, party: string[], part: 1 | 2, standing: string[] = party): number {
   const base = part === 1 ? RUN.outHurt : RUN.onHurt;
   const levels = hero.level - runLine(state);
   const size = party.length >= 3 ? -RUN.trioEase : party.length === 1 ? RUN.aloneRisk : 0;
-  return clamp(base - RUN.hurtPerLevel * levels + size - runEase(state, party), RUN.hurtMin, RUN.hurtMax);
+  return clamp(base - RUN.hurtPerLevel * levels + size - runEase(state, standing), RUN.hurtMin, RUN.hurtMax);
 }
 
 /** The chance of a second stone, in points of 100, from the best one still standing. */
@@ -217,7 +222,8 @@ function keepGoing(state: GameState): GameState {
   // The chance of a second stone is the one the screen showed at the choice: from those standing then.
   const second = secondChance(state, before);
   const lines = [...run.lines, partyLine(RUN_LINES.keepOn, before.map((h) => h.name))];
-  const hurt = before.filter((h) => drawnHurt(state, run.day, 2, run.party.indexOf(h.id), hurtChance(state, h, run.party, 2)));
+  const up = before.map((h) => h.id);
+  const hurt = before.filter((h) => drawnHurt(state, run.day, 2, run.party.indexOf(h.id), hurtChance(state, h, run.party, 2, up)));
   for (const h of hurt) lines.push(heroLine(RUN_LINES.hurt, h.name));
   const s = withHurts(state, hurt.map((h) => h.id), run.day);
   const after = before.filter((h) => !hurt.includes(h));
