@@ -13,6 +13,8 @@ export const thumbUrl = (id: string) => `${base}art/characters/${id}/thumb.webp`
 export const THUMB_SIZE = { width: 312, height: 468 };
 export const spriteUrl = (id: string) => `${base}art/characters/${id}/sprite.png`;
 export const backgroundUrl = (id: string) => `${base}art/backgrounds/${id}.webp`;
+/** A picture of the island map: a platform, a bridge or the water. */
+export const isleUrl = (id: string) => `${base}art/isle/${id}.webp`;
 /** The small square picture of a thing: a stone, a catalyst, a gift or a sign. */
 export const thingUrl = (id: string) => `${base}art/things/${id}.webp`;
 /** The size of a thing's picture as it was made. A screen draws it smaller. */
@@ -316,9 +318,11 @@ export function nameList(names: string[]): string {
 
 export const ROLE_WORD: Record<string, string> ={ front: 'Front', back: 'Back', medic: 'Medic', scout: 'Scout', caster: 'Measurer' };
 
-/** Places on the island picture, in the picture's own 1280 by 720 pixels. */
+/** A place on the island: a building on one platform, in that platform picture's own 1024 by 1024 pixels. */
 export interface Place {
   id: string;
+  /** The platform it stands on. It is on the map once that platform stands, and in the list under the map before. */
+  plate: string;
   /** What the app calls it. */
   label: string;
   /** What the people call it, when that differs. */
@@ -339,66 +343,21 @@ export interface Place {
 export const COMING_SOON = 'Unlocked! Coming soon, Master!';
 
 export const PLACES: Place[] = [
-  { id: 'gate', label: 'Rift Gate', plain: 'the Leak', x: 588, y: 12, w: 100, h: 128, opens: 'climb' },
-  { id: 'ring', label: 'Summoning Hall', plain: 'the hoist ring', x: 392, y: 96, w: 128, h: 108, opens: 'summon' },
-  { id: 'magic', label: 'Magic Hall', plain: 'the measurers', x: 742, y: 78, w: 240, h: 112, opens: 'building', note: 'Opens with your first measurer.' },
-  { id: 'binding', label: 'Enhancement', plain: 'the Binding House', x: 712, y: 176, w: 80, h: 80, opens: 'binding', note: 'A dark sealed door. It opens after floor 3.', opensAfter: 3 },
-  { id: 'tempering', label: 'Promotion', plain: 'the Tempering House', x: 804, y: 178, w: 88, h: 86, opens: 'tempering' },
-  { id: 'pavilion', label: 'Warden', x: 502, y: 212, w: 60, h: 80, opens: 'warden' },
-  { id: 'dormitory', label: 'Dormitory', x: 244, y: 214, w: 150, h: 96, opens: 'roster' },
-  { id: 'dining', label: 'Dining Hall', x: 396, y: 244, w: 92, h: 84, opens: 'dining', note: 'Opens after floor 4.', opensAfter: 4 },
-  { id: 'wall', label: 'Hall of Rest', plain: 'the Plumb Wall', x: 902, y: 226, w: 160, h: 34, opens: 'wall' },
-  { id: 'craft', label: 'Craft Row', x: 742, y: 262, w: 340, h: 118, opens: 'locked', note: 'Opens after floor 6.', opensAfter: 6 },
-  { id: 'recovery', label: 'Recovery House', x: 288, y: 344, w: 156, h: 100, opens: 'building', note: `Opens after floor ${OPENS.recovery}.`, opensAfter: OPENS.recovery },
-  { id: 'training', label: 'Training Ground', x: 512, y: 366, w: 246, h: 108, opens: 'track', note: `Opens after floor ${OPENS.track}.`, opensAfter: OPENS.track },
-  { id: 'scaffold', label: 'Second Ring', x: 918, y: 372, w: 110, h: 100, opens: 'building', note: `Tier 2. Opens after floor ${OPENS.ring}, for a price.`, opensAfter: OPENS.ring },
+  { id: 'gate', plate: 'home', label: 'Rift Gate', plain: 'the Leak', x: 430, y: 35, w: 150, h: 150, opens: 'climb' },
+  { id: 'ring', plate: 'home', label: 'Summoning Hall', plain: 'the hoist ring', x: 155, y: 170, w: 190, h: 200, opens: 'summon' },
+  { id: 'magic', plate: 'measurers', label: 'Magic Hall', plain: 'the measurers', x: 260, y: 20, w: 510, h: 378, opens: 'building', note: 'Opens with your first measurer.' },
+  { id: 'binding', plate: 'home', label: 'Enhancement', plain: 'the Binding House', x: 228, y: 615, w: 150, h: 158, opens: 'binding', note: 'A dark sealed door. It opens after floor 3.', opensAfter: 3 },
+  { id: 'tempering', plate: 'measurers', label: 'Promotion', plain: 'the Tempering House', x: 115, y: 404, w: 250, h: 240, opens: 'tempering' },
+  { id: 'pavilion', plate: 'home', label: 'Warden', x: 435, y: 285, w: 135, h: 190, opens: 'warden' },
+  { id: 'dormitory', plate: 'home', label: 'Dormitory', x: 685, y: 185, w: 250, h: 220, opens: 'roster' },
+  { id: 'dining', plate: 'kitchen', label: 'Dining Hall', x: 115, y: 45, w: 312, h: 288, opens: 'dining', note: 'Opens after floor 4.', opensAfter: 4 },
+  { id: 'wall', plate: 'home', label: 'Hall of Rest', plain: 'the Plumb Wall', x: 600, y: 585, w: 240, h: 220, opens: 'wall' },
+  { id: 'craft', plate: 'craft', label: 'Craft Row', x: 108, y: 140, w: 824, h: 248, opens: 'locked', note: 'Opens after floor 6.', opensAfter: 6 },
+  { id: 'recovery', plate: 'recovery', label: 'Recovery House', x: 124, y: 42, w: 304, h: 266, opens: 'building', note: `Opens after floor ${OPENS.recovery}.`, opensAfter: OPENS.recovery },
+  { id: 'training', plate: 'yard', label: 'Training Ground', x: 140, y: 460, w: 752, h: 296, opens: 'track', note: `Opens after floor ${OPENS.track}.`, opensAfter: OPENS.track },
+  { id: 'scaffold', plate: 'ring', label: 'Second Ring', x: 76, y: 52, w: 352, h: 376, opens: 'building', note: `Tier 2. Opens after floor ${OPENS.ring}, for a price.`, opensAfter: OPENS.ring },
+  // Three places that come with what the Master builds. Each opens a screen that an older place opens too.
+  { id: 'wing', plate: 'wing', label: 'Dormitory Wing', x: 630, y: 72, w: 294, h: 262, opens: 'roster' },
+  { id: 'far', plate: 'far', label: 'Far Dormitory', x: 155, y: 130, w: 222, h: 210, opens: 'roster' },
+  { id: 'drill', plate: 'drill', label: 'Drill Field', x: 84, y: 396, w: 336, h: 440, opens: 'track', opensAfter: OPENS.track },
 ];
-
-/** Where the little figures stand on the island picture, by what they do. */
-export const SPOTS: Record<string, [number, number][]> = {
-  medic: [
-    [372, 432],
-    [334, 418],
-    [452, 318],
-  ],
-  caster: [
-    [806, 182],
-    [900, 196],
-    [760, 168],
-  ],
-  front: [
-    [588, 430],
-    [676, 418],
-    [632, 452],
-  ],
-  scout: [
-    [636, 168],
-    [590, 196],
-    [690, 190],
-  ],
-  back: [
-    [578, 300],
-    [694, 302],
-    [636, 326],
-  ],
-  trainee: [
-    [300, 326],
-    [352, 338],
-    [410, 346],
-    [258, 338],
-    [470, 304],
-    [318, 372],
-    [452, 366],
-    [556, 318],
-    [704, 322],
-    [636, 344],
-  ],
-  spare: [
-    [900, 362],
-    [960, 350],
-    [1010, 368],
-    [860, 372],
-    [800, 352],
-    [1050, 340],
-  ],
-};

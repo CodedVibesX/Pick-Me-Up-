@@ -1,0 +1,301 @@
+/* The island map: stone platforms on one sea, in a view that is dragged to look around. */
+
+/* The view. It scrolls both ways with no bars: a finger drags it, and Hall.tsx lets a mouse drag it too. */
+.isle-view {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  container-type: size;
+  scrollbar-width: none;
+  cursor: grab;
+  background: #0c4155;
+  outline-offset: -3px;
+}
+
+.isle-view::-webkit-scrollbar {
+  display: none;
+}
+
+.isle-view.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/*
+ * The sea. It is at least as large as the view, so a small island sits in the middle of it.
+ * --u is the size of one map unit. The home platform takes most of the shorter side of the view,
+ * so the bridges that lead away from it show at the edges.
+ */
+.isle-world {
+  --u: 0.33px;
+  min-width: 100%;
+  min-height: 100%;
+  width: max-content;
+  height: max-content;
+  display: grid;
+  place-items: center;
+  background-color: #0c4155;
+  background-repeat: repeat;
+  background-size: calc(var(--u) * 1400);
+  position: relative;
+}
+
+/* Large soft patches of light and dark over the water, at a size that never lines up with the ripples. */
+.isle-world::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 22% 18%, rgba(120, 214, 208, 0.1), transparent 70%),
+    radial-gradient(50% 60% at 78% 72%, rgba(3, 22, 34, 0.34), transparent 72%),
+    radial-gradient(45% 40% at 70% 12%, rgba(3, 22, 34, 0.26), transparent 70%),
+    radial-gradient(40% 45% at 16% 80%, rgba(96, 196, 200, 0.08), transparent 70%);
+}
+
+@supports (width: 1cqmin) {
+  .isle-world {
+    --u: calc(100cqmin * 0.84 / 1024);
+  }
+
+  /* The whole island at once: one unit is as small as it has to be for everything to fit. */
+  .isle-view.all .isle-world {
+    --u: min(calc(100cqw / var(--bw)), calc(100cqh / var(--bh)));
+  }
+}
+
+.isle-stage {
+  position: relative;
+  flex: none;
+  width: calc(var(--u) * var(--bw));
+  height: calc(var(--u) * var(--bh));
+}
+
+.isle-plate {
+  position: absolute;
+  display: block;
+  height: auto;
+  aspect-ratio: 1;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* A platform that is new since the last look comes up out of the water. */
+.isle-plate.fresh {
+  animation: isle-rise 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes isle-rise {
+  from {
+    opacity: 0;
+    transform: translateY(7%);
+    filter: brightness(0.45) saturate(0.5);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.isle-bridge {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.isle-bridge.h {
+  background-size: auto 100%;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}
+
+.isle-bridge.v {
+  background-size: 100% auto;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}
+
+/* A gate post at the end of a bridge. */
+.isle-post {
+  position: absolute;
+  z-index: 45;
+  display: block;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+.isle-stage .place {
+  z-index: 60;
+}
+
+/* A finger cannot hover, so on a touch screen every place on the map carries its name. */
+@media (hover: none) {
+  .isle-stage .place .place-label {
+    opacity: 1;
+  }
+}
+
+/* Seen whole, the island is a picture to pick a platform from: nothing on it can be pressed. */
+.isle-view.all {
+  cursor: default;
+}
+
+.isle-view.all .place,
+.isle-view.all .figure {
+  display: none;
+}
+
+/* One button over each platform, to pick it. */
+.isle-pick {
+  position: absolute;
+  z-index: 70;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.isle-pick:hover,
+.isle-pick:focus-visible {
+  border-color: var(--teal);
+  background: rgba(88, 208, 194, 0.1);
+}
+
+/* A browser that cannot size the island to the view cannot show it whole, so it is not offered. */
+@supports not (width: 1cqmin) {
+  .isle-all {
+    display: none;
+  }
+}
+
+.isle-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2500;
+  display: flex;
+  gap: 6px;
+}
+
+.isle-tools button {
+  background: rgba(8, 20, 26, 0.86);
+  border-color: var(--edge);
+}
+
+.isle-tools button[aria-pressed='true'] {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.isle-note {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2500;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background: rgba(8, 20, 26, 0.9);
+  border: 1px solid var(--brass);
+  color: var(--brass);
+  font-weight: 600;
+  animation: isle-note 0.5s ease-out both;
+}
+
+.isle-note-shut {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--brass);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+@keyframes isle-note {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The places that are not on the map yet, as a list under it. */
+.isle-later {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 4px 16px 6px;
+  font-size: 0.875rem;
+  color: var(--muted);
+  flex: none;
+}
+
+.isle-later summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.isle-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 2px 0 6px;
+}
+
+.place.sign {
+  position: static;
+  min-height: 40px;
+  padding: 4px 12px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.place.sign .place-label {
+  position: static;
+  transform: none;
+  opacity: 1;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-size: 0.85rem;
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.place.sign.locked .place-label {
+  color: var(--muted);
+}
+
+.place.sign .place-label em {
+  display: inline;
+  color: var(--muted);
+}
+
+.place.sign small {
+  font-size: 0.72rem;
+  color: var(--brass);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .isle-plate.fresh,
+  .isle-note {
+    animation: none;
+  }
+}

@@ -16,7 +16,7 @@ import { BuildingDoors, BuildingView, MendButton, hurtLine, lostDayLine } from '
 import { Climb } from './Climb';
 import { COMING_SOON, FLOOR_WORDS, PLACES, ROLE_WORD, SAVES, TITLE, WARDEN, backgroundUrl, kindWords, placeLine, type Place } from './content';
 import { GiftPanel, MoodTag, QuickGift, bondFill } from './Gifts';
-import { CardWords, Hall, Portrait, Stars } from './Hall';
+import { CardWords, forgetIsland, Hall, Portrait, Stars } from './Hall';
 import { HallmarkPanel } from './Hallmarks';
 import { Dining, Reports, Track, reportStrip, skillRows, statusWord, trainingNote } from './Island';
 import { Meter, Panel, WardenSays } from './parts';
@@ -115,6 +115,8 @@ export function App(props: AppProps) {
   const booted = useMemo(() => boot(store, slot), [slot, epoch]);
 
   const replace = (to: Slot, next: Opening) => {
+    // Another game is about to be shown. Nothing on its island counts as new, whatever this page saw before.
+    forgetIsland();
     if (to !== slot) store.setPlaying(to);
     setSlot(to);
     setEpoch((e) => e + 1);

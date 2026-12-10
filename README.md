@@ -9,7 +9,7 @@ The title is a working title.
 ## What you can do today
 
 - Start a new game, pick a first hero from three, and make the first ten pull.
-- Look down on the island. Everyone on your roster stands on it as a small pixel figure. Hover over one to see their full art.
+- Look down on the island. It starts as one stone platform and grows as you clear floors and build, until you drag the map to see all of it. Everyone on your roster stands on it as a small pixel figure. Hover over one to see their full art.
 - Open the roster and a hero's page, and talk to them. For now a stand in voice answers with lines from that hero's own file.
 - Choose who is a climber, then send a party through the gate. Watch the climb as a log, give up to three orders, and read the result. A climb is saved round by round, so closing the page does not undo it.
 - Climb 20 floors in five chapters. Some floors have a rule that nobody knows until someone comes home. Boss floors come in two stages, the log warns one round before the worst blows, and the climb waits for your order.

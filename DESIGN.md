@@ -32,8 +32,8 @@ These eight come from the owner's brief and outrank everything else.
 - A named hero is born three, four or five star. Promotion can raise the star, one at a time, up to six. The birth star never changes. Spare hands are not heroes and show no stars.
 - Heroes speak in their own voices, each from their own file. One voice call speaks as one hero and sees only that hero's file.
 - Romance with adult heroes is allowed. Nothing explicit.
-- The base is one island seen from above. The player looks down on it and does not walk it.
-- The island shows a small pixel figure for everyone who lives there. Hovering over a figure, or tapping it on a phone, shows that hero's full art.
+- The base is one island seen from above. The player looks down on it and does not walk it. It is made of stone platforms joined by bridges. It starts as one platform that fits the screen and grows as floors are cleared and as the player builds, until the map has to be dragged to see it all.
+- The island shows a small pixel figure for everyone who lives there. Hovering over a figure, or tapping it on a phone, shows that hero's full art. A figure stands where its hero is that day.
 - The story, the names and the cast are original.
 - The cast grows to about 212: the 12 written heroes, and about 200 more that the owner makes with Grok. The 12 stay exactly as written. Every other hero is one row of data: a name, a star, a race and a class.
 - A class gives a hero a fight role and a shared set of skills. Race is a label, and no rule reads it. Only a four or five star can carry a skill of its own.
@@ -46,7 +46,10 @@ These eight come from the owner's brief and outrank everything else.
 ## Built so far
 
 - The first session: title card, a first hero picked from three, the first ten pull shown one card at a time, and the warden's offer.
-- The island, with places to tap and a figure for everyone on the roster.
+- The island map. Each platform is a picture of its own on one sea, with a shore of shallow water and foam, and bridges with gate posts join them. The first platform is there from day one. Six more come with the floors that open their places: the training yard after floor 2, the kitchen court after floor 4, the measurers and the Tempering House after floor 5, craft row after floor 6, the recovery house after floor 8 and the second ring after floor 10. Three come with what the player builds: a dormitory wing at dormitory level 5, a far dormitory at level 10 and a drill field at training ground level 4. A platform stands only when a bridge can reach it.
+- The map is dragged to look around, with a finger or with the mouse. One button shows the whole island at once, and one brings the view back to the first platform. When a platform is new since the last look, the view travels to it and the app says that the island has grown. Nothing about the map is stored: it is read from the game, so an old save shows its whole island at once.
+- Every place keeps a button: on the map once its platform stands, and before that in a list under the map, with a few words on when it comes onto the map. A place in that list does what it did before, so an open one still opens. On a touch screen every place on the map shows its name.
+- A figure stands where its hero is that day: at the track, at the door of the dining hall, at the recovery house, at the measurers' hall, at craft row for a spare hand, or on the first platform. Nobody stands on anybody, and a crowd stays on its platform.
 - Summoning: two banners with the real rates on screen, the guarantee counter, a finite cast, spare hands when the cast runs out, and beds.
 - The roster, the hero page, and talk with a stand in voice.
 - Climbs on floors 1 to 20: who goes, front and back rows, a leader, a tactic, three orders, death checks and the result card. A climb in progress is part of the save, so closing the page cannot undo it.

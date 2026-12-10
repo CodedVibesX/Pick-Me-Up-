@@ -7,6 +7,7 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 ## Now
 
 - The game runs. Start it with `npm run dev`. The first session plays through, and climbs work on floors 1 to 20.
+- The island map grows. It starts as one stone platform that fits the screen. A platform comes after each of floors 2, 4, 5, 6, 8 and 10, and three more at dormitory level 5, dormitory level 10 and training ground level 4. Bridges join them. The map is dragged to look around, and one button shows all of it. An old save shows its whole island at once.
 - Heroes grow now. Each part opens by itself as the player climbs:
   - After floor 5 the Daily Expedition is open, which the people call the stone run. Once an island day, one to three named heroes go out and bring home a stone. It is a short log, not a fight, and nobody dies there. Then one choice with the numbers shown: come home, or keep going for a second stone with a larger chance that someone comes back hurt for two days.
   - After floor 5 the Guild Store is on every hero's page. Each hero likes two kinds of thing and minds one, and that shows only when it is found out. A liked gift gives a point of skill progress, a little mood, and fills the Bond meter.
@@ -40,7 +41,10 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 
 ## Waiting on the owner
 
-- Pick a new island map. Grok drew four tries, and they were sent in chat: the island seen closer, two new square maps and a new wide one. About 2 minutes.
+- Look at the island map that grows, and say what to change: which platforms there are, what stands on each, and when each comes. About 5 minutes of play.
+- The words on the map, all the app's: Centre, All of it, Closer, Not on the map yet, and "The Plinth has grown, Master!". Three new place names: Dormitory Wing, Far Dormitory and Drill Field. About 2 minutes.
+- A yes or a change for the five rows of 2026-12-10 in the decision log, about the map. About 5 minutes.
+- The story does not say what holds a new platform up. The warden holds the first one.
 - Say which of the new pictures to draw again, if any. About 5 minutes.
 - About 10 minutes of play with the new parts: a stone run, a gift, a promotion. The game in the browser now holds them, and an old save opens them at once if floor 5 is cleared.
 - A yes or a change for the growth choices in the decision log: 19 rows of 2026-12-09. The largest: a promotion adds 1 to each number, no seventh step is built, the card after a promotion says nothing of what was seen, and a hero holds one more hallmark for each promotion. About 15 minutes.
@@ -88,12 +92,21 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 - The balance tests play thousands of climbs and take about a minute.
 - A skill that reaches the fallen is wasted while a medic still stands.
 - The island shows a plain grey marker for a hero with no pixel figure, and the pool list names every hero in the cast. Both wait for the big cast screens.
+- Every platform of the island has the same round outline and the same four straight roads, because the bridges land on those roads. Grok named that as the main thing that still looks made by a tool.
+- The dormitory levels 2 to 4, 6 to 9 and 11 to 15, and the training ground levels 2, 3, 5 and 6, change nothing on the map.
+- A platform that building has earned still waits for a bridge: a dormitory wing bought before floor 2 comes after floor 2, and the list under the map says so.
+- The map remembers where the Master was looking only while the page is open. After a reload it rests on the first platform, and it does not say that the island has grown.
+- The old island picture is now only the title card.
 - With no ffmpeg on the machine, the importer tests that make real pictures are skipped. A line in the test output says so.
 - A game that has not called its first ten heroes yet counts as empty: one press starts a new game in its place or loads a backup over it.
 - When the browser cannot write at all, a reload brings back the last state it did keep. The page says so on every screen and asks for a backup.
 
 ## Review
 
+- The island map, pass by the reviewer: 86, clear. Top issue: a dormitory wing that was bought before floor 2 said it comes at a level the player already had. Fixed: it names the floor that brings its bridge.
+- Two more agents hunted for faults in the map, one in its rules and one on its screen. They found 15. The two worst: a resting hero and a hurt hero stood on the same spot, and Closer dropped the view on a corner of the sea. All 15 are fixed, each with a test, and the map tests now catch 37 of 37 deliberate breaks.
+- Not covered by a test: that the page forgets what it saw of an island when another game is put in its place. Not tried by the builder: a real phone, and a browser that cannot size the island to the view.
+- The island map, the look, judged by Grok four times, read only. Does it look cheap: 5, 5, 6 and 6 of 10, where 10 is not cheap at all. Drawn by one hand: 6, 7, 7 and 7. The fourth round did not raise the score, so the builder stopped there. What Grok still names: every platform has the same round outline, the two bridge pictures are used again and again, and the water repeats in open stretches.
 - Hero growth, pass by the reviewer: 83, clear. Top issue: the design page said that nothing from growth acts in a fight before floor 6 is cleared, and that was not true. The five written skills act from floor 1, and they made floors 1 to 3 a little softer. Fixed: the page and the decision log now name what is held back and what is not. Also fixed after the pass: the measurers' hall no longer takes a new player's last Grit on day 1, a repair drops a hallmark offer that could never be picked, and the test that nothing from growth acts early can now see Low Mood.
 - How it was built: 24 agents, none of whom checked their own work. Four researched, three attacked the design, three laid a shared ground that changed nothing, eight built in separate copies, one wrote a test player who uses growth, one tuned, two checked, and two fixed. The design attack threw out a promotion worth 3 on each number, a seventh step, and a card that told what the hero saw. The two checkers and a look in a real browser made 40 findings. The worst: a game with no living measurer could never promote anyone, and a save could stop loading back equal when a hero on an open card died. All are fixed.
 - Before the parts were built, 40 recorded games ended in the same state on the shared ground as on the old build, and 27 screens drew the same markup.
@@ -105,6 +118,7 @@ Newest on top. Keep this file short and prune it. The first line is the push sta
 
 ## Done
 
+- 2026-12-10: The island map grows: ten platforms, bridges, and a map that is dragged. 2,118 tests.
 - 2026-12-10: Pictures for the things of growth, and a backdrop for every floor. 2,059 tests.
 - 2026-12-09: Hero growth. Promotion to six stars, the stone run, skills to rank 10, hallmarks, the Guild Store, requests, Low Mood in the fight and buildings. 2,036 tests.
 - 2026-12-09: Three, four and five stars only, and a floor system up to floor 20. 1,326 tests.

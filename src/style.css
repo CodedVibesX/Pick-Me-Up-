@@ -415,24 +415,15 @@ button.door.open em {
   color: var(--teal);
 }
 
+/* The box of the island map. On a phone it is as tall as it is wide. The view inside it is in css/isle.css. */
 .map {
   position: relative;
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  aspect-ratio: 16 / 9;
-  container-type: inline-size;
+  height: clamp(300px, min(100vw, 62vh), 720px);
   overflow: visible;
   flex: none;
-}
-
-.plate {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  user-select: none;
 }
 
 .place {
@@ -517,7 +508,7 @@ button.door.open em {
 
 .figure img {
   display: block;
-  height: max(30px, 5.2cqw);
+  height: max(30px, calc(var(--u, 0.33px) * 96));
   width: auto;
   image-rendering: pixelated;
   filter: drop-shadow(0 2px 0 rgba(4, 12, 16, 0.55));
@@ -525,7 +516,7 @@ button.door.open em {
 
 .figure-blank {
   display: block;
-  height: max(24px, 4.2cqw);
+  height: max(24px, calc(var(--u, 0.33px) * 78));
   aspect-ratio: 30 / 72;
   background:
     radial-gradient(circle at 50% 16%, #93a6a6 0 15%, transparent 16%),
@@ -553,10 +544,15 @@ button.door.open em {
   }
 }
 
+/* The card stands upright in the middle of the map and never leaves it: on a low map the picture gives way. */
 .hover-card {
   position: absolute;
+  top: 50%;
   z-index: 3000;
-  width: clamp(190px, 17cqw, 236px);
+  width: clamp(190px, 17vw, 236px);
+  max-height: calc(100% - 12px);
+  display: flex;
+  flex-direction: column;
   transform: translate(26px, -50%);
   background: var(--panel);
   border: 1px solid var(--brass);
@@ -578,7 +574,14 @@ button.door.open em {
   width: 100%;
   aspect-ratio: 2 / 3;
   object-fit: cover;
+  object-position: top;
   display: block;
+  flex: 0 1 auto;
+  min-height: 96px;
+}
+
+.hover-card .hover-text {
+  flex: none;
 }
 
 .hover-text {
@@ -607,13 +610,20 @@ button.door.open em {
     top: auto !important;
     bottom: 8px;
     width: auto;
+    max-height: none;
     transform: none;
     display: flex;
+    flex-direction: row;
   }
 
   .hover-card .portrait {
     width: 104px;
     flex: none;
+    min-height: 0;
+  }
+
+  .hover-card .hover-text {
+    flex: 1 1 auto;
   }
 }
 

@@ -1,36 +1,17 @@
-// The Plinth from above: a still picture, places to tap, and a small figure for everyone who lives there.
-// Hovering over a figure shows that person's full art. On a touch screen a tap does the same.
+// The island from above: stone platforms on one sea, places to tap, and a small figure for everyone who lives there.
+// The island grows. It starts as one platform that fits the screen, and every platform that comes later lies
+// further out, so the map is dragged to see it all. Hovering over a figure shows that person's full art.
+// On a touch screen a tap does the same.
 
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { castById } from '../data/cast';
 import type { GameState, HeroDef, HeroState } from '../engine/types';
 import { hasVoice, speak } from '../ports/voice';
 import { buildingShut } from './Buildings';
-import { PLACES, ROLE_WORD, SPOTS, THUMB_SIZE, backgroundUrl, builtLine, kindWords, pictureChain, placeLine, spriteUrl, type Place } from './content';
+import { ROLE_WORD, THUMB_SIZE, builtLine, isleUrl, kindWords, pictureChain, placeLine, spriteUrl, type Place } from './content';
+import { ISLE_WORDS, PLATE, SKIRT, bounds, bridges, comesWhen, figuresOf, gateposts, plateAt, placeBox, placesOf, standing } from './isle';
 import { temperingShut } from './Tempering';
-
-const W = 1280;
-const H = 720;
-
-interface Figure {
-  hero: HeroState;
-  x: number;
-  y: number;
-}
-
-function layoutFigures(roster: HeroState[]): Figure[] {
-  const used: Record<string, number> = {};
-  return roster
-    .map((hero) => {
-      const group = !hero.named ? 'spare' : !hero.climber ? 'trainee' : hero.role;
-      const spots = SPOTS[group] ?? SPOTS.back;
-      const n = (used[group] = (used[group] ?? 0) + 1) - 1;
-      const [x, y] = spots[n % spots.length];
-      const lap = Math.floor(n / spots.length);
-      return { hero, x: x + lap * 22, y: y + lap * 14 };
-    })
-    .sort((a, b) => a.y - b.y);
-}
+import './css/isle.css';
 
 /** A named hero's star pips. A star under 3 is a spare hand or an old record, and draws nothing. */
 export function Stars({ star, birth }: { star: number; birth?: number }) {
@@ -106,87 +87,379 @@ function placeShut(game: GameState, p: Place): boolean {
   return p.opensAfter !== undefined && game.highestFloor < p.opensAfter;
 }
 
+/**
+ * What this page last saw of each game's island: which platforms stood, and the point of the map that was in the
+ * middle of the view, in map units. It is kept only while the page is open and never saved. It tells a platform
+ * that is new since the last look from one that was there, and it brings the view back to where the Master left
+ * it, also when the island has grown since. A game is known by its salt.
+ */
+const lastLook = new Map<number, { plates: string[]; at: { x: number; y: number } | null }>();
+
+/** Forgets every island this page has seen. For tests. */
+export function forgetIsland(): void {
+  lastLook.clear();
+}
+
+/** How far the mouse has to move with the button down before a press becomes a drag. */
+const DRAG_START = 6;
+
+interface Shown {
+  id: string;
+  pinned: boolean;
+  /** Where the figure stood in the map's box when its card opened, as shares of the box from 0 to 1. */
+  at: { x: number; y: number };
+}
+
 export function Hall(props: { game: GameState; onPlace: (place: Place) => void; onHero: (id: string) => void; onTalk: (id: string) => void }) {
   const { game } = props;
-  const [shown, setShown] = useState<{ id: string; pinned: boolean } | null>(null);
-  const figures = useMemo(() => layoutFigures(game.roster), [game.roster]);
+  const plates = standing(game);
+  const ids = plates.map((p) => p.id);
+  const key = ids.join(' ');
+  const box = bounds(plates);
+  const links = bridges(plates);
+  const posts = gateposts(plates);
+  const { here, later } = placesOf(plates);
+  const figures = useMemo(() => figuresOf(game, plates), [game.roster, key]);
+
+  const [shown, setShown] = useState<Shown | null>(null);
+  /** Platforms that are new since this page last looked at this game. They rise, and the view goes to them. */
+  const [fresh, setFresh] = useState<string[]>([]);
+  const [noteShut, setNoteShut] = useState(false);
+  /** True while the whole island is drawn small enough to fit the view. */
+  const [all, setAll] = useState(false);
+  /** A platform to bring to the middle of the view once the close view is drawn again. */
+  const [goTo, setGoTo] = useState<string | null>(null);
+
+  const wrap = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLDivElement>(null);
   // Remember whether the last press was a mouse or a finger. A click alone does not always say.
   const lastPointer = useRef('mouse');
+  /** True right after a drag with the mouse, so the click that ends the drag opens nothing. */
+  const dragged = useRef(false);
+  /** True while the whole island was the last thing shown, so the way back knows it has to find its place again. */
+  const wasAll = useRef(false);
+
   const current = shown ? figures.find((f) => f.hero.id === shown.id) : undefined;
   const def = current ? castById(current.hero.id) : undefined;
 
+  /** Brings one platform to the middle of the view. */
+  const centreOn = (id: string, smooth: boolean) => {
+    const el = view.current;
+    const target = el?.querySelector<HTMLElement>(`[data-plate="${id}"]`);
+    if (!el || !target || typeof el.scrollTo !== 'function') return;
+    const a = el.getBoundingClientRect();
+    const b = target.getBoundingClientRect();
+    const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({
+      left: el.scrollLeft + b.left + b.width / 2 - (a.left + a.width / 2),
+      top: el.scrollTop + b.top + b.height / 2 - (a.top + a.height / 2),
+      behavior: smooth && !calm ? 'smooth' : 'auto',
+    });
+  };
+
+  /** Puts the view back where this page last left it. False when it was never moved. */
+  const backToLook = (): boolean => {
+    const el = view.current;
+    const at = lastLook.get(game.salt)?.at;
+    if (!el || !at) return false;
+    el.scrollLeft = ((at.x - box.x) / box.w) * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = ((at.y - box.y) / box.h) * el.scrollHeight - el.clientHeight / 2;
+    return true;
+  };
+
+  // On the first look at a game the view rests on the home platform. On a later look it is where it was left.
+  // If a platform is new since then, the view travels from there to the newest one and the app says so.
+  useLayoutEffect(() => {
+    const was = lastLook.get(game.salt);
+    const now = was ? ids.filter((id) => !was.plates.includes(id)) : [];
+    lastLook.set(game.salt, { plates: ids, at: was?.at ?? null });
+    setFresh(now);
+    setNoteShut(false);
+    if (!view.current) return;
+    if (!backToLook()) centreOn('home', false);
+    if (now.length > 0) centreOn(now[now.length - 1], true);
+  }, [key, game.salt]);
+
+  // Leaving the view of the whole island: go to the platform that was picked there. With none picked, go back
+  // to where the close view was left, or to the home platform if it was never moved.
+  useLayoutEffect(() => {
+    if (all) {
+      wasAll.current = true;
+      return;
+    }
+    if (goTo !== null) {
+      centreOn(goTo, false);
+      setGoTo(null);
+    } else if (wasAll.current && !backToLook()) centreOn('home', false);
+    wasAll.current = false;
+  }, [all, goTo]);
+
+  const onScroll = () => {
+    const el = view.current;
+    const look = lastLook.get(game.salt);
+    if (el && look && !all && el.scrollWidth > 0 && el.scrollHeight > 0) {
+      look.at = {
+        x: box.x + ((el.scrollLeft + el.clientWidth / 2) / el.scrollWidth) * box.w,
+        y: box.y + ((el.scrollTop + el.clientHeight / 2) / el.scrollHeight) * box.h,
+      };
+    }
+    // A card that only hovers belongs to a figure that has just moved away under it.
+    setShown((s) => (s && !s.pinned ? null : s));
+  };
+
+  // A finger drags the map by itself, since the view scrolls. A mouse needs this: hold the button and pull.
+  const startDrag = (e: PointerEvent) => {
+    const target = e.target as Element | null;
+    if (!target?.closest('.figure')) setShown((s) => (s?.pinned ? null : s));
+    const el = view.current;
+    if (!el || all || e.pointerType !== 'mouse' || e.button !== 0) return;
+    const from = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+    let moving = false;
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      el.classList.remove('dragging');
+      if (moving) {
+        dragged.current = true;
+        // The click that ends a drag comes at once or not at all.
+        setTimeout(() => (dragged.current = false), 0);
+      }
+    };
+    const move = (m: PointerEvent) => {
+      // The button is up, and the release was never seen: it happened outside the window. The drag is over.
+      if ((m.buttons & 1) === 0) {
+        stop();
+        return;
+      }
+      const dx = m.clientX - from.x;
+      const dy = m.clientY - from.y;
+      if (!moving && Math.hypot(dx, dy) < DRAG_START) return;
+      moving = true;
+      el.classList.add('dragging');
+      el.scrollLeft = from.left - dx;
+      el.scrollTop = from.top - dy;
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  };
+
+  const afterDrag = (e: MouseEvent) => {
+    if (!dragged.current) return;
+    dragged.current = false;
+    e.stopPropagation();
+    e.preventDefault();
+  };
+
+  /** Where a figure stands in the map's box right now, as shares of the box. */
+  const spotOf = (el: Element): { x: number; y: number } => {
+    const outer = wrap.current?.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (!outer || !(outer.width > 0) || !(outer.height > 0)) return { x: 0.5, y: 0.5 };
+    return { x: (r.left + r.width / 2 - outer.left) / outer.width, y: (r.top - outer.top) / outer.height };
+  };
+
+  const left = (x: number) => ((x - box.x) / box.w) * 100 + '%';
+  const top = (y: number) => ((y - box.y) / box.h) * 100 + '%';
+  const wide = (w: number) => (w / box.w) * 100 + '%';
+  const tall = (h: number) => (h / box.h) * 100 + '%';
+  const minRow = Math.min(...plates.map((p) => p.row));
+
   return (
-    <div class="map" onPointerDown={(e) => e.target === e.currentTarget && setShown(null)}>
-      <img class="plate" src={backgroundUrl('hall-island')} alt="The Plinth, seen from above" draggable={false} onPointerDown={() => setShown(null)} />
-
-      {PLACES.map((p) => (
-        <button
-          key={p.id}
-          class={'place' + (placeShut(game, p) ? ' locked' : '')}
-          style={{ left: (p.x / W) * 100 + '%', top: (p.y / H) * 100 + '%', width: (p.w / W) * 100 + '%', height: (p.h / H) * 100 + '%' }}
-          onClick={() => props.onPlace(p)}
+    <>
+      <div class="map" ref={wrap}>
+        <div
+          class={'isle-view' + (all ? ' all' : '')}
+          ref={view}
+          tabIndex={0}
+          role="group"
+          aria-label={ISLE_WORDS.view}
+          onPointerDown={startDrag}
+          onClickCapture={afterDrag}
+          onScroll={onScroll}
         >
-          <span class="place-label">
-            {p.label}
-            {p.plain && <em>{p.plain}</em>}
-          </span>
-        </button>
-      ))}
+          <div class="isle-world" style={`--bw:${box.w};--bh:${box.h};background-image:url(${isleUrl('sea')})`}>
+            <div class="isle-stage">
+              {plates.map((p) => (
+                <img
+                  key={p.id}
+                  data-plate={p.id}
+                  class={'isle-plate' + (fresh.includes(p.id) ? ' fresh' : '')}
+                  // Loading lazy has to be set before src, or a browser starts the download at once.
+                  loading={p.id === 'home' ? 'eager' : 'lazy'}
+                  src={isleUrl(p.art(game))}
+                  alt={p.alt}
+                  draggable={false}
+                  style={{ left: left(plateAt(p).x - SKIRT), top: top(plateAt(p).y - SKIRT), width: wide(PLATE + 2 * SKIRT), zIndex: 2 + p.row - minRow }}
+                />
+              ))}
 
-      {figures.map((f) => (
-        <button
-          key={f.hero.id}
-          class={'figure' + (f.hero.climber || !f.hero.named ? '' : ' trainee') + (shown?.id === f.hero.id ? ' lit' : '')}
-          style={{ left: (f.x / W) * 100 + '%', top: (f.y / H) * 100 + '%', zIndex: 10 + Math.round(f.y) }}
-          aria-label={f.hero.name}
-          onPointerDown={(e) => (lastPointer.current = e.pointerType)}
-          onPointerEnter={(e) => e.pointerType === 'mouse' && setShown((s) => (s?.pinned ? s : { id: f.hero.id, pinned: false }))}
-          onPointerLeave={(e) => e.pointerType === 'mouse' && setShown((s) => (s && !s.pinned && s.id === f.hero.id ? null : s))}
-          onClick={() => {
-            // A mouse click goes straight to the page. A finger pins the card first.
-            if (lastPointer.current === 'mouse') {
-              if (f.hero.named) props.onHero(f.hero.id);
-            } else {
-              setShown((s) => (s?.id === f.hero.id && s.pinned ? null : { id: f.hero.id, pinned: true }));
-            }
-          }}
-        >
-          <FigureArt hero={f.hero} />
-        </button>
-      ))}
+              {all &&
+                plates.map((p) => (
+                  // Seen whole, each platform is one button: a press, or Enter on it, goes close to that platform.
+                  <button
+                    key={p.id}
+                    class="isle-pick"
+                    aria-label={p.alt}
+                    data-pick={p.id}
+                    style={{ left: left(plateAt(p).x), top: top(plateAt(p).y), width: wide(PLATE), height: tall(PLATE) }}
+                    onClick={() => {
+                      setGoTo(p.id);
+                      setAll(false);
+                    }}
+                  />
+                ))}
 
-      {current && (
-        <aside
-          class={'hover-card' + (current.x > W * 0.6 ? ' left' : '') + (shown?.pinned ? ' pinned' : '')}
-          style={{ left: (current.x / W) * 100 + '%', top: Math.min(66, Math.max(36, (current.y / H) * 100)) + '%' }}
-        >
-          <Portrait hero={current.hero} />
-          <div class="hover-text">
-            <strong>{current.hero.name}</strong>
-            <Stars star={current.hero.star} birth={current.hero.birthStar} />
-            {current.hero.named ? (
-              <span class="muted">
-                {current.hero.climber ? 'Climber' : 'Trainee'} · {ROLE_WORD[current.hero.role]} · Level {current.hero.level}
-              </span>
-            ) : (
-              <span class="muted">A spare hand. No file, no voice.</span>
-            )}
-            {def && <HoverWords def={def} />}
-            {shown?.pinned && current.hero.named && (
-              <span class="row">
-                <button class="small" onClick={() => props.onHero(current.hero.id)}>
-                  Open page
-                </button>
-                {hasVoice(current.hero.id) && (
-                  <button class="small" onClick={() => props.onTalk(current.hero.id)}>
-                    Talk
+              {links.map((b) => (
+                // A bridge is one long picture seen through a box of the right length. Its two ends fade into the rims.
+                <span
+                  key={b.id}
+                  class={'isle-bridge ' + b.kind}
+                  aria-hidden="true"
+                  style={`left:${left(b.x)};top:${top(b.y)};width:${wide(b.w)};height:${tall(b.h)};--fade:${(b.fade * 100).toFixed(1)}%;background-image:url(${isleUrl('bridge-' + b.kind)})`}
+                />
+              ))}
+
+              {posts.map((p) => (
+                <img key={p.id} class="isle-post" src={isleUrl('post')} alt="" aria-hidden="true" draggable={false} loading="lazy" style={{ left: left(p.x), top: top(p.y), width: wide(p.w) }} />
+              ))}
+
+              {here.map((p) => {
+                const at = placeBox(p);
+                return (
+                  <button
+                    key={p.id}
+                    class={'place' + (placeShut(game, p) ? ' locked' : '')}
+                    style={{ left: left(at.x), top: top(at.y), width: wide(at.w), height: tall(at.h) }}
+                    onClick={() => props.onPlace(p)}
+                  >
+                    <span class="place-label">
+                      {p.label}
+                      {p.plain && <em>{p.plain}</em>}
+                    </span>
                   </button>
-                )}
-              </span>
-            )}
+                );
+              })}
+
+              {figures.map((f) => (
+                <button
+                  key={f.hero.id}
+                  class={'figure' + (f.hero.climber || !f.hero.named ? '' : ' trainee') + (shown?.id === f.hero.id ? ' lit' : '')}
+                  style={{ left: left(f.x), top: top(f.y), zIndex: 100 + Math.round(f.y - box.y) }}
+                  aria-label={f.hero.name}
+                  data-on={f.plate}
+                  onPointerDown={(e) => (lastPointer.current = e.pointerType)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'mouse') return;
+                    const at = spotOf(e.currentTarget);
+                    setShown((s) => (s?.pinned ? s : { id: f.hero.id, pinned: false, at }));
+                  }}
+                  onPointerLeave={(e) => e.pointerType === 'mouse' && setShown((s) => (s && !s.pinned && s.id === f.hero.id ? null : s))}
+                  onClick={(e) => {
+                    // A mouse click goes straight to the page. A finger pins the card first.
+                    if (lastPointer.current === 'mouse') {
+                      if (f.hero.named) props.onHero(f.hero.id);
+                    } else {
+                      const at = spotOf(e.currentTarget);
+                      setShown((s) => (s?.id === f.hero.id && s.pinned ? null : { id: f.hero.id, pinned: true, at }));
+                    }
+                  }}
+                >
+                  <FigureArt hero={f.hero} />
+                </button>
+              ))}
+            </div>
           </div>
-        </aside>
+        </div>
+
+        {plates.length > 1 && (
+          <div class="isle-tools">
+            <button
+              class="small"
+              onClick={() => {
+                if (all) {
+                  setGoTo('home');
+                  setAll(false);
+                } else centreOn('home', true);
+              }}
+            >
+              {ISLE_WORDS.centre}
+            </button>
+            <button
+              class="small isle-all"
+              aria-pressed={all}
+              onClick={() => {
+                setShown(null);
+                setAll(!all);
+              }}
+            >
+              {all ? ISLE_WORDS.closer : ISLE_WORDS.all}
+            </button>
+          </div>
+        )}
+
+        {fresh.length > 0 && !noteShut && (
+          <p class="isle-note" role="status">
+            {ISLE_WORDS.grown}
+            <button class="isle-note-shut" aria-label={ISLE_WORDS.shut} onClick={() => setNoteShut(true)}>
+              ×
+            </button>
+          </p>
+        )}
+
+        {current && shown && (
+          <aside class={'hover-card' + (shown.at.x > 0.6 ? ' left' : '') + (shown.pinned ? ' pinned' : '')} style={{ left: shown.at.x * 100 + '%' }}>
+            <Portrait hero={current.hero} />
+            <div class="hover-text">
+              <strong>{current.hero.name}</strong>
+              <Stars star={current.hero.star} birth={current.hero.birthStar} />
+              {current.hero.named ? (
+                <span class="muted">
+                  {current.hero.climber ? 'Climber' : 'Trainee'} · {ROLE_WORD[current.hero.role]} · Level {current.hero.level}
+                </span>
+              ) : (
+                <span class="muted">A spare hand. No file, no voice.</span>
+              )}
+              {def && <HoverWords def={def} />}
+              {shown.pinned && current.hero.named && (
+                <span class="row">
+                  <button class="small" onClick={() => props.onHero(current.hero.id)}>
+                    Open page
+                  </button>
+                  {hasVoice(current.hero.id) && (
+                    <button class="small" onClick={() => props.onTalk(current.hero.id)}>
+                      Talk
+                    </button>
+                  )}
+                </span>
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {later.length > 0 && (
+        <details class="isle-later">
+          <summary>{ISLE_WORDS.later(later.length)}</summary>
+          <div class="isle-signs">
+            {later.map((p) => {
+              const when = comesWhen(p, game);
+              // A place that only comes with something the Master builds has no screen of its own to show before then.
+              const press = p.id === 'wing' || p.id === 'far' || p.id === 'drill' ? { ...p, opens: 'locked' as const, opensAfter: undefined, note: when.charAt(0).toUpperCase() + when.slice(1) + '.' } : p;
+              return (
+                <button key={p.id} class={'place sign' + (placeShut(game, p) ? ' locked' : '')} onClick={() => props.onPlace(press)}>
+                  <span class="place-label">
+                    {p.label}
+                    {p.plain && <em>{p.plain}</em>}
+                  </span>
+                  {when && <small>{when}</small>}
+                </button>
+              );
+            })}
+          </div>
+        </details>
       )}
-    </div>
+    </>
   );
 }
