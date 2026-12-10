@@ -138,17 +138,18 @@ describe('jobs on screen', () => {
     expect(find(el, '.skills li', 'Strap and Stick')!.textContent).toContain('Rank 1');
     expect(find(el, '.skills li', 'Strap and Stick')!.textContent).toContain('Training: 1 of 2 points to Rank 2.');
     expect(find(el, '.skills li', 'Lift the Weight')!.textContent).toContain('Rank 2');
-    // A skill with no number to grow says where it stops. One that grows says nothing of the kind.
-    expect(find(el, '.skills li', 'Strap and Stick')!.textContent).toContain('Max Rank 2');
+    // Every skill the fight uses shows its rank against the cap, with or without a number to grow. None stops short of it.
+    expect(find(el, '.skills li', 'Strap and Stick')!.textContent).toContain('Rank 1 of 5');
+    expect(find(el, '.skills li', 'Lift the Weight')!.textContent).toContain('Rank 2 of 5');
     expect(find(el, '.skills li', 'Lift the Weight')!.textContent).not.toContain('Max Rank');
     await press(el, 'button', 'Back');
     await press(el, '.tile', 'Fergus');
-    // A skill the fight does not use yet says so. One taken on by binding names whose it was.
-    expect(find(el, '.skills li', 'Hold the Door')!.textContent).toContain('Not yet in the fight');
+    // Every skill of the 12 is in the fight now, Hold the Door too. One taken on by binding names whose it was.
+    expect(find(el, '.skills li', 'Hold the Door')!.textContent).not.toContain('Not yet in the fight');
     expect(find(el, '.skills li', 'Gate Shove')!.textContent).not.toContain('Not yet in the fight');
     // The app's bright word stands alone in the tag. Whose it was is said in plain words beside it.
     expect(find(el, '.skills li', 'Sure Knot')!.textContent).toContain('Inherited! carried from Joss Callender');
-    expect(find(el, '.skills li', 'Next Watch')!.textContent).toContain('Max Rank 2');
+    expect(find(el, '.skills li', 'Next Watch')!.textContent).toContain('Rank 1 of 5');
     for (const name of ['Gate Shove', 'Hold the Door', 'Sure Knot']) expect(find(el, '.skills li', name)!.textContent, name).not.toContain('Max Rank');
   });
 });

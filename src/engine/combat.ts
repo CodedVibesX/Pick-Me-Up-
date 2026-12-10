@@ -4,12 +4,15 @@
 
 import { castById } from '../data/cast';
 import { HALLMARKS, type HeroMod, type PartyMod } from '../data/hallmarks';
-import { fillLine, playOf, type SkillPlay } from '../data/skills';
+import { SEASONED_LINES, fillLine, joinedLate, passesOn, playOf, type SkillPlay } from '../data/skills';
 import { pairKey, refusalReason } from './bonds';
 import { heroMod, markSource, partyGiver, partyModsOf, partyMod } from './fightMods';
 import { ENEMIES, RULE_LINES, floorByNumber, type EnemyDef, type FloorDef, type StageDef } from './floors';
 import { gainXp, maxHpOf } from './leveling';
 import { nextFloat, nextInt } from './rng';
+import {
+  SEASONED, braceAt, doorRest, growthAwake, holdTurns, isSeasoned, knotKeep, rankWeight, saveBonus, softenCut, watchRounds,
+} from './skillGrowth';
 import type {
   ClimbEnemy, ClimbHero, ClimbOutcome, ClimbSetup, ClimbSkill, ClimbState, DeadRecord, DeathCheck,
   GameState, HeroState, LogLine, Order, RngState, Role, SkillEffect, Tactic,
@@ -226,9 +229,43 @@ function kitOf(c: ClimbState, i: number): Own[] {
   return out;
 }
 
-/** Each rank above the first adds a tenth to a skill's numbers. */
+/** What a skill's rank adds to its numbers: a tenth for each rank to 5, a twentieth for each rank past it. */
 function ranked(skill: ClimbSkill): number {
-  return 1 + 0.1 * (Math.max(1, skill.rank) - 1);
+  return rankWeight(skill.rank);
+}
+
+/**
+ * The rank a skill's rank table and seasoned effect read. Both wake once floor 6 is cleared: before that, and in a
+ * climb saved by an older build, which has no growth number, every skill reads as rank 1 here and acts as it always has.
+ */
+function tableRank(c: ClimbState, skill: ClimbSkill): number {
+  return num(c, 'growth') > 0 ? skill.rank : 1;
+}
+
+/** True if this skill has its seasoned second effect in this climb. */
+function seasoned(c: ClimbState, skill: ClimbSkill): boolean {
+  return isSeasoned(tableRank(c, skill));
+}
+
+/** A keeper is a shape with a heavy blow of its own. A seasoned stagger takes no more turns from one. */
+function isKeeper(e: ClimbEnemy): boolean {
+  return !!defOf(e).charge;
+}
+
+/**
+ * How much more an enemy left open by a seasoned strike takes from the next hero's blow this round. The opening is
+ * spent by that blow. Exactly 1 when nothing has left it open.
+ */
+function takeOpen(c: ClimbState, e: number): number {
+  if (num(c, `e${e}_open`) <= 0) return 1;
+  c.scratch[`e${e}_open`] = 0;
+  return 1 + SEASONED.strike;
+}
+
+/** What is left of a blow on a watcher with a seasoned watch, while the watch lasts. Exactly the blow otherwise. */
+function watchEased(c: ClimbState, i: number, dmg: number): number {
+  if (num(c, 'watchEase') <= 0 || num(c, 'watchLeft') <= 0 || num(c, 'watchBy') !== i) return dmg;
+  return Math.max(1, Math.round(dmg * (1 - SEASONED.watch)));
 }
 
 /**
@@ -248,6 +285,67 @@ function noteUse(c: ClimbState, i: number, own: Own): void {
   }
 }
 
+// ----- the five written skills that joined the fight later ----------------------
+// None of them is a move a hero picks on their turn. Each reads a number in scratch that is 0 in a climb saved by an
+// older build, and such a climb never copied these skills in, so it plays as it always has.
+
+/** The first hero standing who holds a skill of this kind, and that skill, or null. */
+function holderOf(c: ClimbState, kind: SkillEffect['kind']): { i: number; own: Own } | null {
+  for (const i of standing(c)) {
+    const own = kitOf(c, i).find((o) => o.effect.kind === kind);
+    if (own) return { i, own };
+  }
+  return null;
+}
+
+/**
+ * A longer stay: the rounds a holder standing as a stage begins adds to its limit, with the log line, or 0.
+ * Two holders do not add up: the first one standing gives it.
+ */
+function endureRounds(c: ClimbState): number {
+  const by = holderOf(c, 'endure');
+  if (!by || by.own.effect.kind !== 'endure') return 0;
+  const rounds = by.own.effect.rounds;
+  log(c, { kind: 'skill', actor: c.heroes[by.i].id, text: fillLine(by.own.play.line, { name: c.heroes[by.i].name, n: rounds }) });
+  noteUse(c, by.i, by.own);
+  return rounds;
+}
+
+/** True while no hero's blow can miss: the first rounds of a second stage, if a holder stood at the break. */
+function sureBlows(c: ClimbState): boolean {
+  const sr = stageRound(c);
+  return c.stage === 2 && sr >= 1 && sr <= num(c, 'steady');
+}
+
+/**
+ * Once a climb, the first blow of a quarter of someone's full health or more is caught by a standing ally who holds
+ * a soften, and most of it does not land. A keeper's heavy blow counts. Exactly the blow otherwise.
+ */
+function softened(c: ClimbState, i: number, dmg: number): number {
+  const h = c.heroes[i];
+  if (dmg < h.maxHp * 0.25) return dmg;
+  for (const k of standing(c)) {
+    if (k === i) continue;
+    const own = kitOf(c, k).find((o) => o.effect.kind === 'soften' && onceLeft(c, o));
+    if (!own || own.effect.kind !== 'soften') continue;
+    const out = Math.max(1, Math.round(dmg * (1 - softenCut(own.effect.cut, own.skill.rank))));
+    log(c, { kind: 'skill', actor: c.heroes[k].id, target: h.id, text: fillLine(own.play.line, { name: c.heroes[k].name, target: h.name }) });
+    noteUse(c, k, own);
+    return out;
+  }
+  return dmg;
+}
+
+/** The hero holding the door, while it holds, or -1. The number is the holder's index plus one, so 0 means nobody. */
+function doorHolder(c: ClimbState): number {
+  const by = num(c, 'doorBy') - 1;
+  if (by < 0 || num(c, 'doorLeft') <= 0 || !c.heroes[by] || c.heroes[by].downed) return -1;
+  return by;
+}
+
+/** Moving before the Press: every hero gets this much ahead in the turn order, more than any other lead. */
+const DRIP_AHEAD = 10000;
+
 /** How much more a marked enemy takes from a hero's blow. */
 function markedMult(c: ClimbState, e: number): number {
   return num(c, `e${e}_mark`) > 0 ? 1 + num(c, `e${e}_bonus`) : 1;
@@ -255,7 +353,12 @@ function markedMult(c: ClimbState, e: number): number {
 
 /** What is left of a blow on this hero while the front row is in step. */
 function guarded(c: ClimbState, i: number, dmg: number): number {
-  if (num(c, 'guardLeft') <= 0 || c.heroes[i].slot > 1) return dmg;
+  if (num(c, 'guardLeft') <= 0) return dmg;
+  if (c.heroes[i].slot > 1) {
+    // A seasoned guard covers the back row too, with part of the cut.
+    if (num(c, 'guardBack') <= 0) return dmg;
+    return Math.max(1, Math.round(dmg * (1 - num(c, 'guardCut') * SEASONED.guard)));
+  }
   return Math.max(1, Math.round(dmg * (1 - num(c, 'guardCut'))));
 }
 
@@ -413,8 +516,10 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
     // The hero's own skills are copied in now, so nothing outside can change a fight under way.
     const native = hero.named ? (castById(hero.id)?.skills ?? []).map((s) => s.id) : [];
     const skills: ClimbSkill[] = [
-      ...native.filter((id) => playOf(id)).map((id) => ({ id, rank: hero.skillRanks[id] ?? 1, hidden: !(id in hero.skillRanks), used: 0 })),
-      ...hero.inherited.filter((p) => playOf(p.id) && !native.includes(p.id)).map((p) => ({ id: p.id, rank: 1, hidden: false, used: 0 })),
+      // One of the five skills that joined the fight later comes only if the hero holds it, as every hero who has one does.
+      ...native.filter((id) => playOf(id) && (!joinedLate(id) || id in hero.skillRanks)).map((id) => ({ id, rank: hero.skillRanks[id] ?? 1, hidden: !(id in hero.skillRanks), used: 0 })),
+      // Only kinds a binding can pass come from what was taken on, so the five written skills that joined later never do.
+      ...hero.inherited.filter((p) => passesOn(p.id) && !native.includes(p.id)).map((p) => ({ id: p.id, rank: 1, hidden: false, used: 0 })),
     ];
     // On a steep floor everyone arrives short of breath, unless someone in the party eases the way up.
     const hp = floor.rule === 'steep' && !steepEase ? Math.max(1, Math.floor(maxHp * 0.85)) : maxHp;
@@ -424,6 +529,8 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
   });
   // The numbers go in after the hero numbers above, and only those that are not 0.
   Object.assign(scratch, mods.scratch);
+  // Once floor 6 is cleared, skills' rank tables and seasoned effects act. Only then is the number written.
+  if (growthAwake(state)) scratch.growth = 1;
 
   const enemies = enemiesOf(floor.enemies, [], false);
   scratch.killableStart = enemies.filter((e) => defOf(e).killable).length;
@@ -441,6 +548,9 @@ export function startClimb(state: GameState, setup: ClimbSetup): ClimbState {
 
   log(climb, { kind: 'scene', text: `The party climbs the Prop to floor ${floor.number}, ${floor.name}.` });
   log(climb, { kind: 'scene', text: `The task: ${floor.sentence}` });
+  // Someone who sets an easy pace makes the stay longer. The count the log tells is the longer one. The way out of
+  // an escape is not a stay, so it is not lengthened.
+  scratch.limit += endureRounds(climb);
   const limit = stageLimit(floor, scratch.limit);
   if (limit) log(climb, { kind: 'scene', text: limitLine(limit) });
   if (scratch.known === 1) {
@@ -538,6 +648,8 @@ function knockDown(c: ClimbState, i: number): void {
   if (c.scratch.coverHero === i) c.scratch.coverLeft = 0;
   // Nobody stands watch from the floor, and nobody watches over the fallen.
   if (num(c, 'watchBy') === i || num(c, 'watchFor') === i) c.scratch.watchLeft = 0;
+  // Nobody holds a door from the floor.
+  if (num(c, 'doorBy') === i + 1) c.scratch.doorLeft = 0;
   log(c, { kind: 'down', actor: h.id, text: `${h.name} goes down.`, expression: 'sad' });
 
   // Once a climb, someone standing can reach the fallen. It does not get them up. It helps them come home.
@@ -545,6 +657,9 @@ function knockDown(c: ClimbState, i: number): void {
     const reach = kitOf(c, k).find((own) => own.effect.kind === 'save' && onceLeft(c, own));
     if (!reach) continue;
     c.scratch[`h${i}_saved`] = 1;
+    // A save of a higher rank adds to each roll of the death check of the one it reached.
+    const plus = saveBonus(tableRank(c, reach.skill));
+    if (plus > 0) c.scratch[`h${i}_savePlus`] = plus;
     log(c, { kind: 'skill', actor: c.heroes[k].id, target: h.id, text: fillLine(reach.play.line, { name: c.heroes[k].name, target: h.name }) });
     noteUse(c, k, reach);
     break;
@@ -586,7 +701,8 @@ function hurtHero(c: ClimbState, i: number, dmg: number, enemyIdx: number, text:
       if (k === i) continue;
       const knot = kitOf(c, k).find((own) => own.effect.kind === 'knot' && onceLeft(c, own));
       if (!knot) continue;
-      h.hp = 1;
+      // A knot of a higher rank keeps a little more of them on their feet.
+      h.hp = knotKeep(tableRank(c, knot.skill), h.maxHp);
       log(c, { kind: 'skill', actor: c.heroes[k].id, target: h.id, text: fillLine(knot.play.line, { name: c.heroes[k].name, target: h.name }) });
       noteUse(c, k, knot);
       return;
@@ -659,6 +775,18 @@ function healAlly(c: ClimbState, i: number, ally: number, own: Own | null, mend:
   }
   log(c, { kind: 'skill', actor: h.id, target: a.id, text: fillLine(own.play.line, { name: h.name, target: whom, n: amount }) + wet });
   noteUse(c, i, own);
+  // A seasoned heal has some left over for the next most hurt one standing.
+  if (!seasoned(c, own.skill)) return;
+  let next = -1;
+  for (const k of standing(c)) {
+    if (k === ally || c.heroes[k].hp >= c.heroes[k].maxHp) continue;
+    if (next < 0 || c.heroes[k].hp / c.heroes[k].maxHp < c.heroes[next].hp / c.heroes[next].maxHp) next = k;
+  }
+  if (next < 0) return;
+  const b = c.heroes[next];
+  const extra = Math.min(b.maxHp - b.hp, Math.max(1, Math.round(given * SEASONED.heal)));
+  b.hp += extra;
+  log(c, { kind: 'skill', actor: h.id, target: b.id, text: fillLine(SEASONED_LINES.heal, { name: h.name, target: next === i ? 'their own wounds' : b.name, n: extra }) });
 }
 
 /** One blow at one enemy with a role move. */
@@ -669,13 +797,16 @@ function strikeWith(c: ClimbState, i: number, move: Move, basic: boolean, rng: R
   [t, r] = heroPickTarget(c, i, r);
   const enemy = c.enemies[t];
   const def = defOf(enemy);
-  let hitRoll: number;
-  [hitRoll, r] = nextFloat(r);
-  if (hitRoll >= hitChance(stat(c, i, 'agi'), def.agility)) {
-    log(c, { kind: 'strike', actor: h.id, target: enemy.key, text: `${h.name} goes for ${enemyLabel(c, t)} and misses.` });
-    return r;
+  // While the gear holds after the break, a blow cannot miss, and no roll is made for it.
+  if (!sureBlows(c)) {
+    let hitRoll: number;
+    [hitRoll, r] = nextFloat(r);
+    if (hitRoll >= hitChance(stat(c, i, 'agi'), def.agility)) {
+      log(c, { kind: 'strike', actor: h.id, target: enemy.key, text: `${h.name} goes for ${enemyLabel(c, t)} and misses.` });
+      return r;
+    }
   }
-  const dmg = ownBlow(c, i, attackStat(c, i), move.power, def.defence, damageMult(c.setup.tactic) * markedMult(c, t));
+  const dmg = ownBlow(c, i, attackStat(c, i), move.power, def.defence, damageMult(c.setup.tactic) * markedMult(c, t) * takeOpen(c, t));
   enemy.hp = Math.max(0, enemy.hp - dmg);
   h.damageDealt += dmg;
   log(c, {
@@ -700,6 +831,13 @@ function useOwn(c: ClimbState, i: number, own: Own, rng: RngState): RngState {
     c.scratch.guardCut = Math.min(0.6, e.cut * ranked(own.skill));
     log(c, { kind: 'skill', actor: h.id, text: fillLine(own.play.line, { name: h.name }) });
     noteUse(c, i, own);
+    // A seasoned guard covers the back row too. A guard that is not seasoned, called after one, does not.
+    if (seasoned(c, own.skill)) {
+      c.scratch.guardBack = 1;
+      log(c, { kind: 'skill', actor: h.id, text: fillLine(SEASONED_LINES.guard, { name: h.name }) });
+    } else if (num(c, 'guardBack') > 0) {
+      c.scratch.guardBack = 0;
+    }
     return r;
   }
 
@@ -711,9 +849,17 @@ function useOwn(c: ClimbState, i: number, own: Own, rng: RngState): RngState {
     for (const k of others) if (c.heroes[k].hp / c.heroes[k].maxHp < c.heroes[ward].hp / c.heroes[ward].maxHp) ward = k;
     c.scratch.watchBy = i;
     c.scratch.watchFor = ward;
-    c.scratch.watchLeft = 2;
+    // A watch of a higher rank lasts longer.
+    c.scratch.watchLeft = watchRounds(tableRank(c, own.skill));
     log(c, { kind: 'skill', actor: h.id, target: c.heroes[ward].id, text: fillLine(own.play.line, { name: h.name, target: c.heroes[ward].name }) });
     noteUse(c, i, own);
+    // A seasoned watcher takes a little less while watching.
+    if (seasoned(c, own.skill)) {
+      c.scratch.watchEase = 1;
+      log(c, { kind: 'skill', actor: h.id, text: fillLine(SEASONED_LINES.watch, { name: h.name }) });
+    } else if (num(c, 'watchEase') > 0) {
+      c.scratch.watchEase = 0;
+    }
     return r;
   }
 
@@ -729,7 +875,7 @@ function useOwn(c: ClimbState, i: number, own: Own, rng: RngState): RngState {
   [t, r] = heroPickTarget(c, i, r);
   const enemy = c.enemies[t];
   const def = defOf(enemy);
-  if (!(e.kind === 'strike' && e.sure)) {
+  if (!(e.kind === 'strike' && e.sure) && !sureBlows(c)) {
     let hitRoll: number;
     [hitRoll, r] = nextFloat(r);
     if (hitRoll >= hitChance(stat(c, i, 'agi'), def.agility)) {
@@ -737,20 +883,30 @@ function useOwn(c: ClimbState, i: number, own: Own, rng: RngState): RngState {
       return r;
     }
   }
-  const dmg = ownBlow(c, i, attackStat(c, i), e.power * ranked(own.skill), def.defence, damageMult(c.setup.tactic) * markedMult(c, t));
+  const dmg = ownBlow(c, i, attackStat(c, i), e.power * ranked(own.skill), def.defence, damageMult(c.setup.tactic) * markedMult(c, t) * takeOpen(c, t));
   enemy.hp = Math.max(0, enemy.hp - dmg);
   h.damageDealt += dmg;
   log(c, { kind: 'skill', actor: h.id, target: enemy.key, text: fillLine(own.play.line, { name: h.name, target: enemyLabel(c, t), n: dmg }), expression: 'angry' });
   noteUse(c, i, own);
+  const ripe = seasoned(c, own.skill);
+  const said = (line: string) => log(c, { kind: 'skill', actor: h.id, target: enemy.key, text: fillLine(line, { name: h.name, target: enemyLabel(c, t) }) });
   if (enemy.hp <= 0) {
     enemy.alive = false;
     log(c, { kind: 'enemyDown', actor: h.id, target: enemy.key, text: `${cap(enemyLabel(c, t))} breaks apart.` });
   } else if (e.kind === 'stagger') {
-    c.scratch[`e${t}_stag`] = Math.max(num(c, `e${t}_stag`), e.turns);
+    // A seasoned stagger takes one more turn, unless the shape is a keeper.
+    const more = ripe && !isKeeper(enemy) ? SEASONED.stagger : 0;
+    c.scratch[`e${t}_stag`] = Math.max(num(c, `e${t}_stag`), e.turns + more);
+    if (more > 0) said(SEASONED_LINES.stagger);
   } else if (e.kind === 'mark') {
-    // A mark is renewed, never doubled.
-    c.scratch[`e${t}_mark`] = 2;
+    // A mark is renewed, never doubled. A seasoned mark lasts one more round.
+    c.scratch[`e${t}_mark`] = 2 + (ripe ? SEASONED.mark : 0);
     c.scratch[`e${t}_bonus`] = e.bonus * ranked(own.skill);
+    if (ripe) said(SEASONED_LINES.mark);
+  } else if (e.kind === 'strike' && ripe) {
+    // A seasoned strike leaves the shape open: the next blow on it this round lands a little harder.
+    c.scratch[`e${t}_open`] = 1;
+    said(SEASONED_LINES.strike);
   }
   return r;
 }
@@ -764,6 +920,13 @@ function heroAct(c: ClimbState, i: number, rng: RngState): RngState {
     log(c, { kind: 'scene', actor: h.id, text: `${h.name} is held under and cannot act.` });
     return r;
   }
+  // Once the door has held, its holder is spent and loses turns.
+  if (num(c, 'doorBy') === i + 1 && num(c, 'doorLeft') <= 0 && num(c, 'doorRest') > 0) {
+    c.scratch.doorRest = num(c, 'doorRest') - 1;
+    const door = kitOf(c, i).find((o) => o.effect.kind === 'door');
+    log(c, { kind: 'scene', actor: h.id, text: fillLine(door?.play.spent ?? '{name} is spent and does nothing.', { name: h.name }) });
+    return r;
+  }
   const moves = MOVES[role];
   const own = kitOf(c, i);
 
@@ -772,7 +935,8 @@ function heroAct(c: ClimbState, i: number, rng: RngState): RngState {
     const worst = Math.min(...standing(c).map((k) => c.heroes[k].hp / c.heroes[k].maxHp));
     const brace = own.find((o) => o.effect.kind === 'brace' && onceLeft(c, o));
     // A brace already holding this round makes a second one pointless, so it waits for a later round.
-    if (brace && worst < 0.35 && num(c, 'braceLeft') <= 0) {
+    // A brace of a higher rank is laid a little sooner.
+    if (brace && worst < braceAt(tableRank(c, brace.skill)) && num(c, 'braceLeft') <= 0) {
       c.scratch.braceLeft = 1;
       // Who laid the brace, as party slot plus one, so the right words print when it holds someone up.
       c.scratch.braceBy = h.slot + 1;
@@ -785,9 +949,26 @@ function heroAct(c: ClimbState, i: number, rng: RngState): RngState {
     if (hold && hold.effect.kind === 'stagger' && worst < 0.5 && live.length > 0) {
       let big = live[0];
       for (const e of live) if (c.enemies[e].hp > c.enemies[big].hp) big = e;
-      c.scratch[`e${big}_stag`] = Math.max(num(c, `e${big}_stag`), hold.effect.turns);
+      // A hold of a higher rank takes one more turn. A seasoned one takes one more again, unless the shape is a keeper.
+      const more = seasoned(c, hold.skill) && !isKeeper(c.enemies[big]) ? SEASONED.stagger : 0;
+      c.scratch[`e${big}_stag`] = Math.max(num(c, `e${big}_stag`), holdTurns(hold.effect.turns, tableRank(c, hold.skill)) + more);
       log(c, { kind: 'skill', actor: h.id, target: c.enemies[big].key, text: fillLine(hold.play.line, { name: h.name, target: enemyLabel(c, big) }) });
+      if (more > 0) log(c, { kind: 'skill', actor: h.id, target: c.enemies[big].key, text: fillLine(SEASONED_LINES.stagger, { name: h.name, target: enemyLabel(c, big) }) });
       noteUse(c, i, hold);
+      return r;
+    }
+    // Holding the door: when someone else is under half, every single blow meant for the others lands on the holder
+    // for a few rounds. It takes the whole turn.
+    const door = own.find((o) => o.effect.kind === 'door' && onceLeft(c, o));
+    const others = standing(c).filter((k) => k !== i);
+    const worstOther = Math.min(...others.map((k) => c.heroes[k].hp / c.heroes[k].maxHp));
+    if (door && door.effect.kind === 'door' && others.length > 0 && worstOther < 0.5 && live.length > 0) {
+      c.scratch.doorBy = i + 1;
+      c.scratch.doorLeft = door.effect.rounds;
+      // A door of a higher rank leaves its holder less spent.
+      c.scratch.doorRest = doorRest(door.effect.rest, tableRank(c, door.skill));
+      log(c, { kind: 'skill', actor: h.id, text: fillLine(door.play.line, { name: h.name }) });
+      noteUse(c, i, door);
       return r;
     }
   }
@@ -853,7 +1034,7 @@ function heroAct(c: ClimbState, i: number, rng: RngState): RngState {
     const hits: number[] = [];
     for (const e of live) {
       const def = defOf(c.enemies[e]);
-      const dmg = ownBlow(c, i, attackStat(c, i), move.power, def.defence, damageMult(tactic) * markedMult(c, e));
+      const dmg = ownBlow(c, i, attackStat(c, i), move.power, def.defence, damageMult(tactic) * markedMult(c, e) * takeOpen(c, e));
       c.enemies[e].hp = Math.max(0, c.enemies[e].hp - dmg);
       h.damageDealt += dmg;
       hits.push(dmg);
@@ -902,7 +1083,7 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
       // The blow lands on everyone standing, with no roll to hit. Everything that eases a blow still eases it.
       log(c, { kind: 'scene', actor: enemy.key, text: charge.lands });
       for (const i of up) {
-        const dmg = takenBlow(c, i, guarded(c, i, damage(def.attack, def.power * charge.power, stat(c, i, 'sta'))), true);
+        const dmg = softened(c, i, takenBlow(c, i, watchEased(c, i, guarded(c, i, damage(def.attack, def.power * charge.power, stat(c, i, 'sta')))), true));
         hurtHero(c, i, dmg, e, `${c.heroes[i].name} takes ${dmg}.`);
       }
       return r;
@@ -912,7 +1093,7 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
   if (def.reach === 'all') {
     log(c, { kind: 'scene', actor: enemy.key, text: `${label} ${def.verb} everyone standing.` });
     for (const i of up) {
-      const dmg = takenBlow(c, i, guarded(c, i, damage(def.attack, def.power, stat(c, i, 'sta'))), false);
+      const dmg = softened(c, i, takenBlow(c, i, watchEased(c, i, guarded(c, i, damage(def.attack, def.power, stat(c, i, 'sta')))), false));
       hurtHero(c, i, dmg, e, `${c.heroes[i].name} takes ${dmg}.`);
     }
     return r;
@@ -945,10 +1126,18 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
   [pick, r] = nextInt(r, 0, pool.length - 1);
   let target = pool[pick];
 
-  // A blow is turned aside once at most. The Master's Cover order comes first.
+  // A blow is turned aside once at most. A door held for the others comes first, then the Master's Cover order.
   let turned = false;
+  const door = doorHolder(c);
+  if (door >= 0 && door !== target) {
+    const play = kitOf(c, door).find((o) => o.effect.kind === 'door')?.play;
+    const text = fillLine(play?.took ?? '{name} takes the blow meant for {target}.', { name: c.heroes[door].name, target: c.heroes[target].name });
+    log(c, { kind: 'scene', actor: c.heroes[door].id, target: c.heroes[target].id, text });
+    target = door;
+    turned = true;
+  }
   // Cover: hits aimed at the covered ally land on a standing front row hero instead.
-  if (c.scratch.coverLeft > 0 && c.scratch.coverHero === target) {
+  if (!turned && c.scratch.coverLeft > 0 && c.scratch.coverHero === target) {
     const guards = front.filter((i) => i !== target);
     if (guards.length > 0) {
       [pick, r] = nextInt(r, 0, guards.length - 1);
@@ -972,7 +1161,7 @@ function enemyAct(c: ClimbState, e: number, rng: RngState): RngState {
     log(c, { kind: 'scene', actor: enemy.key, target: hero.id, text: `${label} goes for ${hero.name} and misses.` });
     return r;
   }
-  const dmg = takenBlow(c, target, guarded(c, target, damage(def.attack, def.power, stat(c, target, 'sta'))), false);
+  const dmg = softened(c, target, takenBlow(c, target, watchEased(c, target, guarded(c, target, damage(def.attack, def.power, stat(c, target, 'sta')))), false));
   hurtHero(c, target, dmg, e, `${label} ${def.verb} ${hero.name} for ${dmg}.`);
   if (def.holds && !hero.downed) {
     c.scratch.heldHero = target;
@@ -1050,9 +1239,18 @@ function nextStage(c: ClimbState, floor: FloorDef, text: string): void {
   log(c, num(c, 'known2') === 1
     ? { kind: 'scene', text: `The Press waits here: ${pressList(second.enemies)}.` }
     : { kind: 'scene', text: 'Nobody has come home from past this point. Nobody knows what waits.' });
+  // A pace setter still standing at the break makes this stay longer too.
+  c.scratch.limit += endureRounds(c);
   const limit = stageLimit(second, c.scratch.limit);
   if (limit) log(c, { kind: 'scene', text: limitLine(limit) });
   if (partyMod(c, 'limitPlus') !== 0) notePartyMark(c, 'limitPlus');
+  // Someone still standing at the break who has seen to the gear: in the first rounds of this stage no blow misses.
+  const steady = holderOf(c, 'steady');
+  if (steady && steady.own.effect.kind === 'steady') {
+    c.scratch.steady = steady.own.effect.rounds;
+    log(c, { kind: 'skill', actor: c.heroes[steady.i].id, text: fillLine(steady.own.play.line, { name: c.heroes[steady.i].name }) });
+    noteUse(c, steady.i, steady.own);
+  }
   c.stage = 2;
   c.stageStart = c.round;
   c.pause = 'break';
@@ -1086,9 +1284,11 @@ function checkNow(c: ClimbState, floor: FloorDef): boolean {
 
 /** Order, cover, held, guard, watch and brace run down by one round, and so do marks. */
 function tick(c: ClimbState): void {
-  for (const k of ['focusLeft', 'coverLeft', 'heldLeft', 'guardLeft', 'watchLeft', 'braceLeft']) c.scratch[k] = Math.max(0, num(c, k) - 1);
+  for (const k of ['focusLeft', 'coverLeft', 'heldLeft', 'guardLeft', 'watchLeft', 'braceLeft', 'doorLeft']) c.scratch[k] = Math.max(0, num(c, k) - 1);
   c.enemies.forEach((_, e) => {
     if (num(c, `e${e}_mark`) > 0) c.scratch[`e${e}_mark`] = num(c, `e${e}_mark`) - 1;
+    // An opening left by a seasoned strike lasts only the round it was made in.
+    if (num(c, `e${e}_open`) > 0) c.scratch[`e${e}_open`] = 0;
   });
 }
 
@@ -1189,8 +1389,15 @@ function playRound(c: ClimbState): void {
     const words = RULE_LINES[floor.rule];
     log(c, { kind: 'scene', text: scoutUp && words.firstWithScout ? words.firstWithScout : words.first });
   }
-  // In the dark the Press moves first, unless a scout stands in the party, or someone standing sees in the dark.
-  const darkRule = floor.rule === 'dark' && sr === 1 && !scoutUp;
+  // In the first round of each stage, someone standing who tastes the seep has every hero move before the Press.
+  const drip = sr === 1 ? holderOf(c, 'first') : null;
+  if (drip) {
+    log(c, { kind: 'skill', actor: c.heroes[drip.i].id, text: fillLine(drip.own.play.line, { name: c.heroes[drip.i].name }) });
+    noteUse(c, drip.i, drip.own);
+  }
+  // In the dark the Press moves first, unless a scout stands in the party, someone standing sees in the dark,
+  // or the party already moves before the Press.
+  const darkRule = floor.rule === 'dark' && sr === 1 && !scoutUp && !drip;
   const seeDark = darkRule && partyMod(c, 'seeDark') > 0;
   if (seeDark) notePartyMark(c, 'seeDark');
   const dark = darkRule && !seeDark;
@@ -1203,7 +1410,7 @@ function playRound(c: ClimbState): void {
     const first = sr === 1 && roleOf(c, i) === 'scout' ? 1000 : 0;
     // A hero who goes first goes before everyone in the first round of a stage, the Press in the dark included.
     const ahead = sr === 1 && heroMod(c, i, 'firstPlus') > 0 ? FIRST_AHEAD : 0;
-    actors.push({ side: 'h', idx: i, key: ahead + first + stat(c, i, 'agi') + tie });
+    actors.push({ side: 'h', idx: i, key: (drip ? DRIP_AHEAD : 0) + ahead + first + stat(c, i, 'agi') + tie });
   }
   c.enemies.forEach((e, i) => {
     if (!e.alive) return;
@@ -1217,7 +1424,7 @@ function playRound(c: ClimbState): void {
   actors.sort((a, b) => b.key - a.key);
   // Going first counts as acting only where it put the hero ahead of someone who would have gone before them.
   for (const a of actors) {
-    if (a.side !== 'h' || a.key < FIRST_AHEAD) continue;
+    if (a.side !== 'h' || a.key - (drip ? DRIP_AHEAD : 0) < FIRST_AHEAD) continue;
     const plain = a.key - FIRST_AHEAD;
     if (actors.some((o) => o !== a && o.key > plain)) noteMark(c, a.idx, 'hero', 'firstPlus');
   }
@@ -1348,7 +1555,8 @@ export function concludeClimb(state: GameState, climb: ClimbState): ClimbOutcome
     const deathPlus = heroMod(climb, idx, 'deathPlus');
     if (deathPlus !== 0) actedAtEnd.push({ idx, scope: 'hero', name: 'deathPlus' });
     if (savePlus !== 0) actedAtEnd.push({ idx: partyGiver(climb, 'savePlus'), scope: 'party', name: 'savePlus' });
-    const plus = deathPlus + savePlus;
+    // A save of a higher rank adds its points to the death check of the one it reached.
+    const plus = deathPlus + savePlus + num(climb, `h${idx}_savePlus`);
     const chance = saveChance({ medicStanding: medicStanding || reached, bond, tactic, plus });
     let check: DeathCheck;
     [check, r] = rollDeathCheck(h.id, chance, r);

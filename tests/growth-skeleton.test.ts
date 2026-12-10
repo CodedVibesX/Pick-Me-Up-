@@ -305,11 +305,11 @@ describe('the training ground and ranks', () => {
     expect(jobRefusal({ ...s, buildings: { ...s.buildings, training: 2 } }, 'd', 'training')).toBeNull();
   });
 
-  it('keeps the old shape of the top rank: 5, 2 or 1, with the cap no higher than 5 for now', () => {
+  it('gives a skill in the fight the cap as its top rank, with or without a number, and one the fight does not use 1', () => {
     expect(topRank('kit_dark_shot', 5)).toBe(5);
-    expect(topRank('kit_dark_shot', 9)).toBe(5);
-    expect(topRank('joss_lifeline', 9)).toBe(2);
-    expect(topRank('pella_slow_fall', 9)).toBe(1);
+    expect(topRank('kit_dark_shot', 9)).toBe(9);
+    expect(topRank('joss_lifeline', 9)).toBe(9);
+    expect(topRank('wenna_taste_the_drip', 9)).toBe(1);
     expect(BASE_RANK_CAP).toBe(5);
   });
 

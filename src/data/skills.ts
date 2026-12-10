@@ -16,6 +16,33 @@ export interface SkillPlay {
   first?: string;
   /** For a brace only: the log line when the brace holds someone up. {name} laid it, {target} is held up. */
   held?: string;
+  /** For a door only: the log line when a blow meant for someone else lands on the holder. {target} is the one it was meant for. */
+  took?: string;
+  /** For a door only: the log line for each turn the holder loses after. */
+  spent?: string;
+}
+
+/**
+ * The kinds of effect that a binding can pass on: those the fight had before the five written skills joined it.
+ * The five kinds those skills brought never pass, so a binding draws the shared dice exactly as often as before.
+ */
+export const PASSING_KINDS: ReadonlySet<SkillEffect['kind']> = new Set<SkillEffect['kind']>([
+  'strike', 'stagger', 'mark', 'heal', 'guard', 'watch', 'brace', 'save', 'knot',
+]);
+
+/**
+ * True for the five written skills that joined the fight later. Every hero who has one holds it from arrival, so it
+ * never waits at the track to be shown, and a climb takes it only from a hero who holds it.
+ */
+export function joinedLate(skillId: string): boolean {
+  const effect = SKILL_PLAY[skillId]?.effect;
+  return !!effect && !PASSING_KINDS.has(effect.kind);
+}
+
+/** True if a binding may pass this skill on: it does something in a fight, of a kind that passes. */
+export function passesOn(skillId: string): boolean {
+  const effect = SKILL_PLAY[skillId]?.effect;
+  return !!effect && PASSING_KINDS.has(effect.kind);
 }
 
 export const SKILL_PLAY: Record<string, SkillPlay> = {
@@ -71,9 +98,33 @@ export const SKILL_PLAY: Record<string, SkillPlay> = {
   fergus_next_watch: { effect: { kind: 'watch' }, line: '{name} steps in front of {target}.' },
   wenna_salt_poultice: { effect: { kind: 'heal', power: 1.6 }, line: '{name} packs salt into {target}. {n} back.' },
   wenna_long_night: { effect: { kind: 'stagger', power: 0, turns: 2 }, line: '{name} holds {target} still with measure.' },
+  // ----- the five that joined the fight later. No first use line, so nobody arrives with one of them hidden -----
+  ambrose_dry_feet: { effect: { kind: 'endure', rounds: 2 }, line: '{name} sets an easy pace. The party can stay {n} rounds longer.' },
+  kit_spring_hand: { effect: { kind: 'steady', rounds: 1 }, line: '{name} has reset every catch and spring. Nothing jams this time.' },
+  pella_slow_fall: { effect: { kind: 'soften', cut: 0.6 }, line: '{name} catches the weight of the blow on {target}. Most of it never lands.' },
+  fergus_hold_the_door: {
+    effect: { kind: 'door', rounds: 3, rest: 2 },
+    line: '{name} plants the tall shield in the gap. Nothing gets past.',
+    took: '{name} takes the blow meant for {target}.',
+    spent: '{name} leans on the shield, spent, and does nothing.',
+  },
+  wenna_taste_the_drip: { effect: { kind: 'first' }, line: '{name} tastes the seep and points. The party moves before the Press does.' },
   // ----- the shared class kits and the four and five stars' signatures, for heroes from the roster file -----
   ...KIT_PLAY,
   ...signaturePlays(signatures as Signature[]),
+};
+
+/**
+ * What the fight log says when the second effect of a seasoned skill takes hold, keyed on the kind of effect.
+ * The people's plain words. {name} is the user, {target} the enemy or the ally, {n} the number. Drafts for the owner.
+ */
+export const SEASONED_LINES = {
+  strike: '{target} is left open for a moment.',
+  stagger: '{target} is slow to come back from it.',
+  mark: 'The mark on {target} will hold a while longer.',
+  heal: '{name} has enough left over for {target}. {n} back.',
+  guard: 'The back row keeps close behind them.',
+  watch: '{name} sets their feet.',
 };
 
 export function playOf(skillId: string): SkillPlay | undefined {

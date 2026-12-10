@@ -13,7 +13,8 @@ import { SKILL_PLAY } from '../src/data/skills';
 import { couldPassOn } from '../src/engine/bonds';
 import { startClimb, stepClimb } from '../src/engine/combat';
 import { BINDING_FLOOR, PASS_ON_CHANCE, bindPreview, loadGame, newGame, saveGame, step } from '../src/engine/game';
-import { MAX_RANK, hiddenSkills, topRank, trainingTarget } from '../src/engine/island';
+import { hiddenSkills, topRank, trainingTarget } from '../src/engine/island';
+import { BASE_RANK_CAP } from '../src/engine/progress';
 import { grantNamed, poolLeft, pullOnce } from '../src/engine/summon';
 import type { Action, ClimbSetup, ClimbState, GameState, HeroState, Role, Stats } from '../src/engine/types';
 import { FIXTURE_ROWS } from './fixtures/rosterMock';
@@ -295,22 +296,26 @@ describe('the load repair', () => {
 
   it('a save that holds a ranked C loads with that rank on the new signature, capped at its top, and the signature is shown', () => {
     // Kill line: withDataSkills in src/engine/game.ts, the replaced rank branch and its Math.min with topRank.
-    // Maren's C is a guard that trains to 5, her signature a hold that stops at 2, so rank 3 comes over as 2.
-    expect(topRank('cls_berserker_C')).toBe(MAX_RANK);
-    expect(topRank('maren_sig')).toBe(2);
+    // Maren's C is a guard and her signature a hold. Both train to the cap, 5 where no game is at hand, so rank 3 comes over as 3.
+    expect(topRank('cls_berserker_C')).toBe(BASE_RANK_CAP);
+    expect(topRank('maren_sig')).toBe(BASE_RANK_CAP);
+    expect(topRank('maren_sig', 2)).toBe(2);
     const saved = hall([makeHero('maren', 'front', 4, { skillRanks: { ...before } })], 3);
     const loaded = loadGame(saveGame(saved))!;
     const maren = hero(loaded, 'maren');
-    expect(maren.skillRanks.maren_sig).toBe(2);
+    expect(maren.skillRanks.maren_sig).toBe(3);
     expect(maren.skillRanks.cls_berserker_C).toBe(3);
     expect(maren.skillRanks.cls_berserker_b).toBe(2);
     expect(hiddenSkills(maren)).toEqual([]);
     // In a fight the signature is not hidden and keeps its rank.
     const c = startClimb(loaded, setupOf(1, ['maren'], 'maren'));
-    expect(c.heroes[0].skills!.find((s) => s.id === 'maren_sig')).toEqual({ id: 'maren_sig', rank: 2, hidden: false, used: 0 });
+    expect(c.heroes[0].skills!.find((s) => s.id === 'maren_sig')).toEqual({ id: 'maren_sig', rank: 3, hidden: false, used: 0 });
     // Under the cap the rank comes over as it was.
     const low = loadGame(saveGame(hall([makeHero('maren', 'front', 4, { skillRanks: { ...before, cls_berserker_C: 1 } })], 3)))!;
     expect(hero(low, 'maren').skillRanks.maren_sig).toBe(1);
+    // Over the cap where no game is at hand, it comes over at that cap.
+    const high = loadGame(saveGame(hall([makeHero('maren', 'front', 4, { skillRanks: { ...before, cls_berserker_C: 7 } })], 3)))!;
+    expect(hero(high, 'maren').skillRanks.maren_sig).toBe(BASE_RANK_CAP);
   });
 
   it('a signature hero whose C was never ranked gets the signature at rank 1', () => {
@@ -443,17 +448,17 @@ describe('roster heroes through the whole game', () => {
     expect(trainingTarget(hero(s, 'orrin'))).toBe('cls_sword_a');
     s = away(s, 2);
     expect(hero(s, 'orrin').skillRanks.cls_sword_a).toBe(2);
-    // A strike grows to the top rank and no further.
-    expect(topRank('cls_sword_a')).toBe(MAX_RANK);
+    // A strike grows to the top rank, the cap of the training ground, and no further.
+    expect(topRank('cls_sword_a')).toBe(BASE_RANK_CAP);
     s = away(s, 40);
-    expect(hero(s, 'orrin').skillRanks.cls_sword_a).toBe(MAX_RANK);
+    expect(hero(s, 'orrin').skillRanks.cls_sword_a).toBe(BASE_RANK_CAP);
     expect(trainingTarget(hero(s, 'orrin'))).toBeNull();
-    // A watch has no number to grow, so it stops at rank 2.
-    expect(topRank('cls_knight_B')).toBe(2);
+    // A watch has no number to grow, and trains to the same cap.
+    expect(topRank('cls_knight_B')).toBe(BASE_RANK_CAP);
     let k = hall([makeHero('edda', 'front', 3, { job: 'training', climber: false, skillRanks: { cls_knight_a: 1, cls_knight_B: 1 } })], 1, { highestFloor: 2 });
     expect(trainingTarget(hero(k, 'edda'))).toBe('cls_knight_a');
     k = away(k, 60);
-    expect(hero(k, 'edda').skillRanks).toEqual({ cls_knight_a: MAX_RANK, cls_knight_B: 2 });
+    expect(hero(k, 'edda').skillRanks).toEqual({ cls_knight_a: BASE_RANK_CAP, cls_knight_B: BASE_RANK_CAP });
   });
 
   it('a binding passes on a cls_p_knot the donor took on by binding, at the promised chance, and never stacks a second copy', () => {

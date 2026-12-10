@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { climbRefusal } from '../src/engine/game';
+import { BASE_RANK_CAP } from '../src/engine/progress';
 import { MAX_RANK, STRAIN_CHANCE, STRAIN_COST, daysToNextRank, hiddenSkills, topRank, trainingTarget } from '../src/engine/island';
 import type { GameState, HeroState, ReportLine } from '../src/engine/types';
 import { away, giant, hall, makeHero, runClimb, setupOf, wall } from './helpers';
@@ -82,7 +83,9 @@ describe('a day at the track', () => {
   });
 
   it('stops at the top rank, and then there is nothing to strain over', () => {
-    expect(MAX_RANK).toBe(5);
+    // The top rank is the cap the training ground sets: 5 at its first level. Ten is the most any cap can be.
+    expect(BASE_RANK_CAP).toBe(5);
+    expect(MAX_RANK).toBe(10);
     const top = track([noemi({ skillRanks: { noemi_strap_and_stick: 5, noemi_lift_the_weight: 5 }, push: true })]);
     expect(trainingTarget(hero(top, 'noemi'))).toBeNull();
     const s = away(top, 5);
@@ -91,41 +94,40 @@ describe('a day at the track', () => {
     expect(s.rng).toEqual(top.rng);
   });
 
-  it('stops at rank 2 for a skill with no number to grow', () => {
-    // Lifeline reaches a fallen ally. There is nothing in it for a rank to make bigger, so more days would be days wasted.
-    for (const id of ['joss_lifeline', 'noemi_strap_and_stick', 'everard_ruled_brace', 'fergus_next_watch', 'wenna_long_night']) expect(topRank(id), id).toBe(2);
+  it('trains a skill with no number to grow up to the cap, like any other skill the fight uses', () => {
+    // Lifeline reaches a fallen ally. It has no number for a rank to make bigger, but its rank table grows it.
+    for (const id of ['joss_lifeline', 'noemi_strap_and_stick', 'everard_ruled_brace', 'fergus_next_watch', 'wenna_long_night']) expect(topRank(id), id).toBe(BASE_RANK_CAP);
     // A strike, a heal, a guard, a mark and a stagger with a blow in it all grow with rank.
-    for (const id of ['kit_dark_shot', 'hesper_warm_broth', 'ambrose_form_the_line', 'everard_true_eye', 'tobin_set_wedge']) expect(topRank(id), id).toBe(MAX_RANK);
+    for (const id of ['kit_dark_shot', 'hesper_warm_broth', 'ambrose_form_the_line', 'everard_true_eye', 'tobin_set_wedge']) expect(topRank(id), id).toBe(BASE_RANK_CAP);
 
     let s = away(track([joss({ skillRanks: { joss_lifeline: 1, joss_sure_knot: 1 } })]), 2);
     expect(hero(s, 'joss').skillRanks.joss_lifeline).toBe(2);
     expect(line(s, 'rankUp')).toEqual({ kind: 'rankUp', id: 'joss', skillId: 'joss_lifeline', rank: 2 });
-    expect(trainingTarget(hero(s, 'joss'))).toBeNull();
-    // Kill line: if topRank gave every skill the usual top, four more days would bring rank 3.
-    s = away(s, 6);
-    expect(hero(s, 'joss').skillRanks).toEqual({ joss_lifeline: 2, joss_sure_knot: 1 });
-    expect(hero(s, 'joss').skillProgress.joss_lifeline).toBe(0);
-    expect(line(s, 'trained')).toBeUndefined();
-    expect(line(s, 'rankUp')).toBeUndefined();
+    expect(trainingTarget(hero(s, 'joss'))).toBe('joss_lifeline');
+    // Kill line: if topRank still stopped it at rank 2, four more days would bring nothing.
+    s = away(s, 4);
+    expect(hero(s, 'joss').skillRanks).toEqual({ joss_lifeline: 3, joss_sure_knot: 1 });
+    expect(line(s, 'rankUp')).toEqual({ kind: 'rankUp', id: 'joss', skillId: 'joss_lifeline', rank: 3 });
+    // The passive is never trained.
+    expect(hero(s, 'joss').skillProgress.joss_sure_knot).toBeUndefined();
 
-    // Noemi: Strap and Stick stops at 2, and every day after that goes to Lift the Weight.
+    // Noemi: the lower ranked of her two skills goes first, and the cast's order breaks a tie.
     let n = away(track([noemi()]), 4);
     expect(hero(n, 'noemi').skillRanks).toEqual({ noemi_strap_and_stick: 2, noemi_lift_the_weight: 2 });
-    expect(trainingTarget(hero(n, 'noemi'))).toBe('noemi_lift_the_weight');
     n = away(n, 4);
-    expect(hero(n, 'noemi').skillRanks).toEqual({ noemi_strap_and_stick: 2, noemi_lift_the_weight: 3 });
+    expect(hero(n, 'noemi').skillRanks).toEqual({ noemi_strap_and_stick: 3, noemi_lift_the_weight: 2 });
   });
 
-  it('never trains a skill the fight does not use', () => {
-    // Slow Fall is written and not in the fight yet. Pella Gault is in the cast, born at three stars.
-    expect(topRank('pella_slow_fall')).toBe(1);
-    const pella = makeHero('pella', 'caster', 3, { job: 'training', skillRanks: { pella_slow_fall: 1, pella_dead_weight: 1 } });
-    let s = track([pella]);
-    // Kill line: if topRank let it be trained, Slow Fall comes first in the cast and would take the first two days.
-    expect(trainingTarget(hero(s, 'pella'))).toBe('pella_dead_weight');
-    s = away(s, 2);
-    expect(hero(s, 'pella').skillRanks).toEqual({ pella_slow_fall: 1, pella_dead_weight: 2 });
-    expect(hero(s, 'pella').skillProgress.pella_slow_fall).toBeUndefined();
+  it('never trains a skill whose rank gives nothing', () => {
+    // Taste the Drip acts in the fight, but its rank gives nothing. Wenna is in the cast, born at five stars.
+    expect(topRank('wenna_taste_the_drip')).toBe(1);
+    const wenna = makeHero('wenna', 'caster', 5, { job: 'training', skillRanks: { wenna_salt_poultice: 2, wenna_taste_the_drip: 1, wenna_long_night: 2 } });
+    let s = track([wenna]);
+    // Kill line: if topRank let it be trained, Taste the Drip is the lowest and would take the first two days.
+    expect(trainingTarget(hero(s, 'wenna'))).toBe('wenna_salt_poultice');
+    s = away(s, 4);
+    expect(hero(s, 'wenna').skillRanks).toEqual({ wenna_salt_poultice: 3, wenna_taste_the_drip: 1, wenna_long_night: 2 });
+    expect(hero(s, 'wenna').skillProgress.wenna_taste_the_drip).toBeUndefined();
   });
 
   it('does nothing on a day the hero climbed', () => {

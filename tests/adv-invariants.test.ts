@@ -7,6 +7,7 @@ import { isFit, pairKey, passivesOf } from '../src/engine/bonds';
 import { FLOORS, floorByNumber } from '../src/engine/floors';
 import { loadGame, newGame, saveGame, step } from '../src/engine/game';
 import { daysToNextRank, MAX_RANK, UNREAD_CAP } from '../src/engine/island';
+import { rankCap } from '../src/engine/progress';
 import { nextFloat, seedRng } from '../src/engine/rng';
 import { startingRanks } from '../src/engine/summon';
 import type { Action, ClimbSetup, GameState, HeroState, Job, Order, ReportLine, RngState, Tactic } from '../src/engine/types';
@@ -265,7 +266,7 @@ const RULES = [
   'there are at most three in training',
   'the meal is gone right after any climb is entered',
   'the meal gives each named climber in the party 5 and nobody else anything',
-  'skill ranks stay from 1 to 5 and progress stays under the need for the next rank',
+  'skill ranks stay from 1 to the cap and progress stays under the need for the next rank',
   'skill ranks never go down',
   'nobody holds more than 3 passives or one twice',
   'there are never more than 5 reports',
@@ -301,11 +302,11 @@ function check(prev: GameState, action: Action, next: GameState, where: string, 
     if (!Number.isInteger(h.morale) || h.morale < 0 || h.morale > 100) fail('every mood is a whole number from 0 to 100', `${h.id} at ${h.morale}`);
     if (count(h, 'grief') > 1 || count(h, 'low') > 1) fail('nobody holds more than one grief and one low refusal', `${h.id} holds ${JSON.stringify(h.refusing)}`);
     for (const [id, rank] of Object.entries(h.skillRanks)) {
-      if (!Number.isInteger(rank) || rank < 1 || rank > MAX_RANK) fail('skill ranks stay from 1 to 5 and progress stays under the need for the next rank', `${h.id} ${id} at rank ${rank}`);
+      if (!Number.isInteger(rank) || rank < 1 || rank > rankCap(next)) fail('skill ranks stay from 1 to the cap and progress stays under the need for the next rank', `${h.id} ${id} at rank ${rank}`);
     }
     for (const [id, progress] of Object.entries(h.skillProgress)) {
       const rank = h.skillRanks[id];
-      if (rank === undefined || progress < 0 || progress >= daysToNextRank(rank)) fail('skill ranks stay from 1 to 5 and progress stays under the need for the next rank', `${h.id} ${id} at ${progress} with rank ${rank}`);
+      if (rank === undefined || progress < 0 || progress >= daysToNextRank(rank)) fail('skill ranks stay from 1 to the cap and progress stays under the need for the next rank', `${h.id} ${id} at ${progress} with rank ${rank}`);
     }
     const passives = passivesOf(h);
     if (passives.length > 3 || new Set(passives).size !== passives.length) fail('nobody holds more than 3 passives or one twice', `${h.id} holds ${passives.join(', ')}`);

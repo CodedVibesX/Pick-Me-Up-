@@ -4,14 +4,16 @@
 import { CAST, castById } from '../data/cast';
 import { playOf } from '../data/skills';
 import { jobRefusal } from '../engine/game';
-import { trackPlaces } from '../engine/progress';
-import { MAX_RANK, UNREAD_CAP, daysToNextRank, hiddenSkills, topRank, trainingTarget } from '../engine/island';
+import { BASE_RANK_CAP, MAX_RANK, rankCap, trackPlaces } from '../engine/progress';
+import { UNREAD_CAP, daysToNextRank, hiddenSkills, topRank, trainingTarget } from '../engine/island';
+import { GROWTH_FLOOR, growthAwake, isSeasoned, seasonedKind } from '../engine/skillGrowth';
 import type { Action, DayReport, GameState, HeroState, ReportLine } from '../engine/types';
 import { WARDEN, kindWords } from './content';
 import { Portrait, Stars } from './Hall';
 import { TrackUpgrade } from './Buildings';
 import { Panel, WardenSays } from './parts';
 import { extraReportText } from './reportWords';
+import { SKILL_WORDS, nextGain, passiveNotes, rankTag, skillNotes } from './SkillNotes';
 import { TEMPER_WORDS } from './Tempering';
 
 type Send = (a: Action) => GameState;
@@ -44,13 +46,23 @@ export function statusWord(hero: HeroState): string {
   return 'Idle';
 }
 
-/** What the day at the track will do for this hero, as the app would put it. */
-export function trainingNote(hero: HeroState): string {
+/** What the day at the track will do for this hero, as the app would put it. The game sets the top rank; with none, it is 5. */
+export function trainingNote(hero: HeroState, game?: GameState): string {
   if (hiddenSkills(hero).length > 0) return 'Next: the Training Ground takes a look.';
-  const target = trainingTarget(hero);
-  if (!target) return 'Nothing left to learn here.';
+  const cap = game ? rankCap(game) : BASE_RANK_CAP;
+  const target = trainingTarget(hero, cap);
+  if (!target) {
+    // Something is held at the top rank and a higher Training Ground would take it further.
+    const held = Object.entries(hero.skillRanks).some(([id, rank]) => rank >= cap && topRank(id, MAX_RANK) > cap);
+    return held ? SKILL_WORDS.allTop(cap) : 'Nothing left to learn here.';
+  }
   const rank = hero.skillRanks[target];
-  return `${skillName(target)}, Rank ${rank}: ${hero.skillProgress[target] ?? 0} of ${daysToNextRank(rank)} points to Rank ${rank + 1}.`;
+  const effect = playOf(target)?.effect;
+  const ripe = !!effect && isSeasoned(rank) && seasonedKind(effect) !== null;
+  const line = `${skillName(target)}${ripe ? ' (' + SKILL_WORDS.seasoned + ')' : ''}, Rank ${rank}: ${hero.skillProgress[target] ?? 0} of ${daysToNextRank(rank)} points to Rank ${rank + 1}. ${SKILL_WORDS.topNow(cap)}`;
+  // What the next rank gives, when the very next rank gives something besides bigger numbers.
+  const next = effect ? nextGain(effect, rank, rank + 1) : null;
+  return next ? `${line} ${next}` : line;
 }
 
 // ----- the hall report -----------------------------------------------------------
@@ -107,7 +119,7 @@ export function reportStrip(game: GameState): string {
   const parts: string[] = [];
   const count = (kind: ReportLine['kind']) => report.lines.filter((l) => l.kind === kind);
   const ids = (kind: 'rested' | 'idle' | 'leftDown' | 'refusing' | 'mended' | 'lifted') => (report.lines.find((l) => l.kind === kind) as { ids: string[] } | undefined)?.ids.length ?? 0;
-  if (count('opened').length) parts.push('a new place opened');
+  if (count('opened').length || count('lit').length || count('opens').length) parts.push('a new place opened');
   if (count('rankUp').length) parts.push(`${count('rankUp').length} rank up`);
   if (count('shown').length) parts.push(`${count('shown').length} new skill`);
   if (ids('refusing')) parts.push(`${ids('refusing')} taking a break`);
@@ -116,6 +128,8 @@ export function reportStrip(game: GameState): string {
   if (ids('idle')) parts.push(`${ids('idle')} idle`);
   if (ids('leftDown')) parts.push(`${ids('leftDown')} want a bunk`);
   if (count('meal').length) parts.push('meal ready');
+  if (count('request').length) parts.push('a new request');
+  if (count('requestLapsed').length) parts.push('a request lapsed');
   if (parts.length === 0 && ids('rested')) parts.push(`${ids('rested')} rested`);
   const more = game.reports.length > 1 ? ` (${game.reports.length} reports)` : '';
   return `Day ${report.day}: ${parts.length ? parts.join(', ') : 'a quiet day'}.${more}`;
@@ -174,6 +188,9 @@ export function Track(props: { game: GameState; dispatch: Send; onBack: () => vo
       <p class="muted">
         Places taken: {taken} of {trackPlaces(game)}. A day passes when you clear a new floor, or come back on a new date. A hero who climbs that day does not train.
       </p>
+      <p class="muted skill-cap">
+        {SKILL_WORDS.capLine(rankCap(game))} {growthAwake(game) ? SKILL_WORDS.awake : SKILL_WORDS.asleep(GROWTH_FLOOR)}
+      </p>
       <TrackUpgrade game={game} dispatch={props.dispatch} />
       <ul class="job-list">
         {named.map((h) => {
@@ -184,7 +201,7 @@ export function Track(props: { game: GameState; dispatch: Send; onBack: () => vo
               <Portrait hero={h} cls="portrait thumb" list />
               <span class="job-who">
                 <strong>{h.name}</strong> <Stars star={h.star} birth={h.birthStar} />
-                <span class="muted">{here ? trainingNote(h) : statusWord(h)}</span>
+                <span class="muted">{here ? trainingNote(h, game) : statusWord(h)}</span>
               </span>
               {here && (
                 <label class="check" title="Double progress. 10% chance each day to need a rest: no progress that day or the next, minus 5 Mood, and no climbing until the next day.">
@@ -270,23 +287,29 @@ export interface SkillRow {
   carriedFrom?: string;
   /** True if the fight does not use it yet. */
   idle: boolean;
-  /** The highest rank the track can take it to, if that is under the usual top rank. */
+  /** The highest rank the track can take it to, if that is under the usual top rank. No skill stops short of the cap now, so it is left out. */
   stopsAt?: number;
   /** Days toward the next rank, if it is being trained. */
   progress?: string;
+  /** What being seasoned adds, and what the next rank with a change gives. */
+  notes?: string[];
 }
 
-/** The skills a hero page may show. A low star's skill stays off the page until it has shown itself. */
-export function skillRows(hero: HeroState): SkillRow[] {
+/** The skills a hero page may show. A low star's skill stays off the page until it has shown itself. The game sets the top rank; with none, it is 5. */
+export function skillRows(hero: HeroState, game?: GameState): SkillRow[] {
   const def = castById(hero.id);
+  const cap = game ? rankCap(game) : BASE_RANK_CAP;
   const rows: SkillRow[] = [];
   for (const s of def?.skills ?? []) {
     const rank = hero.skillRanks[s.id];
     if (rank === undefined) continue;
-    const top = topRank(s.id);
-    const progress = s.kind !== 'passive' && rank < top && (hero.skillProgress[s.id] ?? 0) > 0 ? `${hero.skillProgress[s.id]} of ${daysToNextRank(rank)} points to Rank ${rank + 1}` : undefined;
-    const stopsAt = s.kind !== 'passive' && playOf(s.id) && top < MAX_RANK ? top : undefined;
-    rows.push({ id: s.id, name: s.name, what: s.what, tag: s.kind === 'passive' ? 'Passive' : `Rank ${rank}`, idle: !playOf(s.id), stopsAt, progress });
+    const top = topRank(s.id, cap);
+    const passive = s.kind === 'passive';
+    const progress = !passive && rank < top && (hero.skillProgress[s.id] ?? 0) > 0 ? `${hero.skillProgress[s.id]} of ${daysToNextRank(rank)} points to Rank ${rank + 1}` : undefined;
+    const row: SkillRow = { id: s.id, name: s.name, what: s.what, tag: passive ? 'Passive' : rankTag(s.id, rank, cap), idle: !playOf(s.id), progress };
+    const notes = passive ? passiveNotes(s.id) : skillNotes(s.id, rank, cap);
+    if (notes.length) row.notes = notes;
+    rows.push(row);
   }
   for (const p of hero.inherited) {
     const from = CAST.flatMap((d) => d.skills).find((s) => s.id === p.id);

@@ -178,9 +178,9 @@ describe('the class kits', () => {
 });
 
 describe('SKILL_PLAY with the kits', () => {
-  it('holds the 18 written entries, the 54 kit entries and one per signature, and nothing else', () => {
+  it('holds the 23 written entries, the 54 kit entries and one per signature, and nothing else', () => {
     // Kill line: the two spreads at the end of SKILL_PLAY in src/data/skills.ts.
-    expect(Object.keys(SKILL_PLAY)).toHaveLength(18 + 54 + sigs.length);
+    expect(Object.keys(SKILL_PLAY)).toHaveLength(23 + 54 + sigs.length);
     for (const id of Object.keys(KIT_PLAY)) expect(SKILL_PLAY[id]).toBeDefined();
     for (const s of sigs) expect(SKILL_PLAY[`${s.id}_sig`]).toBeDefined();
   });

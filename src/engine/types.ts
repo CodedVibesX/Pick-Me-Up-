@@ -48,7 +48,17 @@ export type SkillEffect =
   /** Once a climb, when another ally is knocked down: their death check counts a living medic. */
   | { kind: 'save' }
   /** Passive. Once a climb, the first other ally who would be knocked down stays up at 1 health. */
-  | { kind: 'knot' };
+  | { kind: 'knot' }
+  /** Passive. While the holder stands at the start of a stage, its round limit is this many rounds longer. Two holders do not add up. */
+  | { kind: 'endure'; rounds: number }
+  /** Passive. While the holder stands at the break, no hero's blow can miss for this many rounds of the second stage. */
+  | { kind: 'steady'; rounds: number }
+  /** Once a climb, the first blow of a quarter of an ally's full health or more is cut by this share. Not a move. */
+  | { kind: 'soften'; cut: number }
+  /** Once a climb, when an ally is under half health: for this many rounds single blows on others land on the holder, who then loses `rest` turns. */
+  | { kind: 'door'; rounds: number; rest: number }
+  /** While the holder stands, in the first round of each stage every hero acts before the Press and the dark rule does not apply. Not a move. */
+  | { kind: 'first' };
 
 /** A skill as it stands inside one climb. Copied in when the climb starts, so nothing outside can change a fight under way. */
 export interface ClimbSkill {

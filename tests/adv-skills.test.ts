@@ -118,10 +118,11 @@ describe('the skills a climb takes with it', () => {
     const s = step(hall(roster, 1), { type: 'enterClimb', setup: setupOf(1, ['tobin', 'fergus', 'joss', 'wenna'], 'tobin') });
     const skills = (id: string) => s.climb!.heroes.find((h) => h.id === id)!.skills;
     expect(skills('tobin')).toEqual([{ id: 'tobin_set_wedge', rank: 1, hidden: true, used: 0 }]);
-    // Hold the Door is only words on the page, so it does not come.
+    // Hold the Door is in the fight now, and comes with the rest.
     expect(skills('fergus')).toEqual([
       { id: 'fergus_gate_shove', rank: 3, hidden: false, used: 0 },
       { id: 'fergus_next_watch', rank: 1, hidden: false, used: 0 },
+      { id: 'fergus_hold_the_door', rank: 1, hidden: false, used: 0 },
     ]);
     // A passive nobody has seen comes too, hidden.
     expect(skills('joss')).toEqual([
@@ -130,6 +131,7 @@ describe('the skills a climb takes with it', () => {
     ]);
     expect(skills('wenna')).toEqual([
       { id: 'wenna_salt_poultice', rank: 1, hidden: false, used: 0 },
+      { id: 'wenna_taste_the_drip', rank: 1, hidden: false, used: 0 },
       { id: 'wenna_long_night', rank: 2, hidden: false, used: 0 },
     ]);
   });
@@ -1006,11 +1008,12 @@ describe('the skills data', () => {
     }
   });
 
-  it('the five skills not yet in the fight have no entry', () => {
+  it('the five skills that joined the fight later have an entry with no first use line', () => {
     const real = new Set(CAST.flatMap((h) => h.skills.map((s) => s.id)));
     for (const id of ['ambrose_dry_feet', 'kit_spring_hand', 'pella_slow_fall', 'fergus_hold_the_door', 'wenna_taste_the_drip']) {
       expect(real.has(id)).toBe(true);
-      expect(SKILL_PLAY[id]).toBeUndefined();
+      expect(SKILL_PLAY[id]).toBeDefined();
+      expect(SKILL_PLAY[id].first).toBeUndefined();
     }
   });
 
@@ -1035,10 +1038,16 @@ describe('the skills data', () => {
     fergus_next_watch: { kind: 'watch' },
     wenna_salt_poultice: { kind: 'heal', power: 1.6 },
     wenna_long_night: { kind: 'stagger', power: 0, turns: 2 },
+    // The five that joined the fight later.
+    ambrose_dry_feet: { kind: 'endure', rounds: 2 },
+    kit_spring_hand: { kind: 'steady', rounds: 1 },
+    pella_slow_fall: { kind: 'soften', cut: 0.6 },
+    fergus_hold_the_door: { kind: 'door', rounds: 3, rest: 2 },
+    wenna_taste_the_drip: { kind: 'first' },
   };
 
   it('has exactly the skills the spec puts in play, besides the class kits and the signatures', () => {
-    // Kill line: the 18 written entries and the two spreads in SKILL_PLAY in src/data/skills.ts.
+    // Kill line: the 23 written entries and the two spreads in SKILL_PLAY in src/data/skills.ts.
     const sigIds = (signatureFile as Signature[]).map((s) => signatureId(s.id));
     const written = Object.keys(SKILL_PLAY).filter((id) => !(id in KITS) && !sigIds.includes(id));
     expect(written.sort()).toEqual(Object.keys(SPEC).sort());

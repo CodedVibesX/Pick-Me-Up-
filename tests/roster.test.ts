@@ -196,9 +196,9 @@ describe('shared ids and counts', () => {
     expect(castById('edda')!.skills[1]).not.toBe(KITS.cls_knight_B.def);
   });
 
-  it('SKILL_PLAY holds the 18 written entries, the 54 kit entries and one per signature', () => {
+  it('SKILL_PLAY holds the 23 written entries, the 54 kit entries and one per signature', () => {
     // Kill line: the two spreads at the end of SKILL_PLAY in src/data/skills.ts.
-    expect(Object.keys(SKILL_PLAY)).toHaveLength(18 + 54 + sigs.length);
+    expect(Object.keys(SKILL_PLAY)).toHaveLength(23 + 54 + sigs.length);
     expect(SIGNATURES.size).toBe(2);
   });
 

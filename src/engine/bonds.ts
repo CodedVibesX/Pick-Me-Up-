@@ -1,7 +1,7 @@
 // Bonds between two heroes, and what a death does to the ones left behind.
 
 import { castById } from '../data/cast';
-import { effectOf } from '../data/skills';
+import { passesOn } from '../data/skills';
 import { hasOldTie } from '../data/ties';
 import type { GameState, HeroState, Inherited, Refusal } from './types';
 
@@ -44,7 +44,8 @@ export const PASSIVE_CAP = 3;
 export function couldPassOn(host: HeroState, donor: HeroState, inherited: Inherited[] = host.inherited): string[] {
   if (nativePassives(host).length >= PASSIVE_CAP) return [];
   const held = new Set([...nativePassives(host), ...inherited.map((p) => p.id)]);
-  return [...new Set(passivesOf(donor))].filter((id) => effectOf(id) && !held.has(id));
+  // Only the kinds that passed before pass now. The five written skills that joined the fight later never pass.
+  return [...new Set(passivesOf(donor))].filter((id) => passesOn(id) && !held.has(id));
 }
 
 /**

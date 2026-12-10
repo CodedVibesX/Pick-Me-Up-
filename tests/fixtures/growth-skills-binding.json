@@ -1,0 +1,126 @@
+[
+  {
+    "seed": 77,
+    "rngBefore": 77,
+    "rng": 1135789023,
+    "inherited": [
+      {
+        "id": "joss_sure_knot",
+        "from": "Joss"
+      }
+    ],
+    "level": 4,
+    "stats": {
+      "strength": 15,
+      "intelligence": 14,
+      "stamina": 20,
+      "agility": 16
+    }
+  },
+  {
+    "seed": 78,
+    "rngBefore": 78,
+    "rng": -695776789,
+    "inherited": [],
+    "level": 4,
+    "stats": {
+      "strength": 17,
+      "intelligence": 15,
+      "stamina": 18,
+      "agility": 16
+    }
+  },
+  {
+    "seed": 79,
+    "rngBefore": 79,
+    "rng": -695776788,
+    "inherited": [],
+    "level": 4,
+    "stats": {
+      "strength": 16,
+      "intelligence": 15,
+      "stamina": 18,
+      "agility": 14
+    }
+  },
+  {
+    "seed": 80,
+    "rngBefore": 80,
+    "rng": 1135789026,
+    "inherited": [
+      {
+        "id": "joss_sure_knot",
+        "from": "Joss"
+      }
+    ],
+    "level": 4,
+    "stats": {
+      "strength": 18,
+      "intelligence": 16,
+      "stamina": 20,
+      "agility": 15
+    }
+  },
+  {
+    "seed": 81,
+    "rngBefore": 81,
+    "rng": 1135789027,
+    "inherited": [
+      {
+        "id": "joss_sure_knot",
+        "from": "Joss"
+      }
+    ],
+    "level": 4,
+    "stats": {
+      "strength": 16,
+      "intelligence": 13,
+      "stamina": 19,
+      "agility": 17
+    }
+  },
+  {
+    "seed": 82,
+    "rngBefore": 82,
+    "rng": -695776785,
+    "inherited": [],
+    "level": 4,
+    "stats": {
+      "strength": 17,
+      "intelligence": 14,
+      "stamina": 19,
+      "agility": 15
+    }
+  },
+  {
+    "seed": 83,
+    "rngBefore": 83,
+    "rng": 1135789029,
+    "inherited": [
+      {
+        "id": "joss_sure_knot",
+        "from": "Joss"
+      }
+    ],
+    "level": 4,
+    "stats": {
+      "strength": 18,
+      "intelligence": 13,
+      "stamina": 18,
+      "agility": 15
+    }
+  },
+  {
+    "seed": 84,
+    "rngBefore": 84,
+    "rng": -695776783,
+    "inherited": [],
+    "level": 4,
+    "stats": {
+      "strength": 17,
+      "intelligence": 14,
+      "stamina": 19,
+      "agility": 15
+    }
+  }
+]

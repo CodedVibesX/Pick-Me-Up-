@@ -2,7 +2,7 @@
 // Pure functions. Every roll goes through the dice in the save.
 
 import { castById } from '../data/cast';
-import { effectOf } from '../data/skills';
+import { effectOf, joinedLate } from '../data/skills';
 import { LOW_MOOD, isFit } from './bonds';
 import { buildingsOnDay } from './buildings';
 import type { DayCause, DayTurn } from './dayHook';
@@ -35,9 +35,12 @@ export const UNREAD_CAP = 5;
 
 const clamp = (v: number) => Math.min(100, Math.max(0, v));
 
-/** A hero's native skills that work in a fight and that the Master has not seen yet. */
+/**
+ * A hero's native skills that work in a fight and that the Master has not seen yet. The five that joined the fight
+ * later are held from arrival and never wait here.
+ */
 export function hiddenSkills(hero: HeroState): string[] {
-  return (castById(hero.id)?.skills ?? []).filter((s) => !(s.id in hero.skillRanks) && effectOf(s.id)).map((s) => s.id);
+  return (castById(hero.id)?.skills ?? []).filter((s) => !(s.id in hero.skillRanks) && effectOf(s.id) && !joinedLate(s.id)).map((s) => s.id);
 }
 
 /** One day at the track for one hero. */

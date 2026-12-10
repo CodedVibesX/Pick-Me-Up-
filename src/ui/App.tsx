@@ -688,7 +688,7 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
   const def = castById(hero.id);
   const atCap = hero.level >= LEVEL_CAP[hero.star];
   const bunks = climberBunks(props.game);
-  const skills = skillRows(hero);
+  const skills = skillRows(hero, props.game);
   const refusal = refusalReason(hero);
   const jobs: { job: Job; label: string }[] = [
     { job: 'none', label: 'No job' },
@@ -767,7 +767,7 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
             {hero.hurt && 'A day lost to a strain gives no rest and no training. '}
             {hero.job === 'none' && 'Idle heroes lose 2 Mood on each day they do not climb.'}
             {hero.job === 'rest' && (hero.climber ? 'Resting gives a Climber 8 Mood on each day they do not climb.' : 'Resting gives a Trainee 4 Mood each day.')}
-            {hero.job === 'training' && trainingNote(hero)}
+            {hero.job === 'training' && trainingNote(hero, props.game)}
             {hero.job === 'cook' && 'The Chef makes one Climbers\' Meal each day, and stays in the Hall.'}
           </p>
           <h3>Skills</h3>
@@ -787,6 +787,12 @@ function HeroPage(props: { game: GameState; id: string; dispatch: (a: Action) =>
                       <span class="muted">Training: {s.progress}.</span>
                     </>
                   )}
+                  {s.notes?.map((n) => (
+                    <span key={n} class="muted skill-note">
+                      <br />
+                      {n}
+                    </span>
+                  ))}
                 </li>
               ))}
             </ul>
